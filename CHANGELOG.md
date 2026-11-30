@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!11](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/11) — Shared setup action pins
+
+Advance setup-uv to 10.4.0 and setup-ruby to 1.344.0 in shared workflows.
+
 ### [!10](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/10) — Shared OpenAPI tool versions
 
 Advance the shared OpenAPI Generator CLI and Redocly baseline and bootstrap pins.
