@@ -12,7 +12,7 @@ MANIFEST_PATH = (
     / "repo-config.manifest.json"
 )
 
-RUST_TOOLCHAIN = "1.86.0"
+RUST_TOOLCHAIN = "1.88.0"
 CRATES_IO_PACKAGES = (
     "bijux-dag-core",
     "bijux-dag-artifacts",
