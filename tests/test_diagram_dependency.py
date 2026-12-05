@@ -104,7 +104,7 @@ class DiagramDependencyTests(unittest.TestCase):
         self.assertEqual(data["inputs"]["builder_sha256"], hashlib.sha256((DOMAIN / "build.mjs").read_bytes()).hexdigest())
         self.assertEqual(data["license_sha256"], hashlib.sha256((DOMAIN / "THIRD-PARTY-LICENSES.txt").read_bytes()).hexdigest())
         graph = {p["name"]: p["version"] for p in data["bundled_packages"]}
-        self.assertEqual(graph["dompurify"], "3.4.17")
+        self.assertEqual(graph["dompurify"], "3.5.1")
         self.assertEqual(graph["mermaid"], "11.17.2")
         self.assertEqual(graph["katex"], "0.18.2")
         self.assertTrue(data["bundled_inputs"])
