@@ -2,7 +2,7 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
-### Pending merge request — Setup action dependency pins
+### [!12](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/12) — Setup action dependency pins
 
 - Align the renderer observation workflow with setup-uv 10.4.0.
 - Advance the shared Ruby setup action to 1.345.0 and refresh managed integrity records.
