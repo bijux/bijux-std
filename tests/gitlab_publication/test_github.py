@@ -19,6 +19,7 @@ SHA = 'a' * 40
 BRANCH = 'publication/gitlab-7-aaaaaaaaaaaa'
 MR = 'https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/7'
 EVIDENCE = 'https://gitlab.com/bijux-oss/bijux-std/-/pipelines/99'
+MR_TITLE = 'fix(ci): qualify native evidence'
 REPOSITORY = {'id': 42, 'full_name': 'bijux/bijux-std', 'default_branch': 'main',
               'owner': {'login': 'bijux'}, 'archived': False, 'disabled': False}
 PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'statuses': 'write',
@@ -143,10 +144,11 @@ class GitHubPublicationTests(unittest.TestCase):
             ('POST', '/repos/bijux/bijux-std/issues/17/labels', [{'name': 'gitlab-publication'}]),
         ] + mirror_rows()
         client, transport = self.client(routes)
-        result = client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)
+        result = client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)
         self.assertEqual(result['number'], 17)
         self.assertEqual(result['url'], 'https://github.com/bijux/bijux-std/pull/17')
         payload = json.loads(next(request.data for request in transport.requests if request.get_method() == 'POST' and request.full_url.endswith('/pulls')))
+        self.assertEqual(payload['title'], 'GitLab !7 - fix(ci): qualify native evidence')
         self.assertEqual(payload['head'], BRANCH)
         self.assertEqual(payload['base'], 'main')
         self.assertIn(MR, payload['body'])
@@ -163,29 +165,36 @@ class GitHubPublicationTests(unittest.TestCase):
                 ('POST', '/repos/bijux/bijux-std/issues/17/labels', [{'name': 'gitlab-publication'}])] + mirror_rows()
             client, transport = self.client(routes)
             with self.subTest(merged=merged):
-                self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)['number'], 17)
+                self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)['number'], 17)
                 self.assertFalse(any(request.get_method() == 'POST' and request.full_url.endswith('/pulls') for request in transport.requests))
                 self.assertFalse(transport.routes)
 
     def test_closed_unmerged_ambiguous_or_foreign_pr_is_preserved_without_replacement(self):
         for rows in ([pull_request(), pull_request()], [{**pull_request(), 'head': {**pull_request()['head'], 'sha': 'b' * 40}}]):
             client, transport = self.client(mirror_rows() + [('GET', search_path(), rows)])
-            with self.subTest(rows=rows), self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)
+            with self.subTest(rows=rows), self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)
             self.assertTrue(all(request.get_method() == 'GET' for request in transport.requests))
         pr = pull_request(state='closed')
         client, transport = self.client(mirror_rows() + [('GET', search_path(), [pr]), ('GET', '/repos/bijux/bijux-std/pulls/17', pr)])
-        with self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)
+        with self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)
         self.assertTrue(all(request.get_method() == 'GET' for request in transport.requests))
+
+    def test_malformed_or_oversized_mr_title_cannot_trigger_a_write(self):
+        for title in ('', ' untrimmed', 'line\nbreak', 'x' * 250, None):
+            client, transport = self.client([])
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, title)
+            self.assertFalse(transport.requests)
 
     def test_branch_mr_and_sha_must_agree_before_any_network_operation(self):
         for branch, mr in ((BRANCH + 'x', MR), (BRANCH, MR.replace('/7', '/8')),
                            (BRANCH, MR.replace('bijux-oss', 'someone'))):
             client, transport = self.client([])
-            with self.subTest(branch=branch, mr=mr), self.assertRaises(ValueError): client.ensure_pr(branch, SHA, mr, EVIDENCE)
+            with self.subTest(branch=branch, mr=mr), self.assertRaises(ValueError): client.ensure_pr(branch, SHA, mr, EVIDENCE, MR_TITLE)
             self.assertFalse(transport.requests)
         client, transport = self.client(mirror_rows() + [('GET', search_path(), []),
             ('GET', '/repos/bijux/bijux-std/git/ref/heads/' + BRANCH, {'ref': 'refs/heads/' + BRANCH, 'object': {'type': 'commit', 'sha': 'b' * 40}})])
-        with self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)
+        with self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)
         self.assertTrue(all(request.get_method() == 'GET' for request in transport.requests))
 
     def test_all_state_search_paginates_before_deciding_to_create(self):
@@ -196,7 +205,7 @@ class GitHubPublicationTests(unittest.TestCase):
             ('GET', '/repos/bijux/bijux-std/labels/gitlab-publication', {'name': 'gitlab-publication'}),
             ('POST', '/repos/bijux/bijux-std/issues/17/labels', [{'name': 'gitlab-publication'}])] + mirror_rows()
         client, transport = self.client(routes)
-        self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)['number'], 17)
+        self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)['number'], 17)
         self.assertFalse(transport.routes)
 
     def test_label_is_created_and_applied_when_absent(self):
@@ -207,7 +216,7 @@ class GitHubPublicationTests(unittest.TestCase):
             ('POST', '/repos/bijux/bijux-std/labels', {'name': 'gitlab-publication'}),
             ('POST', '/repos/bijux/bijux-std/issues/17/labels', [{'name': 'gitlab-publication'}])] + mirror_rows()
         client, transport = self.client(routes)
-        self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)['number'], 17)
+        self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)['number'], 17)
         label_write = next(request for request in transport.requests if request.get_method() == 'POST' and request.full_url.endswith('/issues/17/labels'))
         self.assertEqual(json.loads(label_write.data), {'labels': ['gitlab-publication']})
         self.assertFalse(transport.routes)
@@ -329,7 +338,7 @@ class GitHubPublicationTests(unittest.TestCase):
     def test_validation_and_review_links_must_belong_to_the_same_native_project(self):
         client, transport = self.client([])
         with self.assertRaises(ValueError):
-            client.ensure_pr(BRANCH, SHA, MR, EVIDENCE.replace('bijux-std', 'bijux-core'))
+            client.ensure_pr(BRANCH, SHA, MR, EVIDENCE.replace('bijux-std', 'bijux-core'), MR_TITLE)
         self.assertFalse(transport.requests)
 
     def test_pr_creation_race_reuses_exact_native_pr_instead_of_retrying_post(self):
@@ -343,7 +352,7 @@ class GitHubPublicationTests(unittest.TestCase):
             ('GET', '/repos/bijux/bijux-std/labels/gitlab-publication', {'name': 'gitlab-publication'}),
             ('POST', '/repos/bijux/bijux-std/issues/17/labels', [{'name': 'gitlab-publication'}])] + mirror_rows()
         client, transport = self.client(routes)
-        self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)['number'], 17)
+        self.assertEqual(client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)['number'], 17)
         self.assertEqual(sum(request.get_method() == 'POST' and request.full_url.endswith('/pulls')
                              for request in transport.requests), 1)
         self.assertFalse(transport.routes)
@@ -354,12 +363,12 @@ class GitHubPublicationTests(unittest.TestCase):
             client, transport = self.client(mirror_rows() + [('GET', search_path(),
                 Response([], headers={'Link': f'<{next_url}>; rel="next"'}))])
             with self.subTest(next_url=next_url), self.assertRaises(ValueError):
-                client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)
+                client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)
             self.assertEqual(len(transport.requests), 3)
         routes = mirror_rows() + [('GET', search_path(page), Response([], headers={
             'Link': f'<https://api.github.com{search_path(page + 1)}>; rel="next"'})) for page in range(1, 11)]
         client, transport = self.client(routes)
-        with self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE)
+        with self.assertRaises(ValueError): client.ensure_pr(BRANCH, SHA, MR, EVIDENCE, MR_TITLE)
         self.assertEqual(len(transport.requests), 12)
         self.assertTrue(all(request.get_method() == 'GET' for request in transport.requests))
 
