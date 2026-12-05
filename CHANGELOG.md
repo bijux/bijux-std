@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!13](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/13) — GitLab mirror review titles
+
+Preserve the accepted GitLab merge request title in GitHub publication records.
+
 ### [!12](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/12) — Setup actions and diagram security
 
 - Align the renderer observation workflow with setup-uv 10.4.0.
