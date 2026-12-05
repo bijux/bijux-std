@@ -2,10 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
-### [!12](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/12) — Setup action dependency pins
+### [!12](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/12) — Setup actions and diagram security
 
 - Align the renderer observation workflow with setup-uv 10.4.0.
 - Advance the shared Ruby setup action to 1.345.0 and refresh managed integrity records.
+- Upgrade DOMPurify to 3.5.1 and rebuild the governed Mermaid dependency graph.
 
 ### [!11](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/11) — Shared setup action pins
 
