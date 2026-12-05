@@ -459,8 +459,8 @@ class RenderRepoConfigsTests(unittest.TestCase):
         expected_revisions = {
             "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
             "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-            "astral-sh/setup-uv": "1db35dd8eee11c5894872e0b383ae6c406cf738d",
-            "actions/setup-node": "949feb2413d6458794dcd2491c4babbbce0c15c1",
+            "astral-sh/setup-uv": "2a39bcff78b189a5800d31cfcf0205c7a3e8381e",
+            "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
             "actions/setup-java": "d1374f8ac74474200d16ef8ecee22c7ae7a51880",
         }
 
@@ -777,7 +777,7 @@ class RenderRepoConfigsTests(unittest.TestCase):
         wrapper = MODULE.prepare_workflow_wrappers(repo, repo["workflow_execution_policy"])["ci"]
         steps = wrapper["jobs"]["audit"]["steps"]
         install = next(step for step in steps if step["name"] == "Install Rust audit tools")
-        self.assertEqual(install["uses"], "taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39")
+        self.assertEqual(install["uses"], "taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a")
         self.assertEqual(install["with"], {
             "tool": "cargo-deny@${{ env.CARGO_DENY_VERSION }},cargo-audit@${{ env.CARGO_AUDIT_VERSION }}",
             "checksum": "true", "fallback": "none",

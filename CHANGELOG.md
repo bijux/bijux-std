@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### Shared workflow action pins
+
+Advance setup-uv, setup-node, setup-ruby, install-action and action-gh-release
+to their verified upstream commits across shared workflows and projections.
+
 ### [!13](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/13) — GitLab mirror review titles
 
 Preserve the accepted GitLab merge request title in GitHub publication records.
