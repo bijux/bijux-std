@@ -18,16 +18,17 @@ class PublicationCoordinationTests(unittest.TestCase):
         return {'name':'bijux-std','project_id':88948041,'project_path':'bijux-oss/bijux-std',
                 'commit_sha':'b'*40,'parent_pipeline_id':123,'report_job_id':456,'mr_iid':7,
                 'canonical_mr_url':'https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/7',
+                'canonical_mr_title':'fix(ci): qualify native evidence',
                 'evidence_url':'https://gitlab.com/bijux-oss/bijux-std/-/pipelines/123',
                 'route':{'name':'bijux-std','project_id':88948041,'project_path':'bijux-oss/bijux-std',
                          'github_repository_id':1212849789,'personal_gitlab_project_id':88949531}}
 
     def test_partial_failure_retains_successful_destination_and_replay_is_idempotent(self):
-        module=self.module();events=[];main={'github':'a'*40,'gitlab':'a'*40};failure=[True]
+        module=self.module();events=[];titles=[];main={'github':'a'*40,'gitlab':'a'*40};failure=[True]
         class GitHub:
             def verify_mirror(self):events.append('github/settings');return {'repository_id':1212849789,'actions_enabled':False}
             def status(self,*args):events.append('status')
-            def ensure_pr(self,*args):events.append('pr');return {'number':8,'url':'https://github.com/bijux/bijux-std/pull/8'}
+            def ensure_pr(self,*args):events.append('pr');titles.append(args[-1]);return {'number':8,'url':'https://github.com/bijux/bijux-std/pull/8'}
             def acknowledge_pr(self,*args):events.append('merged');return {'number':8,'merged':True,'head_sha':'b'*40}
         def verify():events.append('gitlab/settings');return {'id':88949531,'builds_access_level':'disabled'}
         def publish(host,branch,candidate):
@@ -48,6 +49,7 @@ class PublicationCoordinationTests(unittest.TestCase):
             self.assertEqual(result['destinations']['github']['status'],'unchanged')
             self.assertEqual(main['gitlab'],'b'*40)
             self.assertLess(events.index('pr'),events.index(('github','main')))
+            self.assertEqual(titles, ['fix(ci): qualify native evidence', 'fix(ci): qualify native evidence'])
             self.assertTrue(path.is_file())
 
     def test_wrong_destination_or_executing_mirror_prevents_any_write(self):

@@ -73,7 +73,7 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.jobs = [self.job(1000 + index, value) for index, value in enumerate(self.names)]
         self.report = self.jobs[-1]['id']
         self.child = self.job(900, 'publication / mirrors', pipeline=300, status='running')
-        self.mr = {'iid': 7, 'project_id': self.project, 'target_project_id': self.project,
+        self.mr = {'iid': 7, 'title': 'fix(ci): qualify native evidence', 'project_id': self.project, 'target_project_id': self.project,
                    'state': 'merged', 'target_branch': 'main', 'merge_commit_sha': self.sha,
                    'sha': 'a' * 40, 'diff_refs': {'head_sha': 'a' * 40}, 'draft': False,
                    'author': {'username': 'bijux'}, 'labels': ['owner-self-signoff']}
@@ -172,6 +172,7 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.assertEqual(record['parent_pipeline_id'], 200)
         self.assertEqual(record['report_job_id'], 1082)
         self.assertEqual(record['mr_iid'], 7)
+        self.assertEqual(record.get('canonical_mr_title'), 'fix(ci): qualify native evidence')
         self.assertEqual(record['canonical_mr_url'], 'https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/7')
         self.assertEqual(record['route']['github_repository_id'], 1212849789)
         self.assertEqual(record['route']['personal_gitlab_project_id'], 88949531)
@@ -320,6 +321,26 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.assertEqual(self.admit()['review'], 'owner-approved')
         self.responses[self.prefix + '/merge_requests/7/approvals']['approved_by'] = []
         with self.assertRaises(ValueError): self.admit()
+
+    def test_mr_title_is_revalidated_and_must_fit_the_mirror_title(self):
+        for title in ('', ' spaced ', 'line\nbreak', 'x' * 250, None):
+            original = self.mr['title']
+            self.mr['title'] = title
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                self.admit()
+            self.mr['title'] = original
+        endpoint = self.prefix + '/merge_requests/7'
+        calls = 0
+        def read(path):
+            nonlocal calls
+            result = copy.deepcopy(self.responses[path])
+            if path == endpoint:
+                calls += 1
+                if calls > 1:
+                    result['title'] = 'changed during admission'
+            return result
+        with self.assertRaises(ValueError):
+            self.admit(read=read)
 
     def test_dirty_tracked_source_and_wrong_checkout_fail_before_evidence_admission(self):
         (self.root / '.gitlab-ci.yml').write_text('unreviewed\n')
