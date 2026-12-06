@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!15](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/15) — Shared Redocly baseline
+
+Advance the shared Redocly policy and bootstrap pin to 2.86.0.
+
 ### [!14](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/14) — Shared workflow action pins
 
 Advance setup-uv, setup-node, setup-ruby, install-action and action-gh-release
