@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!16](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/16) — Scientific change receipt
+
+Prepare a bounded, revision-bound changed-path receipt for the pollen developer lint job.
+
 ### [!15](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/15) — Shared Redocly baseline
 
 Advance the shared Redocly policy and bootstrap pin to 2.86.0.
