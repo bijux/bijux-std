@@ -421,7 +421,7 @@ def execute_job(root, job):
         operation = contracts[job]['operation']
         environment['EXPECTED_BASELINE'] = identity['commit_sha']
         environment['BIJUX_CI_OUTPUT'] = str(folder / 'input-selection.env')
-        if operation not in {'standard','plan','policy'}:
+        if operation not in {'standard','plan','policy','navigation'}:
             bootstrap_node(root,environment,receipt)
         catalogue_python = None
         if operation in {'catalogue','contracts'}:

@@ -62,6 +62,11 @@ archive digest/URLs and installed tool executable digests are retained there.
 These declarations supplement native job/trace evidence; they do not replace
 provider admission or confer publication permission.
 
+The navigation qualification job checks the existing producer and browser
+evidence with Python and does not bootstrap Node. Its browser, fixture and
+renderer producers still execute with the verified Node runtime. The final
+report retains its own runtime and full acceptance checks.
+
 The contract-test subprocess receives its artifact paths and runtime tools, but
 does not inherit `GITLAB_CI`, `CI_*`, `GITHUB_*` or provider read tokens. Contract
 fixtures establish their own explicit provider identities. The containing job's

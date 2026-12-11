@@ -83,6 +83,33 @@ def acceptance_fixture(root, execute):
 
 
 class ExecutionHarnessTests(unittest.TestCase):
+    def test_navigation_qualifies_evidence_without_bootstrapping_node(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch, Mock
+        execute = module()
+        namespace = execute['execute_job'].__globals__
+        identity = {'job_id': '456', 'commit_sha': 'a' * 40}
+        admission = {'selected_jobs': {'fixture': {'job_id': '123'}}}
+        bootstrap = Mock(side_effect=AssertionError('navigation must not download Node'))
+        collector = Mock(return_value=admission)
+        commands = Mock(return_value=[['python3', '-B', 'qualify.py']])
+        executed = []
+        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
+            root = Path(directory)
+            with patch.object(execute['PIPELINE'], 'job_contracts', return_value={
+                    'std / navigation': {'operation': 'navigation', 'args': []}}), \
+                    patch.dict(namespace, {'validate_context': lambda *args: identity,
+                        'bootstrap_node': bootstrap,
+                        'source_module': lambda *args: SimpleNamespace(collect=collector),
+                        'result_flags': lambda *args: {}, 'operation_commands': commands,
+                        'run_command': lambda argv, *args, **kwargs: executed.append(argv)}):
+                receipt = execute['execute_job'](root, 'std / navigation')
+        bootstrap.assert_not_called()
+        collector.assert_called_once_with(root, exclude_operations={'navigation', 'report'})
+        self.assertEqual(executed[-1], ['python3', '-B', 'qualify.py'])
+        self.assertEqual(receipt['status'], 'passed')
+        self.assertEqual(receipt['admitted_jobs'], {'fixture': '123'})
+
     def test_contracts_use_owned_standalone_python_and_hashlocked_catalogue_environment(self):
         from unittest.mock import patch
         execute=module()
