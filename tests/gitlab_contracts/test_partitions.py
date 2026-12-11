@@ -73,6 +73,8 @@ class ContractPartitionTests(unittest.TestCase):
             self.assertEqual(receipt['expected_ids'],[name for name in expected if module().assigned_partition(name)==index])
             self.assertEqual(receipt['executed_ids'],receipt['expected_ids'])
             self.assertEqual([row['id'] for row in receipt['case_results']],receipt['expected_ids'])
+            self.assertTrue(all(type(row['duration_ns']) is int and row['duration_ns'] >= 0
+                                for row in receipt['case_results']))
         log=(self.root/'artifacts/order.log').read_text().splitlines()
         expected_log=[]
         for receipt in receipts:
@@ -112,7 +114,9 @@ class ContractPartitionTests(unittest.TestCase):
         self.assertNotEqual(result.returncode,0)
         self.assertEqual(receipt['expected_ids'],['test_cases.Broken.test_a','test_cases.Broken.test_b'])
         self.assertEqual(receipt['executed_ids'],['test_cases.Broken.test_a'])
-        self.assertEqual(receipt['case_results'],[{'id':'test_cases.Broken.test_a','status':'error'}])
+        self.assertEqual([(row['id'], row['status']) for row in receipt['case_results']],
+                         [('test_cases.Broken.test_a', 'error')])
+        self.assertGreaterEqual(receipt['case_results'][0]['duration_ns'], 0)
         self.assertEqual(len(receipt['errors']),1)
 
     def test_discovery_errors_and_duplicate_ids_execute_nothing(self):
