@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -57,11 +58,18 @@ class CaseResult(unittest.TextTestResult):
         super().__init__(*args,**kwargs)
         self.case_results=[]
         self._active={}
+        self._started={}
 
     def startTest(self,test):
         super().startTest(test)
         row={'id':test.id(),'status':'running'}
         self.case_results.append(row);self._active[id(test)]=row
+        self._started[id(test)] = time.monotonic_ns()
+
+    def stopTest(self,test):
+        started = self._started.pop(id(test))
+        self._active[id(test)]['duration_ns'] = time.monotonic_ns() - started
+        super().stopTest(test)
 
     def mark(self,test,status):
         if id(test) in self._active:self._active[id(test)]['status']=status

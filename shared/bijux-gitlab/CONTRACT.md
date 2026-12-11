@@ -78,6 +78,12 @@ checkout, assigns cases deterministically through `contracts.py`, and preserves
 discovery order for module and class fixtures. Failed, errored, skipped or
 unexecuted cases prevent coverage qualification.
 
+Each started case also records monotonic elapsed nanoseconds in its existing
+`case_results` entry, including failed and skipped cases. This diagnostic is
+not part of the pass decision or a substitute for fresh execution. Per-case
+time excludes module and class fixture overhead, job setup and runner queueing;
+those costs must be measured separately when balancing partitions.
+
 The source-owned Make command selects `CONTRACT_UNIT_PARTITION` and
 `CONTRACT_UNIT_PARTITION_COUNT=6`. Its `CONTRACT_ARTIFACT_ROOT` is
 `artifacts/gitlab/jobs/<actual native job ID>/contracts`; temporary files,
