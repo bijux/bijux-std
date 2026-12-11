@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!19](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/19) — Navigation qualification runtime
+
+Avoid downloading Node for the Python-only navigation qualification while retaining producer runtime checks.
+
 ### [!18](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/18) — Contract case duration evidence
 
 Record per-case execution times in the existing GitLab contract receipts to support measured partition balancing.
