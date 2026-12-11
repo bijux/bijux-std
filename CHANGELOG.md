@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!18](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/18) — Contract case duration evidence
+
+Record per-case execution times in the existing GitLab contract receipts to support measured partition balancing.
+
 ### [!17](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/17) — Shared action and Redocly baselines
 
 Advance the shared setup-uv, setup-ruby and Rust toolchain action pins and the Redocly baseline and bootstrap default. Refresh managed projections and integrity records.
