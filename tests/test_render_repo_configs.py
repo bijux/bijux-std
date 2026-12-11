@@ -459,7 +459,7 @@ class RenderRepoConfigsTests(unittest.TestCase):
         expected_revisions = {
             "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
             "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-            "astral-sh/setup-uv": "2a39bcff78b189a5800d31cfcf0205c7a3e8381e",
+            "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951",
             "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
             "actions/setup-java": "d1374f8ac74474200d16ef8ecee22c7ae7a51880",
         }
@@ -614,7 +614,7 @@ class RenderRepoConfigsTests(unittest.TestCase):
 
         rust_toolchain_action = (
             "dtolnay/rust-toolchain@"
-            "683b588c487a69d01f6c6ddf40f036ff682cc2c8"
+            "d915a31d3cb64096b97269d1c7dd6373c82e7d31"
         )
         for job in wrapper["jobs"].values():
             for step in job.get("steps", []):
