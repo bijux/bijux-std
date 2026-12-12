@@ -80,8 +80,12 @@ shared shell/Python/JSON validation and theme checks. The five additional
 `std / contracts / partition` jobs run `contract-unit-tests` for their declared
 indices. Every partition discovers the full unittest inventory from the clean
 checkout, assigns cases deterministically through `contracts.py`, and preserves
-discovery order for module and class fixtures. Failed, errored, skipped or
-unexecuted cases prevent coverage qualification.
+discovery order for module and class fixtures. The source-owned six-partition
+layout uses the case timings captured by MR pipeline 3188287324; unknown case
+identifiers and other partition counts use the stable identifier hash. Timing
+hints choose execution owners only: every partition still executes fresh tests,
+and acceptance independently checks the exact disjoint discovered universe.
+Failed, errored, skipped or unexecuted cases prevent coverage qualification.
 
 Each started case also records monotonic elapsed nanoseconds in its existing
 `case_results` entry, including failed and skipped cases. This diagnostic is

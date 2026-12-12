@@ -91,6 +91,33 @@ class ContractPartitionTests(unittest.TestCase):
                   'test_cases.Beta.test_00':3,'test_cases.Beta.test_11':5}
         for name,index in expected.items():self.assertEqual(module().assigned_partition(name),index)
 
+    def test_measured_layout_and_unknown_case_fallback_are_deterministic(self):
+        runner=module()
+        case='test_documentation_components.DocumentationComponentTests.test_prior_documentation_guard_is_admitted_from_its_own_source'
+        self.assertEqual(runner.assigned_partition(case), 0)
+        self.assertEqual(runner.assigned_partition(case), runner.assigned_partition(case))
+        unknown='fixture.Unknown.test_not_in_measured_layout'
+        self.assertNotIn(unknown, runner.measured_layout())
+        self.assertEqual(runner.assigned_partition(unknown),
+                         int.from_bytes(__import__('hashlib').sha256(unknown.encode()).digest(),'big')%6)
+        self.assertEqual(runner.assigned_partition(case, 1), 0)
+
+    def test_layout_reproduces_duration_balanced_assignment(self):
+        entries=module().measured_layout(); loads=[0]*6
+        for name,row in sorted(entries.items(),key=lambda item:(-item[1][1],item[0])):
+            owner=min(range(6),key=lambda index:(loads[index],index))
+            self.assertEqual(row[0],owner,name)
+            loads[owner]+=row[1]
+
+    def test_invalid_or_missing_layout_is_refused(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            root=Path(directory); runner=root/'contracts.py'; runner.write_bytes(RUNNER.read_bytes())
+            spec=importlib.util.spec_from_file_location('isolated_contract_layout',runner)
+            isolated=importlib.util.module_from_spec(spec);spec.loader.exec_module(isolated)
+            with self.assertRaises(ValueError): isolated.measured_layout()
+            (root/'contract-partition-layout.json').write_text('{"schema_version":1,"partition_count":6,"assignments":{"case":6}}')
+            with self.assertRaises(ValueError): isolated.measured_layout()
+
     def test_failed_or_skipped_case_cannot_qualify(self):
         for statement in ('self.fail("actual failure")','self.skipTest("actual skip")'):
             self.source.write_text('import unittest\nclass Broken(unittest.TestCase):\n def test_broken(self):'+statement+'\n')

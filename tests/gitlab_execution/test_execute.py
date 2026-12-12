@@ -33,6 +33,7 @@ def contract_fixture(root):
     runner = root / 'shared/bijux-gitlab/contracts.py'
     runner.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / 'shared/bijux-gitlab/contracts.py', runner)
+    shutil.copyfile(ROOT / 'shared/bijux-gitlab/contract-partition-layout.json', runner.with_name('contract-partition-layout.json'))
     diagrams = root / 'shared/bijux-docs/tooling/diagrams/Makefile'
     diagrams.parent.mkdir(parents=True)
     diagrams.write_text('.PHONY: diagrams-install\ndiagrams-install:\n\t@:\n')

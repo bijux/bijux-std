@@ -57,8 +57,9 @@ class PublicationAdmissionTests(unittest.TestCase):
                 contracts[unit].update(operation='contracts', args=[index])
         (package / 'pipeline.py').write_text('CONTRACT_PARTITION_COUNT = 6\ndef job_contracts(root):\n    return ' + repr(contracts) + '\n')
         (package / 'contracts.py').write_bytes((ROOT / 'shared/bijux-gitlab/contracts.py').read_bytes())
+        (package / 'contract-partition-layout.json').write_bytes((ROOT / 'shared/bijux-gitlab/contract-partition-layout.json').read_bytes())
         (self.root / '.gitlab-ci.yml').write_text('fixture: accepted-parent\n')
-        self.git('add', 'shared/bijux-gitlab/pipeline.py', 'shared/bijux-gitlab/contracts.py', '.gitlab-ci.yml')
+        self.git('add', 'shared/bijux-gitlab/pipeline.py', 'shared/bijux-gitlab/contracts.py', 'shared/bijux-gitlab/contract-partition-layout.json', '.gitlab-ci.yml')
         self.git('commit', '-qm', 'test(ci): declare native prerequisite ownership')
         self.sha = self.git('rev-parse', 'HEAD')
         self.env = {'GITLAB_CI': 'true', 'CI_SERVER_URL': 'https://gitlab.com',
