@@ -84,6 +84,50 @@ def acceptance_fixture(root, execute):
 
 
 class ExecutionHarnessTests(unittest.TestCase):
+    def test_image_node_requires_exact_image_and_executable(self):
+        from unittest.mock import patch
+        execute = module()
+        namespace = execute['image_node'].__globals__
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            root = Path(directory)
+            runtime = root/'runtime'
+            (runtime/'bin').mkdir(parents=True)
+            binary = runtime/'bin/node'
+            binary.write_text('#!/bin/sh\nprintf "v24.21.0\\n"\n')
+            binary.chmod(0o755)
+            digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+            environment = {'PATH':os.environ['PATH'], 'CI_JOB_IMAGE':'untrusted'}
+            with patch.dict(namespace, {'NODE_IMAGE_EXECUTABLE_SHA256':digest}):
+                with self.assertRaisesRegex(ValueError, 'exact source-owned image'):
+                    execute['image_node'](root, environment, {}, runtime)
+                environment['CI_JOB_IMAGE'] = execute['PIPELINE'].PLAYWRIGHT_IMAGE
+                with patch.dict(namespace, {'NODE_IMAGE_EXECUTABLE_SHA256':'0'*64}):
+                    with self.assertRaisesRegex(ValueError, 'pinned release'):
+                        execute['image_node'](root, environment, {}, runtime)
+                receipt = {'commands':[]}
+                execute['image_node'](root, environment, receipt, runtime)
+                self.assertEqual(receipt['runtimes']['node']['executable_sha256'], digest)
+                self.assertEqual(receipt['runtimes']['node']['image'], environment['CI_JOB_IMAGE'])
+                self.assertTrue((root/'artifacts/gitlab/tools/node').is_symlink())
+                with self.assertRaisesRegex(ValueError, 'Preserve an existing runtime'):
+                    execute['image_node'](root, environment, {}, runtime)
+
+    def test_image_node_refuses_a_wrong_version_even_with_a_matching_fingerprint(self):
+        from unittest.mock import patch
+        execute = module()
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            root = Path(directory)
+            runtime = root/'runtime'
+            (runtime/'bin').mkdir(parents=True)
+            binary = runtime/'bin/node'
+            binary.write_text('#!/bin/sh\nprintf "v1.0.0\\n"\n')
+            binary.chmod(0o755)
+            environment = {'PATH':os.environ['PATH'], 'CI_JOB_IMAGE':execute['PIPELINE'].PLAYWRIGHT_IMAGE}
+            with patch.dict(execute['image_node'].__globals__, {
+                    'NODE_IMAGE_EXECUTABLE_SHA256':hashlib.sha256(binary.read_bytes()).hexdigest()}):
+                with self.assertRaisesRegex(ValueError, 'version differs'):
+                    execute['image_node'](root, environment, {'commands':[]}, runtime)
+
     def test_navigation_qualifies_evidence_without_bootstrapping_node(self):
         from types import SimpleNamespace
         from unittest.mock import patch, Mock
@@ -442,7 +486,7 @@ class ExecutionHarnessTests(unittest.TestCase):
                 return loader(path, name)
             command = [sys.executable, '-c', 'from pathlib import Path; Path(' + repr(str(marker)) + ').touch()']
             with patch.object(execute['PIPELINE'], 'job_contracts', return_value=contracts), \
-                    patch.dict(namespace, {'validate_context': lambda *args: identity, 'bootstrap_node': lambda *args: None,
+                    patch.dict(namespace, {'validate_context': lambda *args: identity, 'image_node': lambda *args: None,
                         'source_module': sources, 'operation_commands': lambda *args, **kwargs: [command]}), \
                     contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, 'partition receipt'):
                 execute['execute_job'](root, 'std / report')
@@ -486,7 +530,7 @@ class ExecutionHarnessTests(unittest.TestCase):
             output=io.StringIO()
             with patch.object(execute['PIPELINE'],'job_contracts',return_value=jobs), \
                     patch.dict(namespace,{'validate_context':lambda *args:identity,
-                        'bootstrap_node':lambda *args:None,
+                        'bootstrap_node':lambda *args:None, 'image_node':lambda *args:None,
                         'bootstrap_standalone_python':lambda *args:Path(sys.executable),
                         'bootstrap_contracts_python':lambda *args:Path(sys.executable),
                         'operation_commands':lambda *args,**kwargs:[[sys.executable,'-c','raise SystemExit(7)']]}), \
@@ -515,7 +559,7 @@ class ExecutionHarnessTests(unittest.TestCase):
             subprocess.run(['git','-C',str(root),'remote','add','origin','https://gitlab.com/bijux-oss/bijux-std.git'],check=True)
             with patch.object(execute['PIPELINE'],'job_contracts',return_value=real_contracts), \
                     patch.dict(namespace,{'validate_context':lambda *args:identity,
-                        'bootstrap_node':lambda *args:None,
+                        'image_node':lambda *args:None,
                         'source_module':lambda *args:SimpleNamespace(collect=refused)}), \
                     patch.dict(os.environ,{'CI_PIPELINE_SOURCE':'push','CI_COMMIT_REF_NAME':'feature',
                         'CI_COMMIT_REF_PROTECTED':'false'}), \
