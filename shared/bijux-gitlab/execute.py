@@ -15,6 +15,7 @@ from types import ModuleType
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
+NODE_IMAGE_EXECUTABLE_SHA256 = '7fde7b8afa198da66257f42ee2001d874c7355631e6d1579a5fb5ef1f246df4c'
 
 
 def source_module(path, name):
@@ -133,6 +134,27 @@ def bootstrap_node(root, environment, receipt):
     receipt.setdefault('runtimes',{})['node'] = {'version':version, 'archive_sha256':digest,
         'archive_url':url + filename, 'manifest_url':url + 'SHASUMS256.txt',
         'executable_sha256':hashlib.sha256((destination / 'bin/node').read_bytes()).hexdigest()}
+
+
+def image_node(root, environment, receipt, runtime=Path('/opt/bijux/node')):
+    require(environment.get('CI_JOB_IMAGE') == PIPELINE.PLAYWRIGHT_IMAGE,
+            'Node image runtime requires the exact source-owned image')
+    executable = runtime / 'bin/node'
+    require(executable.is_file() and not executable.is_symlink(),
+            'Pinned image Node executable is required')
+    digest = hashlib.sha256(executable.read_bytes()).hexdigest()
+    require(digest == NODE_IMAGE_EXECUTABLE_SHA256,
+            'Image Node executable differs from the pinned release')
+    destination = root / 'artifacts/gitlab/tools/node'
+    require(not destination.exists() and not destination.is_symlink(),
+            'Preserve an existing runtime; hosted jobs require a fresh artifact tree')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.symlink_to(runtime, target_is_directory=True)
+    environment['PATH'] = str(destination / 'bin') + os.pathsep + environment.get('PATH','')
+    version = run_command([str(destination / 'bin/node'),'--version'],root,environment,receipt,capture=True).strip()
+    require(version == 'v' + PIPELINE.NODE_VERSION, 'Image Node version differs from its exact contract')
+    receipt.setdefault('runtimes',{})['node'] = {'version':version, 'executable_sha256':digest,
+        'image':PIPELINE.PLAYWRIGHT_IMAGE}
 
 
 def bootstrap_uv(root, environment, receipt):
@@ -422,7 +444,10 @@ def execute_job(root, job):
         environment['EXPECTED_BASELINE'] = identity['commit_sha']
         environment['BIJUX_CI_OUTPUT'] = str(folder / 'input-selection.env')
         if operation not in {'standard','plan','policy','navigation'}:
-            bootstrap_node(root,environment,receipt)
+            if operation == 'contracts':
+                bootstrap_node(root,environment,receipt)
+            else:
+                image_node(root,environment,receipt)
         catalogue_python = None
         if operation in {'catalogue','contracts'}:
             catalogue_python = bootstrap_standalone_python(root,environment,receipt)

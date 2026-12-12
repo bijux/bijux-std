@@ -23,9 +23,11 @@ pipeline. The standard gate independently admits Ruby/Psych before its checksum,
 action-reference, shared-standard and generated-pipeline checks. Frontend jobs,
 including fixture production, run in the same pinned Playwright image.
 
-Jobs requiring Node download exactly 24.21.0 from its fixed `nodejs.org` release
-URL, verify the archive against that release's official HTTPS `SHASUMS256.txt`,
-extract into `artifacts/gitlab/tools/node` and verify the executable's version.
+Frontend jobs use Node 24.21.0 from the source-owned, digest-pinned runtime
+image. The image build verifies the official release archive against its pinned
+SHA-256; each job verifies the image identity, executable fingerprint and version
+and exposes it under `artifacts/gitlab/tools/node`. Contract jobs retain the
+official release download and checksum verification in their Ruby image.
 Catalogue and contract jobs install exactly uv 0.11.17 into their artifact-owned
 virtual environment, using an artifact-owned pip cache. No global pip
 installation or unverified installer script is used. A shared bootstrap helper
