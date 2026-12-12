@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!22](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/22) — Independent GitLab validation
+
+Start plan-independent checks concurrently and record the measured GitLab delivery baseline.
+
 ### [!21](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/21) — Pinned browser Node runtime
 
 Use a verified Node executable from the pinned browser image instead of downloading it in each frontend job.
