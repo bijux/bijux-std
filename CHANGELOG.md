@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!27](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/27) — Promotion contract fixture parsing
+
+Reuse identical Ruby workflow parses within the Masterclass promotion contract while retaining its mutation and admission checks.
+
 ### [!25](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/25) — Browser inventory preparation
 
 Prepare independent browser suite inventories concurrently before complete partition admission.
