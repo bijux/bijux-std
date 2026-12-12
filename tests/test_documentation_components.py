@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -90,16 +91,24 @@ class DocumentationComponentTests(unittest.TestCase):
         transport = cls.base / "transport"
         transport.mkdir()
         real_git = shutil.which("git")
+        redirect = shlex.quote(f'url.{cls.source}.insteadOf=https://github.com/bijux/bijux-std.git')
         (transport / "git").write_text(
-            f"#!{sys.executable}\nimport os,subprocess,sys\nargs=sys.argv[1:]\n"
-            f"if 'fetch' in args: args=['-c', 'url.{cls.source}.insteadOf=https://github.com/bijux/bijux-std.git', *args]\n"
-            "marker=os.environ.get('COMPONENT_MUTATION_MARKER')\n"
-            "if marker and not os.path.exists(marker) and any(':' in a and 'shared/bijux-docs' in a for a in args) and 'show' in args:\n"
-            " open(marker,'w').write('observed retained projection source read')\n"
-            " mode=os.environ['COMPONENT_MUTATION_MODE']; root=os.environ['COMPONENT_CONSUMER']\n"
-            " if mode=='pin': open(root+'/.github/standards/bijux-std.sha','w').write('0'*40+'\\n')\n"
-            " if mode=='source': open(os.environ['COMPONENT_DOCS_SOURCE']+'/shared/bijux-docs/README.md','a').write('\\nchanged during local controls\\n')\n"
-            f"raise SystemExit(subprocess.run([{real_git!r}, *args]).returncode)\n"
+            '#!/bin/bash\nset -eu\nfetch=0\nshow=0\ndocs_object=0\n'
+            'for arg in "$@"; do\n'
+            '  case "$arg" in fetch) fetch=1;; show) show=1;; esac\n'
+            '  case "$arg" in *:*) case "$arg" in *shared/bijux-docs*) docs_object=1;; esac;; esac\n'
+            'done\n'
+            'marker="${COMPONENT_MUTATION_MARKER:-}"\n'
+            'if [ -n "$marker" ] && [ ! -e "$marker" ] && [ "$show" = 1 ] && [ "$docs_object" = 1 ]; then\n'
+            '  printf %s "observed retained projection source read" > "$marker"\n'
+            '  : "${COMPONENT_CONSUMER?}"\n'
+            '  case "$COMPONENT_MUTATION_MODE" in\n'
+            '    pin) printf "%040d\\n" 0 > "$COMPONENT_CONSUMER/.github/standards/bijux-std.sha";;\n'
+            '    source) printf "\\nchanged during local controls\\n" >> "$COMPONENT_DOCS_SOURCE/shared/bijux-docs/README.md";;\n'
+            '  esac\n'
+            'fi\n'
+            f'if [ "$fetch" = 1 ]; then exec {shlex.quote(real_git)} -c {redirect} "$@"; fi\n'
+            f'exec {shlex.quote(real_git)} "$@"\n'
         )
         (transport / "git").chmod(0o755)
         cls.env = dict(os.environ, PATH=str(transport) + os.pathsep + os.environ["PATH"], PYTHONDONTWRITEBYTECODE="1")
@@ -158,6 +167,19 @@ class DocumentationComponentTests(unittest.TestCase):
         env = dict(self.env, BIJUX_STD_ROOT=str(self.docs_source), BIJUX_STD_REF=self.docs_sha)
         env.update(values)
         return subprocess.run(['bash', str(script)], cwd=self.consumer, env=env, capture_output=True, text=True)
+
+    def test_transport_preserves_git_arguments_and_failure_status(self):
+        repo = self.base / 'repository with spaces'
+        repo.mkdir()
+        self.git(repo, 'init', '-q')
+        wrapper = self.base / 'transport/git'
+        actual = subprocess.run([str(wrapper), '-C', str(repo), 'rev-parse', '--show-toplevel'],
+                                env=self.env, capture_output=True, text=True)
+        self.assertEqual(actual.returncode, 0, actual.stderr)
+        self.assertEqual(actual.stdout.strip(), str(repo))
+        missing = subprocess.run([str(wrapper), '-C', str(repo), 'rev-parse', '--verify', '--quiet',
+                                  'refs/heads/absent'], env=self.env, capture_output=True)
+        self.assertEqual(missing.returncode, 1, missing.stderr)
 
     def test_source_entry_accepts_split_sources_without_changing_provenance(self):
         projection = self.consumer / '.bijux/docs-projection.json'
