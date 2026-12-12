@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!23](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/23) — Documentation test transport
+
+Reduce Git transport overhead in documentation authority tests while retaining source and mutation checks.
+
 ### [!22](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/22) — Independent GitLab validation
 
 Start plan-independent checks concurrently and record the measured GitLab delivery baseline.
