@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!25](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/25) — Browser inventory preparation
+
+Prepare independent browser suite inventories concurrently before complete partition admission.
+
 ### [!23](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/23) — Documentation test transport
 
 Reduce Git transport overhead in documentation authority tests while retaining source and mutation checks.

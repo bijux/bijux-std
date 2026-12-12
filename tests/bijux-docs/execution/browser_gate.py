@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import nullcontext
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import inspect
 import importlib.util
@@ -80,16 +81,30 @@ def runtime_transport():
     return module
 
 
+def prepare_inventories() -> None:
+    """List each suite independently before admitting the complete partition plan."""
+    suites = (*SUITES, PERSISTED_SUITE)
+    if len(set(suites)) != len(suites):
+        raise ValueError('Canonical inventory suites must be unique')
+    inventory = ARTIFACTS / 'inventories'
+
+    def run(suite):
+        env = environment(suite, inventory / suite)
+        config = TESTS / f'playwright.{suite}.config.js'
+        subprocess.run(['node', str(TESTS / 'reporting/inventory.js'), '--config', str(config),
+                        '--output', str(inventory / f'{suite}.json')], cwd=ROOT, env=env, check=True)
+
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1, len(suites))) as executor:
+        list(executor.map(run, suites))
+
+
 def prepare(*, package_container=False) -> None:
     if any(name in os.environ for name in ('BIJUX_UI_BROWSER_ENGINE', 'BIJUX_UI_PROJECTS', 'BIJUX_UI_PROFILE')):
         raise ValueError('Canonical inventory must not select projects')
     transport = load_module(TESTS / 'execution/runtime_transport/container.py', 'bijux_runtime_container') if package_container else runtime_transport()
     with transport.prepared_image() if package_container else nullcontext():
         inventory = ARTIFACTS / 'inventories'
-        for suite in (*SUITES, PERSISTED_SUITE):
-            env = environment(suite, inventory / suite)
-            config = TESTS / f'playwright.{suite}.config.js'
-            subprocess.run(['node', str(TESTS / 'reporting/inventory.js'), '--config', str(config), '--output', str(inventory / f'{suite}.json')], cwd=ROOT, env=env, check=True)
+        prepare_inventories()
         partition_plan()
         archive = ARTIFACTS / 'browser-fixtures.tar.gz'
         receipt = fixture_transport().pack(ARTIFACTS, fixture_roots(), archive)
