@@ -502,12 +502,35 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                 raise AssertionError(args)
             import shutil
             original_run = subprocess.run
+            parsed_workflows = {}
+            parser_cache_hits = [0]
             def admitted_fixture(command, **kwargs):
                 if command[0] == 'git':
                     return subprocess.CompletedProcess(command, 0, stdout=git(Path(command[2]), *command[3:]), stderr='')
                 if command[0] == 'bash' and command[1].endswith('/verify-accepted-source.sh'):
                     return subprocess.CompletedProcess(command, 0)
+                if (len(command) == 3 and command[:2] == ['ruby', '-e']
+                        and command[2] == parser
+                        and set(kwargs) == {'input', 'text', 'capture_output', 'check'}
+                        and isinstance(kwargs.get('input'), str)
+                        and kwargs.get('text') is True and kwargs.get('capture_output') is True
+                        and kwargs.get('check') is True):
+                    key = (command[2], kwargs['input'])
+                    if key not in parsed_workflows:
+                        parsed_workflows[key] = original_run(command, **kwargs)
+                    else:
+                        parser_cache_hits[0] += 1
+                    return copy.copy(parsed_workflows[key])
                 return original_run(command, **kwargs)
+            parser = MODULE.masterclass.parse_workflow.__globals__['_YAML_DOCUMENT_PARSER']
+            parser_command = ['ruby', '-e', parser]
+            parser_args = {'text': True, 'capture_output': True, 'check': True}
+            first = admitted_fixture(parser_command, input='jobs: {one: {}}', **parser_args)
+            self.assertEqual(admitted_fixture(parser_command, input='jobs: {one: {}}', **parser_args).stdout, first.stdout)
+            self.assertNotEqual(admitted_fixture(parser_command, input='jobs: {two: {}}', **parser_args).stdout, first.stdout)
+            for _ in range(2):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    admitted_fixture(parser_command, input='jobs: [broken', **parser_args)
             try:
                 with patch.object(owned.source_authority, 'git', side_effect=git), \
                         patch.object(owned.masterclass.subprocess, 'run', side_effect=admitted_fixture), \
@@ -578,6 +601,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                     checksum.write_bytes(checksum_before)
                     previous.reset_mock()
                     result = owned.masterclass.promote_masterclass(source, self.target, new_sha)
+                    self.assertGreater(parser_cache_hits[0], 1, 'Promotion reuses identical parsed workflow documents')
                     previous.assert_called_once_with(source, self.target, self.sha)
                     self.assertEqual(result['authorities']['execution_policy_sha'], new_sha)
                     self.assertEqual(result['authorities']['baseline_sha'], owned.masterclass.BASELINE_SHA)
