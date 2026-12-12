@@ -41,8 +41,23 @@ class GitLabPipelineTests(unittest.TestCase):
             with self.subTest(owner=name):
                 self.assertNotIn('allow_failure', pipeline[name])
                 self.assertEqual(pipeline[name]['stage'], 'validation')
-                self.assertEqual(pipeline[name]['dependencies'], [])
+                self.assertEqual(pipeline[name]['needs'], [])
+                self.assertNotIn('dependencies', pipeline[name])
                 self.assertEqual(pipeline[name]['artifacts']['paths'], ['artifacts/gitlab/jobs/$CI_JOB_ID/'])
+        self.assertNotIn('needs', pipeline['std / report'])
+
+    def test_only_plan_independent_jobs_can_bypass_planning(self):
+        module = self.module()
+        pipeline = module.compose(ROOT)
+        contracts = module.job_contracts(ROOT)
+        self.assertEqual({name for name, contract in contracts.items()
+                          if pipeline[name].get('needs') == []},
+                         {name for name, contract in contracts.items()
+                          if contract['operation'] in {'standard', 'contracts', 'policy'}})
+        self.assertEqual(pipeline['std / navigation fixtures']['needs'], ['std / input plan'])
+        self.assertEqual(pipeline['std / navigation reader-history / webkit']['needs'],
+                         ['std / navigation fixtures'])
+        self.assertNotIn('needs', pipeline['std / navigation'])
         self.assertNotIn('needs', pipeline['std / report'])
 
     def test_pipeline_uses_canonical_guard_and_has_no_mirror_writer(self):

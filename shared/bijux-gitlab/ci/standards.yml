@@ -83,7 +83,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / contracts": {
     "stage": "validation",
@@ -102,7 +102,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / contracts / partition 2": {
     "stage": "validation",
@@ -121,7 +121,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / contracts / partition 3": {
     "stage": "validation",
@@ -140,7 +140,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / contracts / partition 4": {
     "stage": "validation",
@@ -159,7 +159,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / contracts / partition 5": {
     "stage": "validation",
@@ -178,7 +178,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / contracts / partition 6": {
     "stage": "validation",
@@ -197,7 +197,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "policy / canonical review": {
     "stage": "validation",
@@ -214,7 +214,7 @@
         "artifacts/gitlab/jobs/$CI_JOB_ID/"
       ]
     },
-    "dependencies": []
+    "needs": []
   },
   "std / catalogue source": {
     "stage": "validation",
