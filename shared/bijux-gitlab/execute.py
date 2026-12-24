@@ -279,7 +279,8 @@ def operation_commands(root, contract, *, catalogue_python=None, job_id=None):
                 ['node','shared/bijux-docs/tooling/diagrams/qualify.mjs',
                  '--bundle','artifacts/website-security/dependencies/renderer/mermaid-11.17.2.min.js',
                  '--playwright','artifacts/bijux-docs/node-runtime',
-                 '--output','artifacts/website-security/dependencies/browser-corpus.json']]
+                 '--output','artifacts/website-security/dependencies/browser-corpus.json'],
+                python + ['shared/bijux-docs/tooling/diagrams/verify_qualified.py']]
     if operation in {'navigation','report'}:
         return [python + [execution + 'frontend_faults.py','aggregate'],
                 python + [execution + 'browser_gate.py','aggregate'],
