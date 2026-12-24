@@ -21,7 +21,7 @@ class PythonApiBootstrapTests(unittest.TestCase):
         self.config.mkdir()
         self.manifest = self.config / "package.json"
         self.lock = self.config / "package-lock.json"
-        self.manifest.write_text('{"private":true,"engines":{"node":">=22.12.0"}}\n')
+        self.manifest.write_text('{"private":true,"engines":{"node":">=22.13.0"}}\n')
         self.lock.write_text('{"lockfileVersion":3,"packages":{}}\n')
         self.node = self.root / "artifacts/api/node"
         self.marker = self.node / ".deps-ok"
@@ -126,8 +126,8 @@ class PythonApiBootstrapTests(unittest.TestCase):
         calls = self.calls()
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0]["args"][0], "install")
-        self.assertIn("@openapitools/openapi-generator-cli@2.44.0", calls[0]["args"])
-        self.assertIn("@redocly/cli@2.88.0", calls[0]["args"])
+        self.assertIn("@openapitools/openapi-generator-cli@2.44.1", calls[0]["args"])
+        self.assertIn("@redocly/cli@2.93.0", calls[0]["args"])
         self.assertFalse(self.marker.exists())
 
 

@@ -57,10 +57,10 @@ dev = ["ruff>=0.13,<1.0", "mypy>=1.18,<3.0", "pytest>=9,<10"]
                 {
                     "name": "bijux-openapi-tooling",
                     "private": True,
-                    "engines": {"node": ">=22.12.0"},
+                    "engines": {"node": ">=22.13.0"},
                     "devDependencies": {
-                        "@openapitools/openapi-generator-cli": "2.44.0",
-                        "@redocly/cli": "2.88.0",
+                        "@openapitools/openapi-generator-cli": "2.44.1",
+                        "@redocly/cli": "2.93.0",
                     },
                 }
             ),

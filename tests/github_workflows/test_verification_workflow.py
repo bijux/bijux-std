@@ -29,7 +29,7 @@ class CanonicalVerificationWorkflowTests(unittest.TestCase):
     def test_parser_provision_is_pinned_unconditional_and_actual_runtime_checked(self):
         steps = self.workflow()['jobs']['policy']['steps']
         setup = next(s for s in steps if s.get('name')=='Provision selected workflow parser')
-        self.assertEqual(setup['uses'], 'ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7')
+        self.assertEqual(setup['uses'], 'ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973')
         self.assertEqual(setup['with']['ruby-version'], '3.3.12')
         self.assertNotIn('if', setup)
         check = next(s for s in steps if s.get('name')=='Admit selected workflow parser runtime')

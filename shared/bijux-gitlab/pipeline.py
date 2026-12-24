@@ -114,6 +114,9 @@ def job_contracts(root: Path = ROOT) -> dict:
             paths=["artifacts/bijux-docs/frontend-faults/" + engine])
     add("std / frontend public artifact fault controls", "public-faults", frontend=True,
         needs=plan, paths=["artifacts/bijux-docs/frontend-faults/public"])
+    add("std / diagram dependency qualification", "diagram-dependency", frontend=True,
+        needs=plan, paths=["artifacts/website-security/dependencies/renderer",
+                           "artifacts/website-security/dependencies/browser-corpus.json"])
     add("std / navigation", "navigation", stage="qualification", frontend=True,
         paths=["artifacts/bijux-docs/navigation-qualification.json",
                "artifacts/bijux-docs/frontend-faults/qualification.json"])

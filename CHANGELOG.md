@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!28](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/28) — Shared dependency qualification
+
+Update the shared API tooling and action pins, and qualify the rebuilt diagram dependency across Chromium, Firefox and WebKit.
+
 ### [!27](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/27) — Promotion contract fixture parsing
 
 Reuse identical Ruby workflow parses within the Masterclass promotion contract while retaining its mutation and admission checks.

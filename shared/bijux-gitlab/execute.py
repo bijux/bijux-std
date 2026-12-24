@@ -272,6 +272,15 @@ def operation_commands(root, contract, *, catalogue_python=None, job_id=None):
     if operation == 'public-faults':
         return [['make','ui-test-install-docs'], python + [execution + 'frontend_faults.py',
                 'public','--python',renderer_python]]
+    if operation == 'diagram-dependency':
+        return [['make','ui-test-install'],
+                ['make','-f','shared/bijux-docs/tooling/diagrams/Makefile',
+                 'diagrams-install','diagrams-build'],
+                ['node','shared/bijux-docs/tooling/diagrams/qualify.mjs',
+                 '--bundle','artifacts/website-security/dependencies/renderer/mermaid-11.17.2.min.js',
+                 '--playwright','artifacts/bijux-docs/node-runtime',
+                 '--output','artifacts/website-security/dependencies/browser-corpus.json'],
+                python + ['shared/bijux-docs/tooling/diagrams/verify_qualified.py']]
     if operation in {'navigation','report'}:
         return [python + [execution + 'frontend_faults.py','aggregate'],
                 python + [execution + 'browser_gate.py','aggregate'],

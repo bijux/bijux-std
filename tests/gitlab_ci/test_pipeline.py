@@ -25,8 +25,10 @@ class GitLabPipelineTests(unittest.TestCase):
         browsers = [name for name, value in jobs.items() if value["operation"] == "browser"]
         self.assertEqual(len(browsers), 54)
         self.assertIn("std / navigation reader-history / webkit", browsers)
-        self.assertEqual(sum(v["frontend"] for v in jobs.values()), 73)
-        self.assertEqual(len(jobs), 83)
+        self.assertEqual(sum(v["frontend"] for v in jobs.values()), 74)
+        self.assertEqual(len(jobs), 84)
+        self.assertEqual(jobs["std / diagram dependency qualification"]["operation"], "diagram-dependency")
+        self.assertEqual(jobs["std / diagram dependency qualification"]["image"], module.PLAYWRIGHT_IMAGE)
         self.assertEqual(jobs["std / navigation fixtures"]["image"], module.PLAYWRIGHT_IMAGE)
         self.assertEqual(jobs["std / navigation reader-history / webkit"]["image"], module.PLAYWRIGHT_IMAGE)
 

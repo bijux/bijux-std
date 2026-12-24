@@ -298,7 +298,7 @@ class ExecutionHarnessTests(unittest.TestCase):
     def test_every_physical_job_has_a_native_argv_plan(self):
         execute = module()
         jobs = execute['PIPELINE'].job_contracts(ROOT)
-        self.assertEqual(len(jobs), 83)
+        self.assertEqual(len(jobs), 84)
         for name, contract in jobs.items():
             with self.subTest(job=name):
                 commands = execute['operation_commands'](ROOT, contract,
@@ -311,6 +311,15 @@ class ExecutionHarnessTests(unittest.TestCase):
                     self.assertNotEqual(command[:2], ['sh','-c'])
                     self.assertFalse(any(part in {'--accepted-proof', '--selection-only', '--consumer-platform', '--package-container'}
                                          for part in command))
+
+    def test_diagram_qualification_builds_and_checks_the_same_candidate(self):
+        execute = module()
+        job = execute['PIPELINE'].job_contracts(ROOT)['std / diagram dependency qualification']
+        commands = execute['operation_commands'](ROOT, job, job_id='456')
+        self.assertEqual(commands[0], ['make', 'ui-test-install'])
+        self.assertEqual(commands[1][-2:], ['diagrams-install', 'diagrams-build'])
+        self.assertIn('artifacts/website-security/dependencies/renderer/mermaid-11.17.2.min.js', commands[2])
+        self.assertIn('artifacts/website-security/dependencies/browser-corpus.json', commands[2])
 
     def test_contract_partitions_dispatch_complete_checks_and_owned_unit_receipts(self):
         execute = module()
