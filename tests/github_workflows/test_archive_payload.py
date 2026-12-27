@@ -35,22 +35,23 @@ class ArchivePayloadTests(unittest.TestCase):
         self.root = Path(self.directory.name)
 
     def stage(self, root, *, reverse=False, timestamp=1, mode=0o644):
-        names = ["package-dist-sdist.tar.gz", "nested/package.whl", "package-sbom-prod.cdx.json"]
+        names = ["package-dist-sdist.tar.gz", "nested/package.whl", "nested/run.sh", "package-sbom-prod.cdx.json",
+                 "nested/" + "long-name-" * 15 + "é.whl"]
         if reverse:
             names.reverse()
         for name in names:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(("opaque release bytes: " + name).encode())
-            path.chmod(mode)
+            path.chmod(mode | (0o100 if name == "nested/run.sh" else 0))
             os.utime(path, (timestamp, timestamp))
         for directory in [root / "nested", root]:
             os.utime(directory, (timestamp, timestamp))
         return root
 
-    def test_order_timestamps_modes_and_archive_filename_do_not_change_digests(self):
-        first = self.stage(self.root / "first", timestamp=1710000000)
-        second = self.stage(self.root / "second", reverse=True, timestamp=1810000000, mode=0o755)
+    def test_order_timestamps_incidental_modes_and_archive_filename_do_not_change_digests(self):
+        first = self.stage(self.root / "first", timestamp=1710000000, mode=0o600)
+        second = self.stage(self.root / "second", reverse=True, timestamp=1810000000, mode=0o664)
         a = PAYLOAD.create(first, self.root / "first.tar.gz")
         b = PAYLOAD.create(second, self.root / "different-name.tar.gz")
         self.assertEqual(a, b)
@@ -59,9 +60,23 @@ class ArchivePayloadTests(unittest.TestCase):
         with tarfile.open(self.root / "first.tar.gz") as archive:
             for member in archive:
                 self.assertEqual((member.uid, member.gid, member.mtime, member.uname, member.gname), (0, 0, 0, "", ""))
-                self.assertEqual(member.mode, 0o755 if member.isdir() else 0o644)
+                expected_mode = 0o755 if member.isdir() or member.name.endswith("/run.sh") else 0o644
+                self.assertEqual(member.mode, expected_mode)
                 if member.isfile():
                     self.assertEqual(archive.extractfile(member).read(), (first / member.name.removeprefix("./")).read_bytes())
+            archive.extractall(self.root / "extracted", filter="data")
+        self.assertEqual((self.root / "extracted/nested/run.sh").stat().st_mode & 0o777, 0o755)
+        self.assertEqual((self.root / "extracted/nested/package.whl").stat().st_mode & 0o777, 0o644)
+        self.assertEqual({row["path"]: row["mode"] for row in a["members"]}["nested/run.sh"], 0o755)
+
+    def test_execute_intent_is_part_of_payload_and_archive_identity(self):
+        stage = self.stage(self.root / "payload")
+        first = PAYLOAD.create(stage, self.root / "without-execute.tar.gz")
+        (stage / "nested/package.whl").chmod(0o744)
+        second = PAYLOAD.create(stage, self.root / "with-execute.tar.gz")
+        self.assertNotEqual(first["payload_sha256"], second["payload_sha256"])
+        self.assertNotEqual(first["archive_sha256"], second["archive_sha256"])
+        self.assertEqual({row["path"]: row["mode"] for row in second["members"]}["nested/package.whl"], 0o755)
 
     def test_changed_payload_changes_both_digests(self):
         stage = self.stage(self.root / "payload")
@@ -83,6 +98,10 @@ class ArchivePayloadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PAYLOAD.create(stage, self.root / "linked.tar.gz")
         (stage / "link").unlink()
+        os.link(stage / "nested/package.whl", stage / "hardlink")
+        with self.assertRaises(ValueError):
+            PAYLOAD.create(stage, self.root / "hardlinked.tar.gz")
+        (stage / "hardlink").unlink()
         os.mkfifo(stage / "pipe")
         with self.assertRaises(ValueError):
             PAYLOAD.create(stage, self.root / "special.tar.gz")

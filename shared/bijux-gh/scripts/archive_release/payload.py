@@ -24,8 +24,10 @@ def members(root):
         with os.scandir(directory) as entries:
             for entry in sorted(entries, key=lambda entry: entry.name):
                 path = Path(entry.path)
-                mode = entry.stat(follow_symlinks=False).st_mode
-                require(stat.S_ISREG(mode) or stat.S_ISDIR(mode), "Archive payload must contain only regular files and directories")
+                info = entry.stat(follow_symlinks=False)
+                mode = info.st_mode
+                require((stat.S_ISREG(mode) and info.st_nlink == 1) or stat.S_ISDIR(mode),
+                        "Archive payload must contain only unaliased regular files and directories")
                 relative = path.relative_to(root).as_posix()
                 require(not any(character in relative for character in "\n\r\x00"), "Archive member name contains control characters")
                 result.append((relative, path, stat.S_ISDIR(mode)))
@@ -39,12 +41,13 @@ def members(root):
 def describe(root):
     rows = []
     for name, path, directory in members(root):
+        mode = 0o755 if directory or path.stat().st_mode & 0o111 else 0o644
         if directory:
-            rows.append({"path": name, "kind": "directory"})
+            rows.append({"path": name, "kind": "directory", "mode": mode})
         else:
             with path.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
-            rows.append({"path": name, "kind": "file", "size": path.stat().st_size, "sha256": digest})
+            rows.append({"path": name, "kind": "file", "mode": mode, "size": path.stat().st_size, "sha256": digest})
     return rows
 
 
@@ -75,7 +78,7 @@ def create(root, destination):
                     info = tarfile.TarInfo("./" + name if name else ".")
                     info.uid = info.gid = info.mtime = 0
                     info.uname = info.gname = ""
-                    info.mode = 0o755 if directory else 0o644
+                    info.mode = 0o755 if not name else expected[name]["mode"]
                     if directory:
                         info.type = tarfile.DIRTYPE
                         archive.addfile(info)
