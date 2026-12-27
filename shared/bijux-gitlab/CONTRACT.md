@@ -42,7 +42,23 @@ catalogue dependency target. Its `bin` directory leads the contract child's
 PyYAML imported from that owned environment. The runtime receipt records its
 actual path, resolved executable hash and lock hash separately from the system
 Python that launches the harness and from the standalone recipe. Safe archive
-extraction filters remain enabled. All six contract jobs have a 30-minute
+extraction filters remain enabled.
+
+Real OpenAPI validators have a separate environment under
+`artifacts/gitlab/contracts/openapi`, created from the same owned CPython 3.14.4
+recipe. Its complete dependency graph is locked in
+`runtime/openapi-requirements.lock`; installation requires matching SHA256 hashes
+and binary distributions. This leaves the catalogue dependency graph unchanged.
+Bootstrap admits the exact installed distribution set and versions, checks that
+all imported validator modules and package locations belong to that environment,
+and requires both executable entrypoints before exposing them on `PATH` after
+the contract Python directory. The receipt retains the lock hash, package
+versions and locations, resolved interpreter hash, and each validator executable
+path and hash. Missing validators and wrong runtime identities fail bootstrap;
+the real valid/invalid schema Make control remains mandatory under complete
+contract coverage.
+
+All six contract jobs have a 30-minute
 budget; frontend jobs retain the strict 180-second whole-job limit.
 
 The tracked-entrypoint owner also installs the unchanged default renderer lock

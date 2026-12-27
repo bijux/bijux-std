@@ -5,6 +5,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 ### [#391](https://github.com/bijux/bijux-std/pull/391) / [!29](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/29) — Shared validation contracts
 
 - Propagate OpenAPI validator and log failures while retaining both validators' diagnostics.
+- Provision a separate hash-locked real OpenAPI validator runtime for GitLab contract jobs, recording exact package, interpreter and executable identities before tests run.
 - Intersect numeric tool bounds consistently, retain exclusions, and validate declared dependency groups without interpreting descriptive metadata as requirements.
 - Select cargo-deny 0.18.9 for Genomics and GNSS after reproducing the older parser's CVSS 4 refusal; current advisory findings remain failures.
 - Preflight consumer checkout identities and branch intent, preserve local and mixed legacy work, and verify complete generated commits from a finite owned path set.

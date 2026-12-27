@@ -180,7 +180,7 @@ class ExecutionHarnessTests(unittest.TestCase):
                 return json.dumps({'version':[3,14,4],'implementation':'cpython','executable':str(selected),
                     'prefix':str(selected.parents[1]),'base_prefix':str(standalone.parents[1]),
                     'data_filter':True,'yaml_version':'6.0.3','yaml_file':str(selected.parents[1]/'lib/python3.14/site-packages/yaml/__init__.py')})
-            with patch.dict(namespace,{'run_command':run}):
+            with patch.dict(namespace,{'run_command':run, 'bootstrap_contracts_openapi':lambda *args:None}):
                 result=execute['bootstrap_contracts_python'](root,environment,receipt,standalone)
             self.assertEqual(result,selected)
             self.assertTrue(environment['PATH'].startswith(str(selected.parent)+os.pathsep))
