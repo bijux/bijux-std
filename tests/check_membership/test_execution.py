@@ -67,3 +67,23 @@ class GateReportExecutionTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(decision["complete_required_decision"])
         self.assertEqual(decision["native_tests"]["missing"], ["pytest:test"])
+
+    def test_public_native_make_interface_preserves_selection_and_executes(self):
+        import shutil
+        self.repository("$(PYTEST) -q -o cache_dir=artifacts/pytest-cache")
+        shutil.copytree(ROOT / "shared/bijux-makes", self.root / ".bijux/shared/bijux-makes",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        makefile = self.root / "Makefile"
+        makefile.write_text(makefile.read_text() + "\nPROJECT_ROOT := $(CURDIR)\ninclude .bijux/shared/bijux-makes/reporting.mk\n")
+        subprocess.run(["git", "add", "--", "Makefile", ".bijux"], cwd=self.root, check=True)
+        subprocess.run(["git", "-c", "user.name=bijux-fixture", "-c", "user.email=fixture@invalid.example", "commit", "--quiet",
+                        "-m", "test(checks): bind public Make reporting interface"], cwd=self.root, check=True)
+        result = subprocess.run([self.make, "--no-print-directory", "gate-run", "GATE_TARGETS=all",
+                                 "GATE_REPORT_PATH=" + str(self.root / "artifacts/interface")], cwd=self.root,
+                                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"),
+                                text=True, capture_output=True)
+        path = self.root / "artifacts/interface/execution/decision.json"
+        self.assertTrue(path.is_file(), result.stdout + result.stderr)
+        decision = json.loads(path.read_text())
+        self.assertEqual(result.returncode, 0 if self.available else 2, result.stdout + result.stderr)
+        self.assertEqual(decision["complete_required_decision"], self.available)

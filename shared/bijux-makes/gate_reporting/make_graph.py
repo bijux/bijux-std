@@ -15,7 +15,7 @@ TARGET = re.compile(r"[A-Za-z0-9_./][A-Za-z0-9_./+-]*")
 def database(text):
     require("\n# Files\n" in text, "Native Make target database is unavailable")
     section = text.split("\n# Files\n", 1)[1].split("\n# files hash-table stats:", 1)[0]
-    targets, current = {}, None
+    targets, scoped, current = {}, {}, None
     for line in section.splitlines():
         if line.startswith("\t"):
             if current is not None:
@@ -30,12 +30,19 @@ def database(text):
             current = None
             continue
         name, separator, dependencies = match.groups()
+        variable = re.match(r"^(?:(?:override|private|export|unexport)\s+)*([A-Za-z_.][A-Za-z0-9_.-]*)\s*[:+?!]?=", dependencies or "")
+        if variable:
+            scoped.setdefault(name, []).append(variable.group(1))
+            current = None
+            continue
         dependencies = (dependencies or "").split()
         order = dependencies.index("|") if "|" in dependencies else len(dependencies)
         row = {"id": name, "prerequisites": dependencies[:order], "order_only": dependencies[order + 1:],
                "recipes": [], "phony": False, "double_colon": separator == "::"}
         require(name not in targets, "Independent duplicate Make definitions need a product-owned receipt adapter")
         targets[name] = current = row
+    for name, row in targets.items():
+        row["scoped_variables"] = scoped.get(name, [])
     return targets
 
 
@@ -50,6 +57,8 @@ def closure(targets, goals):
         require(name in targets, f"Required Make target is unavailable: {name}")
         row = targets[name]
         require(not row["double_colon"], "Independent double-colon recipes need a product-owned receipt adapter")
+        require(not {"SHELL", ".SHELLFLAGS"} & set(row["scoped_variables"]),
+                "Target-specific shell contracts need a product-owned receipt adapter")
         active.add(name)
         for dependency in row["prerequisites"] + row["order_only"]:
             visit(dependency)

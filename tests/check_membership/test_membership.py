@@ -148,6 +148,16 @@ class NativeMakeFixture(unittest.TestCase):
 
 
 class NativeMakeGraphTests(NativeMakeFixture):
+    def test_target_specific_exports_are_metadata_and_selected_shell_overrides_refuse(self):
+        makefile = self.repository(".PHONY: all\nall: export LABEL = actual-native-value\nall:\n\t@test \"$$LABEL\" = actual-native-value\n")
+        graph = MAKE_GRAPH.discover(self.root, makefile, ["all"], self.root / "artifacts/selection", make=self.make)
+        self.assertEqual(graph["targets"]["all"]["scoped_variables"], ["LABEL"])
+        result = EXECUTION.run(graph, self.root / "artifacts/execution")
+        self.assertTrue(result["selected_gate_passed"])
+        makefile.write_text(".PHONY: all\nall: SHELL = /bin/sh\nall:\n\t@true\n")
+        with self.assertRaisesRegex(ValueError, "Target-specific shell"):
+            MAKE_GRAPH.discover(self.root, makefile, ["all"], self.root / "artifacts/refused", make=self.make)
+
     def test_native_make_owns_target_population_prerequisites_and_exclusions(self):
         makefile = self.repository(""".PHONY: all prepare check optional
 ALL_PACKAGES := alpha beta
