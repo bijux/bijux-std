@@ -232,6 +232,18 @@ requires-python = ">=3.8"
         )
         self.assertTrue(any("pytest" in error for error in self.validate()))
 
+    def test_malformed_governed_names_and_extras_are_not_ignored(self) -> None:
+        path = self.fixture / "pyproject.toml"
+        original = path.read_text()
+        for name in ("ruff.", "ruff-", "ruff[,,,]", "ruff[cli.]", "ruff[]", "ruff[cli,]", "ruff[,cli]"):
+            with self.subTest(name=name):
+                path.write_text(original.replace("dependencies = []", f'dependencies = ["{name}>=0.13,<1"]'))
+                self.assertTrue(any("ruff" in error for error in self.validate()))
+        for name in ("ruff[cli]", "ruff[cli, speed]", "ruff[ci-tools,speed]"):
+            with self.subTest(name=name):
+                path.write_text(original.replace("dependencies = []", f'dependencies = ["{name}>=0.13,<1"]'))
+                self.assertEqual(self.validate(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

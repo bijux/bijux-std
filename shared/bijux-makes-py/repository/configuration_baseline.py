@@ -15,8 +15,11 @@ import tomllib
 from typing import Any, Iterable
 
 
+IDENTIFIER_PATTERN = r"[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?"
 DEPENDENCY_RE = re.compile(
-    r"^(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[A-Za-z0-9_.,-]+\])?(?P<constraints>.*)$"
+    rf"^(?P<name>{IDENTIFIER_PATTERN})"
+    rf"(?:\[{IDENTIFIER_PATTERN}(?:\s*,\s*{IDENTIFIER_PATTERN})*\])?"
+    r"(?P<constraints>.*)$"
 )
 CLAUSE_RE = re.compile(r"^(?P<operator>>=|<|!=)\s*(?P<version>[0-9]+(?:\.[0-9]+){0,3})$")
 
