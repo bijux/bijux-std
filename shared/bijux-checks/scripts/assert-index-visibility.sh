@@ -16,7 +16,7 @@ try:
     if Path(git("rev-parse", "--show-toplevel").strip()).resolve() != root:
         raise ValueError("refresh requires an exact Git checkout root")
     defaults = {
-        "core.ignorestat": False, "core.sparseCheckout": False,
+        "core.filemode": True, "core.ignorestat": False, "core.sparseCheckout": False,
         "core.sparseCheckoutCone": False, "index.sparse": False,
         "core.splitIndex": False, "core.untrackedCache": False, "core.trustctime": True,
     }

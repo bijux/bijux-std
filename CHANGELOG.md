@@ -8,7 +8,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Intersect numeric tool bounds consistently, retain exclusions, and validate declared dependency groups without interpreting descriptive metadata as requirements.
 - Select cargo-deny 0.18.9 for Genomics and GNSS after reproducing the older parser's CVSS 4 refusal; current advisory findings remain failures.
 - Preflight consumer checkout identities and branch intent, preserve local and mixed legacy work, and verify complete generated commits from a finite owned path set.
-- Refuse hidden or partial Git index views before the shell component updater replaces selected, pruned, legacy or manifest inputs.
+- Refuse hidden or partial Git index views and disabled executable-mode tracking before the shell component updater replaces selected, pruned, legacy or manifest inputs.
 - Preserve independent runtime, documentation and exceptional policy authority; normalize capability selections before planning or removal.
 - Derive checksum membership and disabled destinations from source profiles, qualify executable and file-type semantics separately from historical content digests, and record generation input identities and repository roster exclusions.
 - Bind CI observations to an exact SHA and branch, order tied runs deterministically, confirm current attempts, and reject incomplete or conflicting API evidence; qualify the existing Make callers and their start-time and exit-code limitations without changing publication authority.

@@ -122,6 +122,37 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
         self.assert_hidden_index_input_preserved("--assume-unchanged", "shared/bijux-gh/contract.txt")
 
+    def assert_hidden_executable_input_preserved(self, relative, **values):
+        path = self.consumer / relative
+        self.assertEqual(path.stat().st_mode & 0o111, 0)
+        self.git(self.consumer, "config", "core.filemode", "false")
+        path.chmod(0o755)
+        self.assertEqual(self.git(self.consumer, "status", "--porcelain").stdout, "")
+        before = self.snapshot()
+        before_mode = path.stat().st_mode
+        before_index = (self.consumer / ".git/index").read_bytes()
+        before_config = (self.consumer / ".git/config").read_bytes()
+        result = self.refresh(**values)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("core.filemode", result.stderr)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(path.stat().st_mode, before_mode)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
+        self.assertEqual((self.consumer / ".git/config").read_bytes(), before_config)
+
+    def test_hidden_selected_executable_mode_refuses_before_replacement(self):
+        self.assert_hidden_executable_input_preserved(".bijux/shared/bijux-gh/contract.txt")
+
+    def test_hidden_pruned_executable_mode_refuses_before_removal(self):
+        self.assert_hidden_executable_input_preserved(".bijux/shared/bijux-docs/contract.txt",
+                                                     BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
+
+    def test_hidden_legacy_executable_mode_refuses_before_removal(self):
+        shutil.copytree(self.consumer / ".bijux/shared/bijux-gh", self.consumer / "shared/bijux-gh")
+        self.git(self.consumer, "add", "--", "shared")
+        self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
+        self.assert_hidden_executable_input_preserved("shared/bijux-gh/contract.txt")
+
     def test_configured_filesystem_monitor_is_not_executed(self):
         sentinel = self.base / "monitor-ran"
         monitor = self.base / "monitor.sh"
