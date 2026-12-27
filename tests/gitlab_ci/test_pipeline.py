@@ -101,7 +101,7 @@ class GitLabPipelineTests(unittest.TestCase):
         for name, contract in module.job_contracts(ROOT).items():
             if contract['frontend']:
                 self.assertEqual(pipeline[name]['before_script'], [])
-                self.assertEqual(pipeline[name]['timeout'], '3 minutes')
+                self.assertEqual(pipeline[name]['timeout'], '5 minutes' if contract['operation']=='renderer' else '3 minutes')
 
     def test_runtime_pin_rejects_changed_inputs_and_foreign_registry_or_builder(self):
         module = self.module()

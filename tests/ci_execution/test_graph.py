@@ -26,7 +26,7 @@ class ExecutionOwnerTests(unittest.TestCase):
         self.assertEqual({tuple(row['args']) for row in owners.values() if row['operation']=='contracts'},
                          {(index,) for index in range(6)})
         for owner in owners.values():
-            self.assertEqual(owner['timeout_seconds'],180 if owner['frontend'] else 1800 if owner['operation']=='contracts' else 1200)
+            self.assertEqual(owner['timeout_seconds'],300 if owner['operation']=='renderer' else 180 if owner['frontend'] else 1800 if owner['operation']=='contracts' else 1200)
             self.assertNotIn('image',owner)
 
     def test_gitlab_projection_retains_exact_existing_owner_fields(self):

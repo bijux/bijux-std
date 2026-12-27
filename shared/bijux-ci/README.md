@@ -10,7 +10,7 @@ These are source contracts. They do not activate GitHub Actions, establish signe
 
 `bijux_ci.execution.graph` derives all 84 existing physical owners from browser,
 catalogue and renderer registries. It preserves six unit partitions and the
-180-second frontend / 1,800-second unit hard limits. The provider adapter adds
+300-second renderer-control / 180-second other frontend / 1,800-second unit hard limits. The provider adapter adds
 its own image and policy commands. `execution.commands` owns common commands;
 `execution.environment` constructs candidate environments from an explicit public
 allowlist, excluding signing transport, credentials and executable overrides.

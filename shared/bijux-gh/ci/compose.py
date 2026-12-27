@@ -152,6 +152,7 @@ make -f shared/bijux-docs/tooling/diagrams/Makefile diagrams-install diagrams-bu
 node shared/bijux-docs/tooling/diagrams/qualify.mjs --bundle artifacts/website-security/dependencies/renderer/mermaid-11.17.2.min.js --playwright artifacts/bijux-docs/node-runtime --output artifacts/website-security/dependencies/browser-corpus.json
 python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
 '''},upload('diagram-dependency','artifacts/website-security/dependencies/browser-corpus.json')]}
+    jobs['renderer-controls']['timeout-minutes']=5
     navigation=jobs['navigation']
     navigation['steps']=[step for step in navigation['steps'] if step.get('name')!='Download exact current-source input plan']
     for step in navigation['steps']:

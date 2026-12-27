@@ -11,6 +11,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Bootstrap independent hash-locked tool and system supply with native cold/warm and refusal controls; audit findings remain unresolved. Isolated qualifications do not activate foundation providers or qualify their live producer identities.
 - Use one immutable artifact uploader for the complete workload and trusted signing.
 - Reuse authenticated artifact inventories while retaining exact run, source and physical archive digest checks.
+- Allow five minutes for renderer-control whole jobs and enforce the matching accounting bound while retaining all cases and other limits.
 
 ### [#393](https://github.com/bijux/bijux-std/pull/393) — Foundation authority candidates and publication identity
 

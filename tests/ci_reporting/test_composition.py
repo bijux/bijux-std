@@ -19,6 +19,8 @@ class NativeCompositionTests(unittest.TestCase):
         workflow=COMPOSE.compose()
         self.assertEqual(workflow['defaults']['run']['shell'],'bash')
         self.assertEqual(workflow['env']['BIJUX_STD_REPO'],'${{ github.workspace }}')
+        self.assertEqual(workflow['jobs']['renderer-controls']['timeout-minutes'],5)
+        self.assertEqual(workflow['jobs']['navigation-browsers']['timeout-minutes'],3)
         self.assertEqual(set(COMPOSE.physical_owners(workflow)),set(native_owners(ROOT)))
         self.assertEqual(len(COMPOSE.physical_owners(workflow)),84)
         declared=workflow['on']['workflow_dispatch']['inputs']

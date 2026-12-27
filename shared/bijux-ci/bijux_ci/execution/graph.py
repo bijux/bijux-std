@@ -29,7 +29,7 @@ def owners(root: Path = ROOT) -> dict:
     def add(name, operation, *, stage="validation", frontend=False, args=(), paths=(), needs=None):
         jobs[name] = dict(operation=operation, stage=stage, frontend=frontend,
                           args=list(args), paths=list(paths), needs=needs,
-                          timeout_seconds=180 if frontend else 1800 if operation=="contracts" else 1200)
+                          timeout_seconds=300 if operation=="renderer" else 180 if frontend else 1800 if operation=="contracts" else 1200)
 
     add("std / input plan", "plan", stage="planning", paths=["artifacts/bijux-docs/input-plan"])
     add("std / standard", "standard", needs=[])

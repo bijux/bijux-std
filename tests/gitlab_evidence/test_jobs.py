@@ -30,6 +30,18 @@ def job(identifier=11, name='browser', **changes):
 
 
 class NativeJobQualificationTests(unittest.TestCase):
+    def test_renderer_controls_alone_have_a_five_minute_whole_job_limit(self):
+        renderer='std / renderer controls / interactive-reports'
+        rows=[job(11,renderer,started_at='2026-11-14T12:00:00Z',finished_at='2026-11-14T12:04:59Z'),job(12,'browser')]
+        def qualify():
+            return load('jobs').qualify_jobs(rows,project_id=17,pipeline_id=30,commit_sha=HEAD,
+                required_names={renderer,'browser'},frontend_names={renderer,'browser'},renderer_control_names={renderer})
+        self.assertEqual(qualify()['selected_jobs'][renderer]['seconds'],299)
+        rows[0]['finished_at']='2026-11-14T12:05:00Z'
+        with self.assertRaises(ValueError):qualify()
+        rows[0]['finished_at']='2026-11-14T12:04:59Z';rows[1]['finished_at']='2026-11-14T12:03:01Z'
+        with self.assertRaises(ValueError):qualify()
+
     def qualify(self, rows):
         self.assertTrue((EVIDENCE / 'jobs.py').is_file(), 'Native GitLab job gate is missing')
         return load('jobs').qualify_jobs(rows, project_id=17, pipeline_id=30, commit_sha=HEAD,
