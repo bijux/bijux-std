@@ -150,7 +150,7 @@ def verify(subject,bundle,policy,*,run,jobs,checks,metadata,source_bytes,trusted
              '--signer-workflow',policy['signer_repository']+'/'+policy['signer_path'],
              '--signer-digest',policy['signer_revision'],'--source-ref',policy['source_ref'],
              '--source-digest',policy['context_source_revision'],'--cert-oidc-issuer',ISSUER,
-             '--deny-self-hosted','--custom-trusted-root',str(trusted_root),'--format','json']
+             '--deny-self-hosted-runners','--custom-trusted-root',str(trusted_root),'--format','json']
     result=subprocess.run(command,capture_output=True,check=False,timeout=90)
     require(result.returncode==0 and 0<len(result.stdout)<=16*1024*1024,
             'Maintained execution-origin verification is unavailable or failed')

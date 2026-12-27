@@ -104,7 +104,7 @@ class MaintainedVerifierBoundaryTests(unittest.TestCase):
             with patch.object(ATTESTATION.subprocess,'check_output',return_value='gh version 2.107.0 (2026-12-01)\n'),patch.object(ATTESTATION.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout=output)) as runner:
                 self.assertEqual(invoke()['status'],'verified')
                 command=runner.call_args.args[0]
-                for flag in ('--deny-self-hosted','--signer-digest','--source-digest','--custom-trusted-root','--cert-oidc-issuer'):
+                for flag in ('--deny-self-hosted-runners','--signer-digest','--source-digest','--custom-trusted-root','--cert-oidc-issuer'):
                     self.assertIn(flag,command)
                 self.assertIn((policy['repository'],root_revision,policy['root_path']),reads)
                 runner.return_value=SimpleNamespace(returncode=1,stdout=output)
