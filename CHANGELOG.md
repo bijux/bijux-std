@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#403](https://github.com/bijux/bijux-std/pull/403) — Manual IaC infrastructure validation contract
+
+- Admit `workflow_dispatch` alongside `pull_request` for IaC's three infrastructure validation contexts, retaining exact workflow source and GitHub Actions identity requirements.
+- Regenerate the reviewed profile, source snapshot and managed checksums while preserving all 14 default payloads and inactive foundation authority.
+- Contribute the shared contract for [IaC #48](https://github.com/bijux/bijux-iac/issues/48); downstream adoption and real producer qualification remain open there.
+
 ### [#401](https://github.com/bijux/bijux-std/pull/401) — Complete workflow inputs for action-pin validation
 
 - Require all declared source or consumer workflow inputs even when another valid workflow is present; derive selection from the existing inventory and repository profile.
