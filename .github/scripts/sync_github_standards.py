@@ -419,14 +419,14 @@ def write_docs_pin(repo_name: str, std_sha: str) -> None:
     pin_file.write_text(f"{std_sha}\n", encoding="utf-8")
 
 
-def write_std_pin(repo_name: str, std_sha: str, *, preserve_docs: bool = False) -> None:
+def write_std_pin(repo_name: str, std_sha: str, *, preserve_docs: bool = True) -> None:
     if not isinstance(preserve_docs, bool):
         raise ValueError("preserve_docs must be boolean")
     repo_dir = resolve_repository_checkout(repo_name)
-    if preserve_docs:
-        if not re.fullmatch(r"[0-9a-f]{40}", std_sha):
-            raise ValueError("preserved component adoption requires a full lowercase runtime SHA")
-        docs_pin = repo_dir / DOCS_PIN_PATH
+    if not re.fullmatch(r"[0-9a-f]{40}", std_sha):
+        raise ValueError("component adoption requires a full lowercase runtime SHA")
+    docs_pin = repo_dir / DOCS_PIN_PATH
+    if preserve_docs and (docs_pin.exists() or docs_pin.is_symlink()):
         if docs_pin.is_symlink() or not docs_pin.is_file():
             raise ValueError("preserved documentation authority requires a regular source pin")
         run(["git", "ls-files", "--error-unmatch", DOCS_PIN_PATH], cwd=repo_dir)
@@ -517,12 +517,15 @@ def main() -> None:
     parser.add_argument("--open-pr", action="store_true", help="Push and open PR for each changed repository")
     parser.add_argument("--track-merge-status", action="store_true", help="Observe each opened PR once")
     parser.add_argument("--advance-std-sha", action="store_true", help="Write current bijux-std commit SHA pin into each target repo")
+    parser.add_argument("--couple-docs-pin", action="store_true", help="Explicitly advance the documentation pin with the runtime pin")
     parser.add_argument("--base-branch", default="main", help="PR base branch")
     parser.add_argument("--branch-prefix", default="chore/github-standards-sync", help="Branch prefix")
     parser.add_argument("--commit-message", default="chore(github): sync shared standards and generated config", help="Commit message")
     parser.add_argument("--pr-title", default="chore(github): sync shared standards and generated config", help="PR title")
     parser.add_argument("--pr-body", default="Synchronize shared .github templates from bijux-std and regenerate repository-local config files.", help="PR body")
     args = parser.parse_args()
+    if args.couple_docs_pin and not args.advance_std_sha:
+        parser.error("--couple-docs-pin requires --advance-std-sha")
 
     repos = args.repo or DEFAULT_REPOS
     manifest = load_manifest()
@@ -546,7 +549,7 @@ def main() -> None:
         refresh_shared_checksums(repo_dir)
 
         if args.advance_std_sha:
-            write_std_pin(repo, std_sha)
+            write_std_pin(repo, std_sha, preserve_docs=not args.couple_docs_pin)
 
         verify_shared_checksums(repo_dir)
 

@@ -340,11 +340,35 @@ class SharedComponentRefreshTests(unittest.TestCase):
                 self.assertEqual((self.consumer / ".github/standards/bijux-std.sha").read_bytes(), before)
                 self.assertEqual(docs_pin.read_text(), self.new_sha + "\n")
 
-    def test_default_pin_writer_still_couples_both_roles(self):
+    def test_explicit_coupled_pin_writer_advances_both_roles(self):
         module = self.load_writer()
         with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
-            module.write_std_pin("consumer", self.new_sha)
+            module.write_std_pin("consumer", self.new_sha, preserve_docs=False)
         self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.new_sha + "\n")
+
+    def test_default_pin_writer_preserves_independent_docs_and_policy_authority(self):
+        module = self.load_writer()
+        policy = self.consumer / ".github/standards/dependency-notification-source.json"
+        policy.write_text(json.dumps({"source_sha": "a" * 40}) + "\n")
+        self.git(self.consumer, "add", "--", str(policy))
+        self.git(self.consumer, "commit", "-qm", "test(policy): retain separate policy authority")
+        before = policy.read_bytes()
+        with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
+            module.write_std_pin("consumer", self.new_sha)
+        self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.old_sha + "\n")
+        self.assertEqual(policy.read_bytes(), before)
+
+    def test_updater_normalizes_capability_whitespace_and_duplicates_before_application(self):
+        result = self.refresh(BIJUX_STD_CAPABILITIES="\tcommon   common\t")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len((self.consumer / ".bijux/shared/shared-dir-sha256.txt").read_text().splitlines()), len(DIRECTORIES))
+        self.assertEqual((self.consumer / ".bijux/shared/bijux-checks/contract.txt").read_text(), "new component\n")
+
+    def test_explicit_blank_capabilities_refuse_before_any_component_removal(self):
+        for value in ("", "  ", "\t\n"):
+            with self.subTest(value=value):
+                result = self.assert_refusal_preserves_inputs(BIJUX_STD_CAPABILITIES=value)
+                self.assertIn("must not be blank", result.stderr)
 
     def test_invalid_retained_pin_refuses_before_runtime_pin_mutation(self):
         module = self.load_writer()

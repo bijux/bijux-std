@@ -313,6 +313,20 @@ class SharedStandardCapabilityTests(unittest.TestCase):
             result.stderr,
         )
 
+    def test_selection_normalizes_tabs_repeated_spaces_and_duplicates(self):
+        expected = self.resolve("--select", str(CONFIG_PATH), "docs python").stdout
+        for selection in ("docs\tpython", "  docs   python  ", "docs docs\tpython common common"):
+            with self.subTest(selection=selection):
+                actual = self.resolve("--select", str(CONFIG_PATH), selection)
+                self.assertEqual(actual.returncode, 0, actual.stderr)
+                self.assertEqual(actual.stdout, expected)
+
+    def test_explicit_blank_selection_refuses_but_omitted_selection_retains_inventory(self):
+        self.assertEqual(self.resolve("--select", str(CONFIG_PATH)).stdout,
+                         self.resolve("--all", str(CONFIG_PATH)).stdout)
+        for selection in ("", "  ", "\t\n"):
+            self.assertEqual(self.resolve("--select", str(CONFIG_PATH), selection).returncode, 2)
+
     def test_updater_accepts_commit_sha_and_prunes_unselected_libraries(
         self,
     ) -> None:

@@ -12,6 +12,13 @@ JSON assets in both this repository and downstream consumer layouts.
 Repositories may select managed shared libraries with
 `BIJUX_STD_CAPABILITIES`. The `common` capability is always included.
 
+Selections normalize whitespace and repeated tokens before planning or removal.
+An omitted selection retains the full inventory; an explicitly blank selection
+is an error. Runtime, documentation, and exceptional execution-policy pins are
+independent authorities. The GitHub synchronizer advances only the runtime pin
+by default; `--advance-std-sha --couple-docs-pin` explicitly advances both runtime
+and documentation pins. An exceptional policy authority remains unchanged.
+
 ```bash
 BIJUX_STD_CAPABILITIES="docs rust" make bijux-std-update
 BIJUX_STD_CAPABILITIES="docs rust" make bijux-std-checks

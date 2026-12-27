@@ -35,7 +35,11 @@ read_directories() {
 }
 
 read_selected_directories() {
-  "${directory_resolver}" --select "${config_path}" "${BIJUX_STD_CAPABILITIES:-}"
+  if [[ "${BIJUX_STD_CAPABILITIES+x}" == x ]]; then
+    "${directory_resolver}" --select "${config_path}" "${BIJUX_STD_CAPABILITIES}"
+  else
+    "${directory_resolver}" --all "${config_path}"
+  fi
 }
 
 resolve_local_rel() {
