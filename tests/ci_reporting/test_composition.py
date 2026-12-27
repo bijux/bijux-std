@@ -62,9 +62,22 @@ class NativeCompositionTests(unittest.TestCase):
         for job in workflow['jobs'].values():
             steps=job['steps'];bootstrap=next(index for index,row in enumerate(steps) if row['name']=='Bootstrap independently locked tool and system supply')
             restore,install,save=steps[bootstrap-1:bootstrap+2]
+            self.assertEqual(restore['id'],'runtime-supply-restore')
+            self.assertEqual(install['env']['RUNTIME_CACHE_HIT'],'${{ steps.runtime-supply-restore.outputs.cache-hit }}')
             self.assertIn('cache/restore@',restore['uses']);self.assertIn('cache/save@',save['uses'])
             self.assertEqual(restore['with']['key'],save['with']['key'])
             self.assertEqual(restore['with']['path'],'artifacts/ci/runtime/supply');self.assertTrue(restore['with']['fail-on-cache-miss'])
             self.assertNotIn('restore-keys',restore['with']);self.assertIn('--offline',install['run'])
             self.assertIn("env.RUNTIME_CACHE_MODE == 'warm'",restore['if']);self.assertIn("env.RUNTIME_CACHE_MODE == 'cold'",save['if'])
             self.assertNotIn('unit-results',json.dumps(restore));self.assertNotIn('installed.json',json.dumps(restore))
+
+
+    def test_nonexact_cache_match_cannot_start_warm_bootstrap(self):
+        workflow=COMPOSE.compose()
+        body=next(row['run'] for row in workflow['jobs']['checks']['steps'] if row.get('name')=='Bootstrap independently locked tool and system supply')
+        prefix=body.split('PYTHONPATH=shared/bijux-ci',1)[0]
+        for hit in ('false',''):
+            result=subprocess.run(['bash','-c',prefix],env={'PATH':'/usr/bin:/bin','RUNTIME_CACHE_MODE':'warm','RUNTIME_CACHE_HIT':hit},text=True,capture_output=True)
+            self.assertNotEqual(result.returncode,0);self.assertIn('Exact runtime supply cache hit',result.stderr)
+        result=subprocess.run(['bash','-c',prefix+'\nprintf "%s\\n" "${runtime_flags[@]}"'],env={'PATH':'/usr/bin:/bin','RUNTIME_CACHE_MODE':'warm','RUNTIME_CACHE_HIT':'true'},text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(result.stdout.strip(),'--offline')

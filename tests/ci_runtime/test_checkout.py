@@ -52,3 +52,13 @@ class HostedCheckoutTests(unittest.TestCase):
             with chdir(root),patch.object(Path,'stat',foreign),patch.object(CHECKOUT.os,'chown') as chown:
                 CHECKOUT.own(root,source)
             self.assertEqual(chown.call_args_list,[call(root,os.getuid(),os.getgid(),follow_symlinks=False),call(root/'.git',os.getuid(),os.getgid(),follow_symlinks=False)])
+
+
+    def test_ambient_redirection_cannot_substitute_a_matching_source_and_origin(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            base=Path(directory);root=base/'source';root.mkdir();source=self.fixture(root)
+            other=base/'other';subprocess.run(['git','clone','--quiet','--local',str(root),str(other)],check=True)
+            subprocess.run(['git','-C',str(other),'remote','set-url','origin','https://github.com/bijux/bijux-std'],check=True)
+            for key,value in {'GIT_DIR':str(other/'.git'),'GIT_WORK_TREE':str(other),'GIT_COMMON_DIR':str(other/'.git'),
+                              'GIT_OBJECT_DIRECTORY':str(other/'.git/objects'),'GIT_INDEX_FILE':str(other/'.git/index')}.items():
+                with chdir(root),patch.dict(os.environ,{key:value}),self.subTest(key=key),self.assertRaises(ValueError):CHECKOUT.own(root,source)

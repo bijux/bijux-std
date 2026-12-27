@@ -63,7 +63,8 @@ Cold/warm full qualification uses only the public locked supply cache. Its key
 includes Linux amd64, the exact tested source revision and the SHA256 of the full
 supply lock, which itself binds every payload hash. Cold execution skips restore,
 verifies/downloads every archive, then saves that supply before candidate tests.
-Warm execution requires an exact cache hit with no prefix fallback and passes
+Warm execution explicitly requires the restore output `cache-hit == true`;
+a successful prefix match or empty/missing output refuses before bootstrap. It passes
 `--offline` to the same bootstrap; missing/poisoned bytes still refuse. Installed
 tools, virtual environments, cases, reports and signing state are never restored.
 Every one of the 84 validation owners executes fresh in both modes. Dispatch can
@@ -75,7 +76,9 @@ Hosted container ownership is established before bootstrap. The trusted inline
 root validates an ordinary exact workspace and physical Git directory, the
 canonical Std origin and expected immutable checkout. One invocation-scoped
 `safe.directory` read is restricted to that validated path; it writes no Git
-configuration. Only the worktree root and Git directory transfer to the actual
+configuration. Repository-sensitive Git environment variables are refused, all Git variables
+are removed from identity reads, and both top-level/worktree and absolute Git
+directory must equal their validated physical paths. Only the worktree root and Git directory transfer to the actual
 container UID. A clean-home/global-and-system-disabled Git read must then succeed.
 Candidate tools and fixture subprocesses therefore retain ordinary ownership
 checks even when their HOME/config environments are independently isolated.

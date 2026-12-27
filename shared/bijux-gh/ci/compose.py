@@ -77,7 +77,9 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
             if uses.startswith('actions/checkout@'):
                 step.setdefault('with',{})['persist-credentials']=False;steps.extend([step,bootstrap()]);continue
             if 'run' in step:
+                step.setdefault('env',{})['RUNTIME_CACHE_HIT']='${{ steps.runtime-supply-restore.outputs.cache-hit }}'
                 step['run']=step['run'].replace('prepare --package-container','prepare')
+                step.setdefault('env',{})['RUNTIME_CACHE_HIT']='${{ steps.runtime-supply-restore.outputs.cache-hit }}'
                 step['run']=step['run'].replace('$(cat artifacts/bijux-docs/catalogue/interpreter/python-path.txt)',
                     "$(python3 -c 'import json;print(json.load(open(\"artifacts/ci/runtime/installed.json\"))[\"tools\"][\"python\"][\"executable\"])')")
             steps.append(step)
@@ -191,12 +193,17 @@ python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
         steps=[]
         for step in job.get('steps',[]):
             if step.get('name')=='Bootstrap independently locked tool and system supply':
-                steps.append({'name':'Restore exact verified public runtime supply','if':"${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+                steps.append({'name':'Restore exact verified public runtime supply','id':'runtime-supply-restore','if':"${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
                     'uses':'actions/cache/restore@'+CACHE_REVISION,'with':{'path':'artifacts/ci/runtime/supply','key':cache_key,'fail-on-cache-miss':True}})
+                step.setdefault('env',{})['RUNTIME_CACHE_HIT']='${{ steps.runtime-supply-restore.outputs.cache-hit }}'
                 step['run']=step['run'].replace('PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"',
                     '''case \"$RUNTIME_CACHE_MODE\" in
   cold) runtime_flags=() ;;
-  warm) runtime_flags=(--offline) ;;
+  warm)
+    if [[ \"$RUNTIME_CACHE_HIT\" != true ]]; then
+      echo \"Exact runtime supply cache hit is required\" >&2; exit 1
+    fi
+    runtime_flags=(--offline) ;;
   *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;
 esac
 PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"''')

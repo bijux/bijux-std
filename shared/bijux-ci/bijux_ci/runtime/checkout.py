@@ -22,25 +22,35 @@ def own(root,expected_source):
             and root.is_dir() and git.is_dir(),'Exact ordinary hosted checkout and physical Git directory are required')
     require(isinstance(expected_source,str) and re.fullmatch(r'[a-f0-9]{40}',expected_source),
             'Expected immutable hosted checkout source is unavailable')
-    # This scoped read validates the checkout before changing its ownership. No
-    # safe.directory entry is written to a global, system or repository config.
+    clean_git_home=root/'artifacts/ci/git-home'
+    require(not any(path.is_symlink() for path in (clean_git_home,*clean_git_home.parents)),
+            'Clean Git home must remain in ordinary checkout artifacts')
+    clean_git_home.mkdir(parents=True,exist_ok=True)
+    environment={key:value for key,value in os.environ.items() if not key.startswith('GIT_')}
+    environment.update(HOME=str(clean_git_home),XDG_CONFIG_HOME=str(clean_git_home),GIT_CONFIG_NOSYSTEM='1',
+                       GIT_CONFIG_GLOBAL='/dev/null',GIT_CONFIG_SYSTEM='/dev/null')
+    local_keys=subprocess.check_output(['git','rev-parse','--local-env-vars'],cwd=root,env=environment,text=True).splitlines()
+    require(0<len(local_keys)<=128 and all(re.fullmatch(r'GIT_[A-Z0-9_]+',key) for key in local_keys),
+            'Complete Git repository environment declaration is unavailable')
+    redirected=set(local_keys)|{'GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_CEILING_DIRECTORIES',
+        'GIT_DISCOVERY_ACROSS_FILESYSTEM','GIT_PREFIX','GIT_SUPER_PREFIX','GIT_NAMESPACE'}
+    require(not any(key in os.environ for key in redirected),'Ambient Git repository redirection is unsupported')
+    # The scoped read admits only this validated path and writes no trust config.
     prefix=['git','-c','safe.directory='+str(root)]
-    origin=subprocess.check_output(prefix+['config','--get-all','remote.origin.url'],cwd=root,text=True).splitlines()
-    source=subprocess.check_output(prefix+['rev-parse','--verify','HEAD^{commit}'],cwd=root,text=True).strip()
-    require(len(origin)==1 and origin[0] in ORIGINS and source==expected_source,
-            'Hosted checkout origin or actual source differs from its exact contract')
+    def frame(argv):
+        rows=subprocess.check_output(argv+['rev-parse','--show-toplevel','--absolute-git-dir','--verify','HEAD^{commit}'],
+                                     cwd=root,env=environment,text=True).splitlines()
+        require(len(rows)==3 and rows[0]==str(root) and rows[1]==str(git) and rows[2]==expected_source,
+                'Git resolved outside the exact physical checkout or expected source')
+        return rows[2]
+    source=frame(prefix)
+    origin=subprocess.check_output(prefix+['config','--get-all','remote.origin.url'],cwd=root,env=environment,text=True).splitlines()
+    require(len(origin)==1 and origin[0] in ORIGINS,'Hosted checkout origin differs from its exact contract')
     before={name:path.stat().st_uid for name,path in (('worktree',root),('git',git))}
     for path in (root,git):
         require(stat.S_ISDIR(path.lstat().st_mode),'Hosted ownership path changed type')
         if path.stat().st_uid!=os.getuid():os.chown(path,os.getuid(),os.getgid(),follow_symlinks=False)
-    clean_git_home=root/'artifacts/ci/git-home'
-    require(not any(path.is_symlink() for path in (clean_git_home,*clean_git_home.parents)),'Clean Git home must remain in ordinary checkout artifacts')
-    clean_git_home.mkdir(parents=True,exist_ok=True)
-    environment={key:value for key,value in os.environ.items() if not key.startswith('GIT_CONFIG')}
-    environment.update(HOME=str(clean_git_home),XDG_CONFIG_HOME=str(clean_git_home),GIT_CONFIG_NOSYSTEM='1',
-                       GIT_CONFIG_GLOBAL='/dev/null',GIT_CONFIG_SYSTEM='/dev/null')
-    actual=subprocess.check_output(['git','rev-parse','--verify','HEAD^{commit}'],cwd=root,env=environment,text=True).strip()
-    require(actual==expected_source,'Owned checkout requires clean-home Git access without global trust')
+    frame(['git'])
     result=dict(schema_version=1,source_head=source,origin=origin[0],process_uid=os.getuid(),
                 previous_uids=before,ownership='exact-worktree-and-git-directories',global_trust_required=False)
     output=root/'artifacts/ci/runtime/checkout.json';output.parent.mkdir(parents=True,exist_ok=True)
