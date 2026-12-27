@@ -1,6 +1,9 @@
 """Independent inventory and physical JUnit evidence must agree case for case."""
 import copy
 import hashlib
+import json
+import runpy
+import tempfile
 from pathlib import Path
 import sys
 import unittest
@@ -36,3 +39,42 @@ class BrowserCoverageTests(unittest.TestCase):
             elif mutation=='junit':junit=junit.replace(b'first',b'other')
             else:inventory['canonical_projects'][0]['count']=3
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):aggregate([inventory],[report],junit_bytes=lambda name:junit)
+
+
+class FrontendInventoryTransportTests(unittest.TestCase):
+    def test_complete_paired_inventories_select_only_primary_case_data(self):
+        pack=runpy.run_path(str(ROOT/'shared/bijux-gh/ci/pack_frontend.py'))
+        storage=ROOT/'artifacts/native-ci-browser-tests';storage.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=storage) as directory:
+            directory=Path(directory);suites={'navigation','persisted-reader-history'}
+            for suite in suites:
+                for suffix in ('.json','.json.contract.json'):(directory/(suite+suffix)).write_text('{}')
+            paths=pack['inventory_paths'](directory,suites)
+            self.assertEqual(set(paths),suites)
+            self.assertEqual({path.name for path in paths.values()},{suite+'.json' for suite in suites})
+            for name in ('navigation.json','navigation.json.contract.json'):
+                body=(directory/name).read_bytes();(directory/name).unlink()
+                with self.subTest(missing=name),self.assertRaisesRegex(ValueError,'Complete independent browser'):
+                    pack['inventory_paths'](directory,suites)
+                (directory/name).write_bytes(body)
+            (directory/'unexpected.json').write_text('{}')
+            with self.assertRaisesRegex(ValueError,'Complete independent browser'):pack['inventory_paths'](directory,suites)
+
+
+    def test_source_contract_and_compact_case_transport_preserve_the_checked_fields(self):
+        pack=runpy.run_path(str(ROOT/'shared/bijux-gh/ci/pack_frontend.py'))
+        inventory,report,junit=BrowserCoverageTests().fixture()
+        report['source']={'fixture_manifest':'retained in original archive'}
+        compact=pack['compact_report'](report)
+        self.assertNotIn('source',compact);self.assertNotIn('source_identity',compact)
+        self.assertEqual(aggregate([inventory],[report],junit_bytes=lambda name:junit),
+            aggregate([inventory],[{**compact,'source_identity':inventory['source_identity']}],junit_bytes=lambda name:junit))
+        storage=ROOT/'artifacts/native-ci-browser-tests';storage.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=storage) as directory:
+            path=Path(directory)/'navigation.json';path.write_text(json.dumps(inventory))
+            contract=dict(assignedShard=False,scope=inventory['qualification_scope'],canonicalProjects=inventory['canonical_projects'],requiredProjects=['desktop'])
+            sidecar=path.with_name(path.name+'.contract.json')
+            sidecar.write_text(json.dumps(contract));self.assertEqual(pack['load_inventory'](path),inventory)
+            for key,value in (('assignedShard',True),('scope','wrong'),('canonicalProjects',[]),('requiredProjects',[])):
+                changed={**contract,key:value};sidecar.write_text(json.dumps(changed))
+                with self.subTest(field=key),self.assertRaisesRegex(ValueError,'producer source contract'):pack['load_inventory'](path)

@@ -16,13 +16,37 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
+def inventory_paths(directory,suites):
+    # The producer owns both listed case data and its Playwright source contract.
+    expected={suite+suffix for suite in suites for suffix in ('.json','.json.contract.json')}
+    paths={path.name:path for path in directory.glob('*.json')}
+    require(set(paths)==expected,'Complete independent browser and persisted inventory population is required')
+    return {suite:paths[suite+'.json'] for suite in suites}
+
+
+def load_inventory(path):
+    value=load(path);contract=load(path.with_name(path.name+'.contract.json'))
+    projects=value['canonical_projects']
+    require(contract.get('assignedShard') is False
+            and contract.get('scope','generated_frontend')==value['qualification_scope']
+            and contract.get('canonicalProjects')==projects
+            and contract.get('requiredProjects')==[row['name'] for row in projects],
+            'Inventory differs from its complete unsharded producer source contract')
+    return value
+
+
+def compact_report(row):
+    # The complete source identity is shared once; full fixture manifests stay in
+    # the original shard archive and are not inputs to case/JUnit reconciliation.
+    return {key:value for key,value in row.items() if key not in {'source_identity','source'}}
+
+
 def main():
     artifacts=ROOT/'artifacts/bijux-docs'
     registry=load(ROOT/'tests/bijux-docs/execution/browser_partitions.json')
     suites={row['suite'] for rows in registry['groups'].values() for row in rows}
-    paths={path.stem:path for path in (artifacts/'inventories').glob('*.json')}
-    require(set(paths)==suites|{'persisted-reader-history'},'Complete independent browser and persisted inventory population is required')
-    inventories=[load(paths[name]) for name in sorted(suites)]
+    paths=inventory_paths(artifacts/'inventories',suites|{'persisted-reader-history'})
+    inventories=[load_inventory(paths[name]) for name in sorted(suites)]
     reports=[];junit={}
     for path in sorted((artifacts/'shards').rglob('qualification.json')):
         row=load(path);relative=row['junit']['path']
@@ -39,10 +63,10 @@ def main():
     result['owned_controls']={key:value for key,value in navigation.items() if key not in {'source_identity','inputs'}}
     compact={'source_identity':result['source_identity'],
         'inventories':[{key:value for key,value in row.items() if key!='source_identity'} for row in inventories],
-        'reports':[{key:value for key,value in row.items() if key!='source_identity'} for row in reports],
+        'reports':[compact_report(row) for row in reports],
         'junit':{name:base64.b64encode(body).decode('ascii') for name,body in junit.items()}}
     output=ROOT/'artifacts/ci/frontend-coverage.json';output.parent.mkdir(parents=True,exist_ok=True)
-    with output.open('x') as stream:stream.write(json.dumps(result,indent=2)+'\n')
+    with output.open('x') as stream:stream.write(json.dumps(result,separators=(',',':'))+'\n')
     with output.with_name('frontend-inputs.json').open('x') as stream:stream.write(json.dumps(compact,separators=(',',':'))+'\n')
 
 

@@ -62,9 +62,9 @@ def main():
     result['artifacts']=artifacts;result['observation']=api.observation()
     result['limits']=['Report completion and executed-root proof require a later independent observer.',
                       'Current source contracts do not activate a provider or admit an unsigned report.']
-    with (output/'family.json').open('x') as stream:stream.write(json.dumps(result,indent=2)+'\n')
+    with (output/'family.json').open('x') as stream:stream.write(json.dumps(result,separators=(',',':'))+'\n')
     with (output/'inputs.json').open('x') as stream:stream.write(json.dumps({'discovery':discovery,'partitions':partitions,
-        'repeated_discovery':json.loads(repeated.read_bytes()),'frontend':frontend,'frontend_inputs':extras['frontend-inputs.json']},indent=2)+'\n')
+        'repeated_discovery':json.loads(repeated.read_bytes()),'frontend':frontend,'frontend_inputs':extras['frontend-inputs.json']},separators=(',',':'))+'\n')
 
 
 if __name__=='__main__':
