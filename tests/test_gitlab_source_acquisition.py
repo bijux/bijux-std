@@ -208,3 +208,53 @@ exec git-upload-pack "$BIJUX_TEST_SOURCE"
         self.assertEqual(self.git(self.checkout, 'rev-parse', 'HEAD').stdout.strip(), candidate)
         self.assertEqual(self.git(self.checkout, 'status', '--porcelain').stdout, '')
         self.assertEqual(self.transport_log.read_text(), 'fetch\n')
+
+    def test_multiple_configured_origins_cannot_be_accepted_even_with_canonical_first(self):
+        self.git(self.checkout, 'config', '--add', 'remote.origin.url', CANONICAL)
+        result = self.guard()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.transport_log.exists())
+        self.assertIn('one configured origin', result.stderr)
+
+    def test_transport_rewrite_preserves_configured_identity_and_exact_fetch(self):
+        self.git(self.checkout, 'config', 'url.ssh://git@gitlab.com/.insteadOf', 'git@gitlab.com:')
+        result = self.guard()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.transport_log.read_text(), 'fetch\n')
+        self.assertIn(CANONICAL, result.stdout)
+        self.assertNotIn('ssh://', result.stdout)
+
+    def test_release_acceptance_is_stricter_than_github_layout_recognition(self):
+        for origin, accepted in (
+            ('https://github.com/bijux/bijux-std.git', True),
+            ('git@github.com:bijux/bijux-std.git', True),
+            ('https://github.com/bijux/bijux-std', False),
+            ('git@github.com:bijux/bijux-std', False),
+            ('ssh://git@github.com/bijux/bijux-std.git', False),
+            ('ssh://git@github.com:22/bijux/bijux-std.git', False),
+            ('https://github.com:443/bijux/bijux-std.git', False),
+            ('https://github.com/bijux/bijux-std.git?source=accepted', False),
+            ('https://github.com.example.invalid/bijux/bijux-std.git', False),
+            ('https://github.com/bijux/bijux-iac.git', False),
+        ):
+            with self.subTest(origin=origin):
+                self.git(self.checkout, 'remote', 'set-url', 'origin', origin)
+                self.git(self.checkout, 'config', 'url.git@github.com:.insteadOf', 'https://github.com/')
+                self.transport_log.unlink(missing_ok=True)
+                result = self.guard(BIJUX_STD_GIT_URL=origin)
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                self.assertEqual(self.transport_log.exists(), accepted)
+
+    def test_missing_mutable_or_short_revision_and_symlinked_root_cannot_be_accepted(self):
+        for revision in ('main', self.sha[:12], ''):
+            with self.subTest(revision=revision):
+                result = self.guard(sha=revision) if revision else subprocess.run(
+                    ['bash', str(CHECKS / 'scripts/verify-accepted-source.sh'), str(self.checkout)],
+                    env=self.env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(self.transport_log.exists())
+        alias = self.root / 'source-alias'
+        alias.symlink_to(self.checkout, target_is_directory=True)
+        result = self.guard(root=alias)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.transport_log.exists())
