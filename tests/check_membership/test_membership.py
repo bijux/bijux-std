@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "shared/bijux-makes"))
 IDENTITY = importlib.import_module("gate_reporting.identity")
 MEMBERSHIP = importlib.import_module("gate_reporting.membership")
