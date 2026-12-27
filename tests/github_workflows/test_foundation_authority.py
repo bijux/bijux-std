@@ -161,13 +161,17 @@ class FoundationAuthorityTests(unittest.TestCase):
                 with self.assertRaises((ValueError, FileNotFoundError)):
                     MODULE.foundation_authority.verify_preview(ROOT, first, self.manifest, foundation, 'github-owned', 'a' * 40)
 
-    def test_default_generated_payloads_preserve_accepted_defaults_except_declared_workflow_admission(self):
+    def test_default_generated_payloads_preserve_accepted_defaults_except_declared_workflow_contracts(self):
         import hashlib
         sync, _ = MODULE.canonical_sources.owning_scripts(ROOT)
         baseline = json.loads((ROOT / 'tests/github_workflows/fixtures/foundation-default-projections.json').read_text())
         self.assertEqual(set(baseline['repositories']), set(self.repositories))
         admission = baseline['required_workflow_input_admission']
         self.assertEqual(set(admission), set(self.repositories))
+        archives = baseline['archive_release_contract']
+        self.assertEqual(set(archives), {name for name, entry in self.repositories.items()
+                                         if 'release-ghcr' in entry['workflow_allowlist']})
+        self.assertTrue(all(set(paths) == {'.github/workflows/release-ghcr.yml'} for paths in archives.values()))
         for name, entry in self.repositories.items():
             with self.subTest(repository=name):
                 generated = RENDERER.prepare_repo_files(name, self.manifest)
@@ -177,7 +181,7 @@ class FoundationAuthorityTests(unittest.TestCase):
                            for path, body in sorted(generated.items())}
                 self.assertEqual(set(admission[name]), {'.github/workflows/bijux-std.yml',
                                                         '.github/workflows/github-policy.yml'})
-                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name]})
+                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name], **archives.get(name, {})})
 
     def test_preview_rejects_a_manifest_omission_shared_by_both_runs(self):
         incomplete = copy.deepcopy(self.manifest)

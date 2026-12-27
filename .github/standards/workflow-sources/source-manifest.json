@@ -424,6 +424,22 @@
       "executable": false,
       "type": "regular"
     },
+    "shared/bijux-gh/scripts/archive_release/configuration.py": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-gh/scripts/archive_release/oras.lock.json": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-gh/scripts/archive_release/payload.py": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-gh/scripts/archive_release/tool.py": {
+      "executable": false,
+      "type": "regular"
+    },
     "shared/bijux-gh/scripts/npm_release.py": {
       "executable": false,
       "type": "regular"
@@ -498,7 +514,7 @@
     ".github/scripts/check_workflow_projection.py": "3277b5b2c8a7c8978bac06801586ef34320ae322c3f175959ac7da7bcaedf748",
     ".github/scripts/render_repo_configs.py": "3c801bf9fdb5c941cc64e3792b45e32015119f8fbb065a8ba3b0bc10e7b4e0c5",
     ".github/scripts/scientific_change_receipt.py": "c61f524fe21530439dc2881311dcf43a595be532a99ae7c6e9d890ea217d3907",
-    ".github/scripts/sync_github_standards.py": "b53a7f46302ae7726ef3d5d08f982b1c760c1142ff386e43e3737ce783fae325",
+    ".github/scripts/sync_github_standards.py": "509f10c3af59cfc08d9273ccf369a4163a2d27f278eaded17ecbbc99f88808bd",
     ".github/scripts/wait_for_ci.py": "4a3ceba414d025bc5cdf7858c007c2a7b9e07173edc3aac32d82d74eb777fae9",
     ".github/scripts/workflow_execution/__init__.py": "6db9602704a4292c5f92caf054b9f0736bad4639f8fb4d5b326212d0138ce004",
     ".github/scripts/workflow_execution/canonical_sources.py": "f619abf588fbd192c92556ef6949bee3686d8c130a78ac3bb635d89bc9162192",
@@ -570,6 +586,10 @@
     "shared/bijux-gh/policy/reviews.py": "0b4b9acc3fd5694fa31324d77a4a8117f1ce4b02466df64ef0c2aeb82f045be7",
     "shared/bijux-gh/required-status-checks.md": "de462a41e1b8ecf4ac5b6908a18b74cd33a55d6fa4b6daf64080dfc9e062a6b1",
     "shared/bijux-gh/rulesets/main-branch-protection.json": "a194664f7530191d4f0fb239ee5e58cf5fd9648a7ab013030e6d84c5f4bc9585",
+    "shared/bijux-gh/scripts/archive_release/configuration.py": "206f825663b31cb7d8b058a9aa56c55dd66d62da8ddeb0d885557d3c4ccb2ee2",
+    "shared/bijux-gh/scripts/archive_release/oras.lock.json": "e18d195f9d305fb0338bab0eb604853b30a58a88b7373777328917e95d154fe9",
+    "shared/bijux-gh/scripts/archive_release/payload.py": "1b4b44c3ca0a58f774df454d99e7167ed903f37a8ce991fde379d8286c386df5",
+    "shared/bijux-gh/scripts/archive_release/tool.py": "b87c259c1768e8b2918ee2603d38c679a3a05d07cc370d0a13afe83046db4788",
     "shared/bijux-gh/scripts/npm_release.py": "fc9b6efca54a807a709ad5367531e99c795d859da2c47e244138d2053542bb68",
     "shared/bijux-gh/scripts/publication_admission.py": "a7d074d88b8f428d3316bbd5194c4107c8b4f45220ace5d841bab74be95831e2",
     "shared/bijux-gh/workflows/codecov.yml": "0a70c2b53298218538de363fb6c2bfd05358a4a35aad0ed29eeaed8cc5eaf2c7",
@@ -580,7 +600,7 @@
     "shared/bijux-gh/workflows/pr-approval-policy.yml": "2b078d61f8d12a89d594bbc801683c68304b670e29bda656d8af5a20ab1db5fd",
     "shared/bijux-gh/workflows/release-artifacts.yml": "2d634a27fa2513cec7f58ca1a80a7eb60d57d2f9b85b011cc3ca73e699f2ebdb",
     "shared/bijux-gh/workflows/release-crates.yml": "8a37669b9faaa5801084e4723e4356a41c9aa74c0a5e99e5b8a8b698c184e426",
-    "shared/bijux-gh/workflows/release-ghcr.yml": "ce964dcd2ad265cecb81a7c54253b547f078b0a4b10ae5d1fe8532bcacf72b8a",
+    "shared/bijux-gh/workflows/release-ghcr.yml": "7d878b9b5b6395adb4ca13b94326ca881c4c74a8adec643c1e94a2e1dcbe3be5",
     "shared/bijux-gh/workflows/release-github.yml": "5c7af9324ef3054ffa67f0b24d7cbb433e07bbaef56967e6f519ba48d197c822",
     "shared/bijux-gh/workflows/release-npm.yml": "9d83f7b919d3cbc14c9a9a5d9300993a9d7fb389dca6dc51ccbf376b902f2dbc",
     "shared/bijux-gh/workflows/release-pypi.yml": "bcaa2336ac359459d63c6bb5de920ac1b673e61170d4442ce7381886353e4c8b"

@@ -140,18 +140,20 @@ class ArchivePayloadTests(unittest.TestCase):
         executable = TOOL.install(ROOT / "artifacts/archive-release/native-tools")
         identity = TOOL.qualify(executable)
         stage = self.stage(self.root / "payload", reverse=True, timestamp=1810000000)
-        archive = self.root / "package-v1.2.3.tar.gz"
+        archive = self.root / ".github/tmp/package-ghcr/package-v1.2.3.tar.gz"
         receipt = PAYLOAD.create(stage, archive)
         layout = str(self.root / "oci-layout") + ":v1.2.3"
         environment = {"PATH": "/usr/bin:/bin", "HOME": str(self.root), "LANG": "C", "LC_ALL": "C"}
         run = lambda arguments: subprocess.run([str(executable), *arguments], cwd=self.root, env=environment,
                                                check=True, capture_output=True, text=True, timeout=30)
         run(["push", "--oci-layout", layout, "--artifact-type", "application/vnd.bijux.release-bundle.v1+tar",
-             archive.name + ":application/gzip"])
+             archive.relative_to(self.root).as_posix() + ":application/gzip"])
         manifest = json.loads(run(["manifest", "fetch", "--oci-layout", layout]).stdout)
         self.assertEqual(manifest["artifactType"], "application/vnd.bijux.release-bundle.v1+tar")
         self.assertEqual([(layer["mediaType"], layer["digest"], layer["size"]) for layer in manifest["layers"]],
                          [("application/gzip", "sha256:" + receipt["archive_sha256"], receipt["archive_size"])])
+        self.assertEqual(manifest["layers"][0]["annotations"]["org.opencontainers.image.title"],
+                         ".github/tmp/package-ghcr/package-v1.2.3.tar.gz")
         self.assertEqual(receipt["archive_sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         # The required native suite retains this sanitized execution identity in its log.
         print("Native archive qualification: " + json.dumps({"tool": identity, "payload": receipt,

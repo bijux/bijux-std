@@ -8,7 +8,8 @@ import re
 
 
 SLUG = r"[a-z0-9]+(?:[._-][a-z0-9]+)*"
-REFERENCE = r"ghcr\.io/[a-z0-9]+(?:[._/-][a-z0-9]+)*"
+COMPONENT = r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*"
+REFERENCE = r"ghcr\.io/" + COMPONENT + r"(?:/" + COMPONENT + r")+"
 MEDIA = r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*"
 
 
