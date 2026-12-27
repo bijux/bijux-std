@@ -42,6 +42,23 @@ class ObservationTests(unittest.TestCase):
                         pageInfo=dict(hasNextPage=not after or mutation=='cursor',endCursor='same'))}}}}
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):object.__new__(Fixture).census(12)
 
+    def test_complete_unfiltered_timeline_reconciles_global_total_before_label_selection(self):
+        nodes=[dict(id='timeline-'+str(index),__typename='LabeledEvent' if index<3 else 'IssueComment') for index in range(13)]
+        class Fixture(POLICY['API']):
+            repository='bijux/fixture'
+            def request(self,path,query=None):
+                self.query=query['query']
+                return {'data':{'repository':{'pullRequest':{'timelineItems':dict(totalCount=13,
+                    nodes=self.nodes,pageInfo=dict(hasNextPage=False,endCursor='last'))}}}}
+        api=object.__new__(Fixture);api.nodes=nodes
+        actual=api.census(12,'timelineItems')
+        self.assertEqual([row['node_id'] for row in actual],['timeline-'+str(index) for index in range(3)])
+        self.assertNotIn('itemTypes:',api.query)
+        api.nodes=nodes[:-1]
+        with self.assertRaisesRegex(ValueError,'omitted a member'):api.census(12,'timelineItems')
+        api.nodes=nodes[:3]
+        with self.assertRaisesRegex(ValueError,'omitted a member'):api.census(12,'timelineItems')
+
     def test_fresh_head_change_during_collection_is_refused(self):
         rows=[review(1,'APPROVED',by_owner=True)]
         class Fixture:

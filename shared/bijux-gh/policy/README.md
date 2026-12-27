@@ -35,7 +35,9 @@ all of the following:
   `revoke-owner-self-signoff: FULL_CURRENT_HEAD_SHA`. A fresh head needs a new
   unedited comment. Later ordinary comments do not silently revoke signoff.
 - Complete REST comments and label events agree with independent GraphQL
-  comment-ID and labeled/unlabeled timeline-ID populations. Missing pages or a
+  comment-ID and labeled/unlabeled timeline-ID populations. The timeline census
+  reads every unfiltered typed node, reconciles its global total, then selects
+  label events; filtered timeline totals do not establish subset completeness. Missing pages or a
   hidden revocation fail.
 
 Write the head-bound comment first, then apply the label. If the label is already
