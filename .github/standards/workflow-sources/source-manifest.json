@@ -327,7 +327,7 @@
     ".github/scripts/workflow_execution/events.py": "7dca84056f081a4279d41a2ce1e1419d9db6bf5fc8e8f79a9cdfcde15d0ec968",
     ".github/scripts/workflow_execution/foundation_authority.py": "599957645d5134b4bb68f70b969347d14b071c70e40b60970e20c6b28785ab33",
     ".github/scripts/workflow_execution/masterclass.py": "9f5572431ce5c55e4f6694f2cac70d5f8650b93c6e2fc77e02c9a3f78d1d40e6",
-    ".github/scripts/workflow_execution/publication.py": "7121c62b7d52058addc5222bed728a34f03d13db637f9e44a25e17205edb0c51",
+    ".github/scripts/workflow_execution/publication.py": "187a381eb7baf4e0888b7040083a4512c5e0adfbba91b1291ba641f423b6865e",
     ".github/scripts/workflow_execution/refs.py": "a45960789d4a6a6faea92bd811ad407eb8e9d4bef391e8fde01ae423915386db",
     ".github/scripts/workflow_execution/retired_package_workflows.py": "53d43b37e8bdb8c31daf5374ad22b07ef47ff11b22476c5a0bea4d9b891de0c3",
     ".github/scripts/workflow_execution/schema.py": "12ab4edfbda4576269004cfea625f8046c0a5c645aedcfca39b279141b8b3252",
