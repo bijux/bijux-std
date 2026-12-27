@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#391](https://github.com/bijux/bijux-std/pull/391) — Python validation contracts
+
+- Propagate OpenAPI validator and log failures while retaining both validators' diagnostics.
+- Intersect numeric tool bounds consistently, retain exclusions, and validate declared dependency groups without interpreting descriptive metadata as requirements.
+- Qualify source behavior locally; consumer refresh and hosted verification remain outstanding while GitHub Actions is disabled and GitLab retains publication authority.
+
 ### [!28](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/28) — Shared dependency qualification
 
 Update the shared API tooling and action pins, and qualify the rebuilt diagram dependency across Chromium, Firefox and WebKit.
