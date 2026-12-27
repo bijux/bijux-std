@@ -41,14 +41,14 @@ class PublicationAdmissionTests(unittest.TestCase):
         return subprocess.check_output(['git', '-C', str(self.root), *arguments], text=True,
                                        stderr=subprocess.PIPE).strip()
 
-    def fixture(self, name):
+    def fixture(self, name, *, frontend_contracts=None):
         self.name = name
         self.project = 88948041 if name == 'std' else 88949971
         self.project_path = 'bijux-oss/bijux-' + name
         package = self.root / 'shared/bijux-gitlab'
         package.mkdir(parents=True, exist_ok=True)
         self.unit_names = ['std / contracts'] + ['std / contracts / partition ' + str(index) for index in range(2, 7)]
-        self.names = self.unit_names + ['std / prerequisite ' + str(index) for index in range(6, 82)] + ['std / report'] if name == 'std' else [
+        self.names = self.unit_names + ['std / prerequisite ' + str(index) for index in range(6, 82)] + list(frontend_contracts or {}) + ['std / report'] if name == 'std' else [
             'contracts', 'terraform-format', 'terraform-validate', 'standards', 'governance-plan']
         contracts = {value: {'operation': 'report' if value == 'std / report' else 'standard',
                              'frontend': False, 'paths': ['artifacts/gitlab/acceptance'] if value == 'std / report' else []}
@@ -56,6 +56,7 @@ class PublicationAdmissionTests(unittest.TestCase):
         if name == 'std':
             for index, unit in enumerate(self.unit_names):
                 contracts[unit].update(operation='contracts', args=[index])
+        contracts.update(frontend_contracts or {})
         (package / 'pipeline.py').write_text('CONTRACT_PARTITION_COUNT = 6\ndef job_contracts(root):\n    return ' + repr(contracts) + '\n')
         if not (self.root / 'shared/bijux-ci').exists():
             shutil.copytree(ROOT / 'shared/bijux-ci', self.root / 'shared/bijux-ci')
@@ -180,6 +181,40 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.assertEqual(record['canonical_mr_url'], 'https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/7')
         self.assertEqual(record['route']['github_repository_id'], 1212849789)
         self.assertEqual(record['route']['personal_gitlab_project_id'], 88949531)
+
+    def test_publication_snapshot_retains_source_declared_renderer_budget(self):
+        renderer = 'std / renderer controls / passive-reader'
+        self.fixture('std', frontend_contracts={renderer: {'operation': 'renderer', 'frontend': True, 'paths': []}})
+        row = next(row for row in self.jobs if row['name'] == renderer)
+        row['finished_at'] = '2026-11-15T10:03:05.870Z'
+        route = self.module.ROUTES[self.project]
+        contracts, _ = self.module.required_contracts(self.root, route)
+        try:
+            selected, _, _ = self.module.snapshot(lambda path: copy.deepcopy(self.responses[path]),
+                route, self.sha, 300, 900, 200, contracts)
+        except ValueError as error:
+            self.fail(f'source-owned renderer budget was refused: {error}')
+        self.assertEqual(selected[renderer]['seconds'], 184.87)
+        self.assertEqual(selected[renderer]['job_id'], row['id'])
+
+    def test_publication_snapshot_keeps_strict_source_owned_frontend_boundaries(self):
+        renderer = 'std / renderer controls / passive-reader'
+        unrelated = 'std / renderer controls / unrelated-owner'
+        self.fixture('std', frontend_contracts={
+            renderer: {'operation': 'renderer', 'frontend': True, 'paths': []},
+            unrelated: {'operation': 'browser', 'frontend': True, 'paths': []},
+        })
+        route = self.module.ROUTES[self.project]
+        contracts, _ = self.module.required_contracts(self.root, route)
+        for name, finished in ((renderer, '2026-11-15T10:05:01Z'),
+                               (unrelated, '2026-11-15T10:03:01Z')):
+            with self.subTest(owner=name):
+                row = next(row for row in self.jobs if row['name'] == name)
+                original = row['finished_at']; row['finished_at'] = finished
+                with self.assertRaisesRegex(ValueError, 'strict whole-job limit'):
+                    self.module.snapshot(lambda path: copy.deepcopy(self.responses[path]),
+                        route, self.sha, 300, 900, 200, contracts)
+                row['finished_at'] = original
 
     def test_publication_requires_pending_report_and_complete_requalified_unit_coverage(self):
         for key, value in [('publication', {'status': 'published'}), ('publication', None)]:
