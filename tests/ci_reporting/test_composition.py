@@ -1,0 +1,46 @@
+"""The dormant native source retains the complete physical workload and read-only boundary."""
+import ast
+import importlib.util
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'shared/bijux-ci'))
+SPEC=importlib.util.spec_from_file_location('bijux_native_composition',ROOT/'shared/bijux-gh/ci/compose.py')
+COMPOSE=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(COMPOSE)
+from bijux_ci.reporting.family import native_owners
+
+class NativeCompositionTests(unittest.TestCase):
+    def test_exact_registry_population_and_isolated_admission(self):
+        workflow=COMPOSE.compose()
+        self.assertEqual(set(COMPOSE.physical_owners(workflow)),set(native_owners(ROOT)))
+        self.assertEqual(len(COMPOSE.physical_owners(workflow)),84)
+        isolated=COMPOSE.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654)
+        for job in isolated['jobs'].values():
+            self.assertIn('1513781654',job['if']);self.assertIn('222414480',job['if'])
+            self.assertEqual(job['permissions'].get('contents'),'read')
+            self.assertNotIn('id-token',job['permissions']);self.assertNotIn('attestations',job['permissions'])
+            self.assertNotIn('gitlab',json.dumps(job['container']).lower())
+        self.assertEqual(len(isolated['jobs']['checks']['strategy']['matrix']['include']),7)
+
+    def test_rendered_shell_and_embedded_python_are_executable_syntax(self):
+        for job in COMPOSE.compose()['jobs'].values():
+            for step in job['steps']:
+                if 'run' not in step:continue
+                body=step['run'];self.assertLessEqual(len(body),18000)
+                result=subprocess.run(['bash','-n'],input=body,text=True,capture_output=True)
+                self.assertEqual(result.returncode,0,result.stderr)
+                for match in re.finditer(r"<<'([A-Za-z_]+)'\n(.*?)\n\1",body,re.S):
+                    if match[1].startswith('PY'):ast.parse(match[2])
+        self.assertNotIn('job_budget.py',json.dumps(COMPOSE.compose()))
+        self.assertNotIn('--accepted-proof',json.dumps(COMPOSE.compose()))
+
+    def test_canonical_generation_is_repeatable_and_default_source_is_unmodified(self):
+        self.assertEqual(COMPOSE.TARGET.read_text(),json.dumps(COMPOSE.compose(),indent=2)+'\n')
+        self.assertEqual(json.dumps(COMPOSE.compose()),json.dumps(COMPOSE.compose()))
+        old=(ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_text()
+        self.assertIn('job_budget.py',old)
