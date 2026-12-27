@@ -128,8 +128,21 @@ def verify(subject,bundle,policy,*,run,jobs,checks,metadata,source_bytes,trusted
             'Accepted maintained trust-root bytes differ')
     for key in ('signer_revision','accepted_policy_revision'):
         require(isinstance(policy.get(key),str) and re.fullmatch(r'[a-f0-9]{40}',policy[key]),'Accepted immutable proof policy revision is required')
-    for name,identity,owner_identity in [(policy['repository'],policy['repository_id'],policy['owner_id']),
-            (policy['signer_repository'],policy['signer_repository_id'],policy['signer_owner_id'])]:
+    identities={policy['repository']:(policy['repository_id'],policy['owner_id'])}
+    signer_identity=(policy['signer_repository_id'],policy['signer_owner_id'])
+    require(policy['signer_repository'] not in identities or identities[policy['signer_repository']]==signer_identity,
+            'A shared source/signer name has conflicting immutable numeric identities')
+    identities[policy['signer_repository']]=signer_identity
+    tested=policy.get('tested_source')
+    if tested is not None:
+        require(isinstance(tested,dict) and isinstance(tested.get('repository'),str)
+                and all(type(tested.get(key)) is int and tested[key]>0 for key in ('repository_id','owner_id')),
+                'Independent numeric tested-source ownership is required')
+        identity=(tested['repository_id'],tested['owner_id'])
+        require(tested['repository'] not in identities or identities[tested['repository']]==identity,
+                'Tested source name has conflicting immutable numeric identities')
+        identities[tested['repository']]=identity
+    for name,(identity,owner_identity) in identities.items():
         repository_metadata(metadata(name),name,identity,owner_identity)
     version=subprocess.check_output(['gh','--version'],text=True).splitlines()[0]
     require(version.startswith('gh version '+VERIFIER_VERSION+' '),'Unsupported maintained verifier version')
@@ -144,13 +157,18 @@ def verify(subject,bundle,policy,*,run,jobs,checks,metadata,source_bytes,trusted
     origin=_checked_origin(json.loads(result.stdout),hashlib.sha256(subject.read_bytes()).hexdigest(),policy,run,jobs,checks)
     require(origin['context_source']['revision']==policy['context_source_revision'],
             'Authenticated context source differs from its independently expected relationship')
+    root_body=None
     for repository,revision,path,digest in [
             (policy['repository'],origin['root_source']['revision'],policy['root_path'],policy['root_sha256']),
             (policy['signer_repository'],policy['signer_revision'],policy['signer_path'],policy['signer_sha256'])]:
         body=source_bytes(repository,revision,path)
         require(isinstance(body,bytes) and 0<len(body)<=1024*1024 and hashlib.sha256(body).hexdigest()==digest,
                 'Executed root or signer source differs from accepted immutable bytes')
-    from .closure import verify_closure,yaml_document
+        if repository==policy['repository'] and path==policy['root_path']:root_body=body
+    from .closure import verify_closure,yaml_document,checkout_contract
+    if tested is not None:
+        origin['tested_source']=checkout_contract((parser or yaml_document)(root_body),tested,
+            context_repository=policy['repository'],context_revision=origin['context_source']['revision'])
     closure=policy.get('closure')
     require(isinstance(closure,dict),'Complete accepted root-to-signer/action closure is unavailable')
     root_nodes=[row for row in closure.get('nodes',[]) if isinstance(row,dict) and row.get('kind')=='root']
@@ -163,8 +181,7 @@ def verify(subject,bundle,policy,*,run,jobs,checks,metadata,source_bytes,trusted
 
     origin['closure']=verify_closure(closure,root_revision=origin['root_source']['revision'],
         source_bytes=source_bytes,referenced_workflows=run.get('referenced_workflows'),parser=parser or yaml_document)
-    for name,identity,owner_identity in [(policy['repository'],policy['repository_id'],policy['owner_id']),
-            (policy['signer_repository'],policy['signer_repository_id'],policy['signer_owner_id'])]:
+    for name,(identity,owner_identity) in identities.items():
         repository_metadata(metadata(name),name,identity,owner_identity)
     require(reobserve()==initial,'Current highest role run attempt or complete native population changed')
     origin.update(verifier=version,trusted_root_sha256=policy['trusted_root_sha256'],

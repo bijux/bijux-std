@@ -41,3 +41,25 @@ class ClosureTests(unittest.TestCase):
             elif mutation=='native':native=[]
             else:native+=copy.deepcopy(native)
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):self.verify(policy,documents,native)
+
+
+class TestedCheckoutContractTests(unittest.TestCase):
+    def test_isolated_root_binds_separate_immutable_tested_source_without_identity_override(self):
+        expected=dict(repository='bijux/bijux-std',repository_id=1212849789,owner_id=222414480,revision='a'*40)
+        root={'jobs':{'units':{'steps':[{'uses':'actions/checkout@'+'c'*40,'with':{'repository':expected['repository'],'ref':'a'*40,'persist-credentials':False}}]},
+                      'proof':{'uses':'bijux/trusted/.github/workflows/proof.yml@'+'d'*40}}}
+        result=CLOSURE.checkout_contract(root,expected,context_repository='bijux/bijux-iac-qualification',context_revision='b'*40)
+        self.assertEqual(result['revision'],'a'*40);self.assertEqual(result['checkout_owners'],['units'])
+        for mutation in ('ref','repository','credentials','missing'):
+            changed=copy.deepcopy(root);step=changed['jobs']['units']['steps'][0]
+            if mutation=='ref':step['with']['ref']='b'*40
+            elif mutation=='repository':step['with']['repository']='bijux/bijux-iac-qualification'
+            elif mutation=='credentials':step['with']['persist-credentials']=True
+            else:changed['jobs']['units']['steps']=[]
+            with self.subTest(mutation=mutation),self.assertRaises(ValueError):
+                CLOSURE.checkout_contract(changed,expected,context_repository='bijux/bijux-iac-qualification',context_revision='b'*40)
+
+    def test_foundation_default_checkout_uses_authenticated_context(self):
+        root={'jobs':{'units':{'steps':[{'uses':'actions/checkout@'+'c'*40,'with':{'persist-credentials':False}}]}}}
+        expected=dict(repository='bijux/bijux-std',revision='a'*40)
+        self.assertEqual(CLOSURE.checkout_contract(root,expected,context_repository=expected['repository'],context_revision='a'*40)['revision'],'a'*40)

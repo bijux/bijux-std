@@ -48,3 +48,13 @@ readback: Actions being enabled does not itself admit `pull_request_target`.
 Candidate jobs remain read-only and lack signing identity. Trusted producers
 never execute candidate checkout code or restore candidate caches; authentic
 origin does not establish scientific validity of arbitrary candidate behavior.
+
+For a standards family, the trusted caller also supplies an immutable tested-source
+repository/owner/revision contract. The verifier compares every candidate owner's
+checkout repository/ref in the authenticated accepted root bytes, requires
+credentials to be unpersisted and separately rechecks the tested repository's
+numeric ownership. Foundation defaults bind their authenticated context source.
+An isolated root instead checks out the actual Std candidate at its explicit SHA
+while retaining the actual sandbox root/context and native identity. The tested
+checkout relationship is an accepted root configuration contract, not an extra
+certificate extension or a claim that arbitrary candidate code cannot lie.

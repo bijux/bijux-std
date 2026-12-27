@@ -135,3 +135,34 @@ def verify_closure(policy,*,root_revision,source_bytes,referenced_workflows,pars
     return {'schema_version':1,'status':'verified','root':root,'sources_sha256':sources,
             'implementation_sha256':implementation,'edges':[list(edge) for edge in sorted(observed)],
             'node_limit':MAX_NODES,'edge_limit':MAX_EDGES,'depth_limit':MAX_DEPTH}
+
+
+def checkout_contract(document,expected,*,context_repository,context_revision):
+    """Bind tested source to checkout arguments in the separately accepted root bytes."""
+    require(isinstance(expected,dict) and isinstance(expected.get('repository'),str)
+            and re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',expected['repository'])
+            and isinstance(expected.get('revision'),str) and re.fullmatch(r'[a-f0-9]{40}',expected['revision']),
+            'Independent immutable tested checkout contract is unavailable')
+    jobs=document.get('jobs')
+    require(isinstance(jobs,dict) and jobs,'Executed root checkout graph is unavailable')
+    checked=[]
+    for name,job in jobs.items():
+        require(isinstance(job,dict),'Executed root job is malformed')
+        if 'uses' in job:continue
+        steps=job.get('steps')
+        require(isinstance(steps,list),'Executed root candidate steps are unavailable')
+        checkouts=[row for row in steps if isinstance(row,dict) and isinstance(row.get('uses'),str)
+                   and re.fullmatch(r'actions/checkout@[a-f0-9]{40}',row['uses'])]
+        require(len(checkouts)==1,'Every candidate owner requires one explicit accepted checkout operation')
+        options=checkouts[0].get('with',{})
+        require(isinstance(options,dict),'Accepted checkout arguments are unavailable')
+        repository=options.get('repository',context_repository)
+        revision=options.get('ref',context_revision)
+        if repository=='${{ github.repository }}':repository=context_repository
+        if revision=='${{ github.sha }}':revision=context_revision
+        require(repository==expected['repository'] and revision==expected['revision'],
+                'Accepted executed root checkout differs from the independent tested-source contract')
+        require(options.get('persist-credentials') is False,'Candidate checkout must not retain repository credentials')
+        checked.append(name)
+    require(checked,'Executed root contains no accepted tested checkout owners')
+    return {**expected,'relationship':'accepted-executed-root-checkout-contract','checkout_owners':sorted(checked)}

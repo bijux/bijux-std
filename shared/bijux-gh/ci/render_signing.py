@@ -72,7 +72,7 @@ PY_SOURCE
 """.replace('CHUNK_COUNT',str(len(chunks))).replace('COMPRESSED_HASH',hashlib.sha256(compressed).hexdigest()).replace('RAW_SIZE',str(len(raw))).replace('RAW_HASH',hashlib.sha256(raw).hexdigest())
     steps.append(dict(name='Verify compressed decoded and individual accepted source bytes',shell='bash',run=extract))
     steps.append(dict(name='Independently collect bounded complete native evidence',shell='bash',
-        env={'GH_TOKEN':'${{ github.token }}','PRODUCER_ROLE':'${{ inputs.role }}','PYTHONPATH':'${{ github.workspace }}/artifacts/native-origin/source'},
+        env={'GH_TOKEN':'${{ github.token }}','PRODUCER_ROLE':'${{ inputs.role }}','TESTED_SOURCE_REVISION':'${{ inputs.tested-source-revision }}','PYTHONPATH':'${{ github.workspace }}/artifacts/native-origin/source'},
         run='set -euo pipefail\npython3 -B artifacts/native-origin/source/trusted_collector.py\n'))
     steps.append(dict(name='Attest admitted public subject through maintained tooling',id='attest',uses=ATTEST,
                       with_={'subject-path':'artifacts/native-origin/subject.json','show-summary':False}))
@@ -86,7 +86,7 @@ PY_SOURCE
     job={'name':'execution origin','runs-on':'ubuntu-24.04','timeout-minutes':5,
         'permissions':{'contents':'read','actions':'read','pull-requests':'read','id-token':'write','attestations':'write'},
         'env':{'PYTHONDONTWRITEBYTECODE':'1','TMPDIR':'${{ github.workspace }}/artifacts/native-origin/process'},'steps':steps}
-    value={'name':'trusted native execution origin','on':{'workflow_call':{'inputs':{'role':{'required':True,'type':'string'}}}},
+    value={'name':'trusted native execution origin','on':{'workflow_call':{'inputs':{'role':{'required':True,'type':'string'},'tested-source-revision':{'required':False,'type':'string','default':''}}}},
            'permissions':{'contents':'read'},'jobs':{'origin':job}}
     if any(len(row.get('run',''))>18000 for row in steps):raise ValueError('Accepted collector transport exceeds its inline bound')
     return json.dumps(value,indent=2)+'\n'

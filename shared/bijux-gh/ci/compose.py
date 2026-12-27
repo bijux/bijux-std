@@ -40,9 +40,13 @@ def upload(name,path):
                     'if-no-files-found':'error','retention-days':14}}
 
 
-def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222414480,signer_repository=None,signer_revision=None):
+def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222414480,signer_repository=None,signer_revision=None,source_revision=None):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repository) or type(repository_id) is not int or repository_id<=0 or type(owner_id) is not int or owner_id<=0:
         raise ValueError("Explicit immutable native admission profile is required")
+    if repository!='bijux/bijux-std' and (not isinstance(source_revision,str) or not re.fullmatch(r'[a-f0-9]{40}',source_revision)):
+        raise ValueError('An isolated workload requires an explicit immutable Std source checkout')
+    if repository=='bijux/bijux-std' and source_revision is not None:
+        raise ValueError('Foundation validation uses its actual current event checkout')
     renderer=runpy.run_path(str(ROOT/'.github/scripts/render_repo_configs.py'))
     policy=renderer['WORKFLOW_EXECUTION']
     value=policy.parse_workflow((ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_bytes(),'accepted frontend source')
@@ -100,6 +104,8 @@ if [[ "$CONTRACT_OPERATION" == standard ]]; then
   sha256sum --check .github/bijux-std-shared.sha256
   python3 .github/scripts/check_pinned_actions.py --manifest-managed .github/standards/repo-config.manifest.json .github/workflows
   make bijux-std-checks
+  python3 -B shared/bijux-gitlab/pipeline.py --check
+  python3 -B shared/bijux-gh/ci/compose.py --check
 else
   python3 - <<'PY_CONTRACT'
 import os,subprocess
@@ -161,7 +167,12 @@ python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
         jobs['origin']={'name':'std / origin','needs':'report',
             'uses':signer_repository+'/.github/workflows/producer-signing.yml@'+signer_revision,
             'permissions':{'contents':'read','actions':'read','pull-requests':'read','id-token':'write','attestations':'write'},
-            'with':{'role':'standards'}}
+            'with':{'role':'standards','tested-source-revision':source_revision or '${{ github.sha }}'}}
+    if source_revision is not None:
+        for job in jobs.values():
+            for step in job.get('steps',[]):
+                if step.get('uses','').startswith('actions/checkout@'):
+                    step.setdefault('with',{}).update(repository='bijux/bijux-std',ref=source_revision)
     return value
 
 
@@ -187,11 +198,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check',action='store_true')
     parser.add_argument('--repository',default='bijux/bijux-std');parser.add_argument('--repository-id',type=int,default=1212849789)
     parser.add_argument('--owner-id',type=int,default=222414480);parser.add_argument('--output',type=Path,default=TARGET)
-    parser.add_argument('--signer-repository');parser.add_argument('--signer-revision');args=parser.parse_args()
+    parser.add_argument('--signer-repository');parser.add_argument('--signer-revision');parser.add_argument('--source-revision');args=parser.parse_args()
     if args.repository!='bijux/bijux-std' and args.output==TARGET:raise ValueError('An isolated projection requires its own output under repository artifacts')
     target=args.output.absolute()
     if target!=TARGET and not target.is_relative_to(ROOT/'artifacts'):raise ValueError('Qualification output belongs under repository artifacts')
-    workflow=compose(repository=args.repository,repository_id=args.repository_id,owner_id=args.owner_id,signer_repository=args.signer_repository,signer_revision=args.signer_revision);actual=physical_owners(workflow)
+    workflow=compose(repository=args.repository,repository_id=args.repository_id,owner_id=args.owner_id,signer_repository=args.signer_repository,signer_revision=args.signer_revision,source_revision=args.source_revision);actual=physical_owners(workflow)
     expected=set(native_owners(ROOT))|({'std / origin / execution origin'} if args.signer_revision else set())
     if set(actual)!=expected:raise ValueError('Native physical graph differs from independently owned workload registries')
     body=json.dumps(workflow,indent=2)+'\n'

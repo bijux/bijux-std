@@ -145,7 +145,7 @@ class TrustedCollectorTests(unittest.TestCase):
 
     def test_root_signing_projection_pins_source_and_limits_permission_to_reusable(self):
         import compose
-        workflow=compose.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654,
+        workflow=compose.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654,source_revision='a'*40,
                                  signer_repository='bijux/bijux-std-qualification',signer_revision='a'*40)
         self.assertEqual(len(compose.physical_owners(workflow)),85)
         self.assertTrue(workflow['jobs']['origin']['uses'].endswith('@'+'a'*40))

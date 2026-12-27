@@ -89,7 +89,9 @@ class NativePopulationTests(unittest.TestCase):
         native['jobs']['jobs'][2].update(status='completed',conclusion='success',completed_at='2026-12-27T10:00:10Z')
         native['checks']['check_runs'][2].update(status='completed',conclusion='success')
         value.update(producer='trusted-native-collector',role='standards',report_completion='verified-success',signer_completion='pending',
-                     signer=dict(owner='std / origin / execution origin',job_id=5))
+                     signer=dict(owner='std / origin / execution origin',job_id=5),context_source_revision='b'*40,tested_source_repository='bijux/bijux-std')
+        origin['context_source']['revision']='b'*40
+        origin['tested_source']=dict(repository='bijux/bijux-std',revision='a'*40,relationship='accepted-executed-root-checkout-contract')
         body=json.dumps(value).encode();origin['subject_sha256']=hashlib.sha256(body).hexdigest()
         signer=dict(native['jobs']['jobs'][0]);signer.update(id=5,name=value['signer']['owner'],check_run_url='https://api.github.com/repos/owner/repository/check-runs/5')
         native['jobs']['jobs'].append(signer);native['jobs']['total_count']+=1

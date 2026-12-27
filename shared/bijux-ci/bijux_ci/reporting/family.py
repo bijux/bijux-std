@@ -115,8 +115,11 @@ def completed(report_body,expected,native,*,verified_origin):
             and verified_origin.get('closure',{}).get('status')=='verified',
             'Report requires fresh maintained verification and its complete source closure')
     execution=verified_origin.get('execution',{})
-    require(verified_origin.get('context_source',{}).get('revision')==value.get('tested_source'),
-            'Signed native context differs from the actual tested source')
+    require(verified_origin.get('context_source',{}).get('revision')==value.get('context_source_revision')
+            and verified_origin.get('tested_source',{}).get('revision')==value.get('tested_source')
+            and verified_origin.get('tested_source',{}).get('repository')==value.get('tested_source_repository')
+            and verified_origin.get('tested_source',{}).get('relationship')=='accepted-executed-root-checkout-contract',
+            'Authenticated context or accepted root checkout differs from the actual tested source')
     require(execution.get('run_id')==value['native_run_id']==native['run']['id']
             and execution.get('attempt')==value['native_attempt']==native['run']['run_attempt']
             and execution.get('native_head_sha')==value['native_head_sha']==native['run']['head_sha'],

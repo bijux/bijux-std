@@ -19,13 +19,18 @@ class NativeCompositionTests(unittest.TestCase):
         workflow=COMPOSE.compose()
         self.assertEqual(set(COMPOSE.physical_owners(workflow)),set(native_owners(ROOT)))
         self.assertEqual(len(COMPOSE.physical_owners(workflow)),84)
-        isolated=COMPOSE.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654)
+        isolated=COMPOSE.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654,source_revision='a'*40)
         for job in isolated['jobs'].values():
             self.assertIn('1513781654',job['if']);self.assertIn('222414480',job['if'])
             self.assertEqual(job['permissions'].get('contents'),'read')
             self.assertNotIn('id-token',job['permissions']);self.assertNotIn('attestations',job['permissions'])
             self.assertNotIn('gitlab',json.dumps(job['container']).lower())
+            for step in job['steps']:
+                if step.get('uses','').startswith('actions/checkout@'):
+                    self.assertEqual(step['with']['repository'],'bijux/bijux-std')
+                    self.assertEqual(step['with']['ref'],'a'*40)
         self.assertEqual(len(isolated['jobs']['checks']['strategy']['matrix']['include']),7)
+        with self.assertRaises(ValueError):COMPOSE.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654)
 
     def test_rendered_shell_and_embedded_python_are_executable_syntax(self):
         for job in COMPOSE.compose()['jobs'].values():

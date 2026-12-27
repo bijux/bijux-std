@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -144,7 +145,21 @@ def main():
     allowed={'pull_request','workflow_dispatch','push','merge_group'} if role=='standards' else {'pull_request_target','pull_request_review'}
     require(before['run'].get('event') in allowed,'Native event does not have this exact producer duty')
     context_sha=os.environ['GITHUB_SHA']
-    result=standard(api,before,CONFIG,context_sha) if role=='standards' else review(api,before,CONFIG,event,context_sha)
+    tested_source=os.environ.get('TESTED_SOURCE_REVISION','')
+    if role=='standards':
+        require(re.fullmatch(r'[a-f0-9]{40}',tested_source or context_sha),
+                'Explicit immutable tested source revision is unavailable')
+        tested_source=tested_source or context_sha
+        require(repository!='bijux/bijux-std' or tested_source==context_sha,
+                'Foundation tested checkout must bind its actual event source')
+        require(repository=='bijux/bijux-std' or os.environ.get('TESTED_SOURCE_REVISION'),
+                'Isolated validation requires its separate immutable Std source contract')
+        result=standard(api,before,CONFIG,tested_source)
+        result['tested_source_repository']='bijux/bijux-std'
+        result['context_source_revision']=context_sha
+    else:
+        require(not tested_source,'Review decisions do not execute a candidate checkout')
+        result=review(api,before,CONFIG,event,context_sha)
     result['qualification_scope']=admission['scope']
     output=Path('artifacts/native-origin/subject.json');output.parent.mkdir(parents=True,exist_ok=True)
     body=json.dumps(result,sort_keys=True,separators=(',',':')).encode()+b'\n'

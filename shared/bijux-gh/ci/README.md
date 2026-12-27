@@ -7,7 +7,9 @@ GitLab publisher remain unchanged until independently qualified adoption.
 and common owning registries. Its default `standards.yml` is read-only and selects
 a complete fresh workload. `--repository`, `--repository-id` and `--owner-id`
 produce an explicitly identified isolated projection under repository artifacts.
-They never replace the runner's native identity. Partial retries with projected
+An isolated workload also requires `--source-revision FULL_STD_CANDIDATE_SHA`;
+every checkout uses the actual canonical Std repository at that immutable revision.
+They never replace the runner's native identity or rewrite the source origin. Partial retries with projected
 old successes refuse; a complete fresh attempt is required.
 
 `render_signing.py` produces `producer-signing.yml`, a reusable collector with no
