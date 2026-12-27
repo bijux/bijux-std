@@ -97,6 +97,88 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         self.assertEqual(before, {name: self.state(root) for name, root in self.targets.items()})
         return result
 
+    def index_state(self, root):
+        index = Path(self.git(root, "rev-parse", "--git-path", "index"))
+        if not index.is_absolute():
+            index = root / index
+        return (index.read_bytes(), self.git(root, "ls-files", "-v", "-z"),
+                self.git(root, "ls-files", "-f", "-z"))
+
+    def refuse_hidden_index_edit(self, flag):
+        target = self.targets["bijux-atlas"]
+        initial = self.synchronize("--repo", "bijux-atlas")
+        self.assertEqual(initial.returncode, 0, initial.stderr)
+        managed = target / ".github/CODEOWNERS"
+        self.git(target, "update-index", flag, ".github/CODEOWNERS")
+        managed.write_bytes(b"preserve hidden consumer authority\n")
+        self.assertEqual(self.git(target, "status", "--porcelain"), "")
+        before = {name: self.state(root) for name, root in self.targets.items()}
+        indexes = {name: self.index_state(root) for name, root in self.targets.items()}
+        source_before, source_index = self.state(self.source), self.index_state(self.source)
+        result = self.synchronize("--repo", "bijux-atlas", "--repo", "bijux-canon")
+        self.assertEqual(managed.read_bytes(), b"preserve hidden consumer authority\n", result.stderr)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("index flags", result.stderr)
+        self.assertEqual(before, {name: self.state(root) for name, root in self.targets.items()})
+        self.assertEqual(indexes, {name: self.index_state(root) for name, root in self.targets.items()})
+        self.assertEqual((source_before, source_index), (self.state(self.source), self.index_state(self.source)))
+
+    def test_assume_unchanged_managed_edits_refuse_before_any_fleet_mutation(self):
+        self.refuse_hidden_index_edit("--assume-unchanged")
+
+    def test_skip_worktree_managed_edits_refuse_before_any_fleet_mutation(self):
+        self.refuse_hidden_index_edit("--skip-worktree")
+
+    def test_sparse_and_stat_hiding_configuration_refuse_without_changing_the_index(self):
+        cases = (("core.ignorestat", "true"), ("core.sparseCheckout", "true"),
+                 ("core.sparseCheckoutCone", "true"), ("index.sparse", "true"),
+                 ("core.splitIndex", "true"), ("core.untrackedCache", "true"),
+                 ("core.trustctime", "false"), ("core.checkStat", "minimal"))
+        for name, value in cases:
+            with self.subTest(configuration=name):
+                target = self.root / name
+                shutil.copytree(self.targets["bijux-atlas"], target, ignore=shutil.ignore_patterns(".git"))
+                self.initialize(target, "bijux-atlas")
+                self.git(target, "config", name, value)
+                before, index = self.state(target), self.index_state(target)
+                config = (target / ".git/config").read_bytes()
+                variable = self.sync["repository_checkout_variable"]("bijux-atlas")
+                result = self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon",
+                                                  env=dict(self.env, **{variable: str(target)}))
+                self.assertIn(name, result.stderr)
+                self.assertEqual((self.state(target), self.index_state(target)), (before, index))
+                self.assertEqual((target / ".git/config").read_bytes(), config)
+
+    def test_configured_fsmonitor_is_refused_before_invoking_its_hook(self):
+        target = self.targets["bijux-atlas"]
+        sentinel = self.root / "monitor-invoked"
+        hook = self.root / "filesystem-monitor.py"
+        hook.write_text(f"#!{sys.executable}\nfrom pathlib import Path\nPath({str(sentinel)!r}).write_text('unexpected monitor invocation')\n")
+        hook.chmod(0o755)
+        self.git(target, "config", "core.fsmonitor", str(hook))
+        tree = self.tree(target)
+        index = (target / ".git/index").read_bytes()
+        config = (target / ".git/config").read_bytes()
+        result = self.synchronize("--repo", "bijux-atlas", "--repo", "bijux-canon")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("core.fsmonitor", result.stderr)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual((self.tree(target), (target / ".git/index").read_bytes(),
+                          (target / ".git/config").read_bytes()), (tree, index, config))
+
+    def test_existing_split_index_is_refused_without_converting_its_storage(self):
+        target = self.targets["bijux-atlas"]
+        self.git(target, "update-index", "--split-index")
+        before, index = self.state(target), self.index_state(target)
+        shared = self.git(target, "rev-parse", "--shared-index-path")
+        shared_path = Path(shared) if Path(shared).is_absolute() else target / shared
+        shared_bytes = shared_path.read_bytes()
+        result = self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon")
+        self.assertIn("shared split index", result.stderr)
+        self.assertEqual((self.state(target), self.index_state(target)), (before, index))
+        self.assertEqual(self.git(target, "rev-parse", "--shared-index-path"), shared)
+        self.assertEqual(shared_path.read_bytes(), shared_bytes)
+
     def test_all_local_work_states_are_refused_without_any_target_write(self):
         atlas = self.targets["bijux-atlas"]
         for state in ("staged", "unstaged", "untracked"):

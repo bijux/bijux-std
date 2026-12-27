@@ -328,7 +328,7 @@
     ".github/scripts/workflow_execution/schema.py": "80ba01d5eda92eb696ae1f4b4fd122325a291e0c00477d666fd5ebd499f3f13b",
     ".github/scripts/workflow_execution/source_authority.py": "0fba52db8d1342c50723c2c08424cac712379d3ca6e9ec350f144edbc3efd501",
     ".github/scripts/workflow_execution/source_loading.py": "80a3845e33c6675f31286d2532ee2406f04bbc28f2dbd3b30f88b8ffd73a9f3b",
-    ".github/scripts/workflow_execution/synchronization.py": "80d12a9c78188fb8d831cb1f4b337a31a56bf8a57c23eb098c958750bb0c05ad",
+    ".github/scripts/workflow_execution/synchronization.py": "42508f7e9d99aa37c02009b0f58fea290dc5ca15a805c32b20ed1ec4b0fdb675",
     ".github/scripts/workflow_execution/verification.py": "48842b1b9d517cd5674b1c7681c7a36844ba674debdf88744b9efac57ce0ea5a",
     ".github/scripts/workflow_execution/yaml_io.py": "0ce0b2dcda55b4a1764b2e73dba510d44ff3af40961b142f91e91fed9fde68aa",
     ".github/standards/node-workspaces.json": "da7999bef94d98407795af7ff711b3de8b17b0a6403562558912c08f05255617",

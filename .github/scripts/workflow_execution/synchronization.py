@@ -12,6 +12,32 @@ def git(root: Path, *arguments: str) -> str:
                           capture_output=True, text=True).stdout.strip()
 
 
+def admit_index_visibility(root: Path) -> None:
+    """Refuse hidden or partial index views without refreshing or changing flags."""
+    defaults = {
+        "core.ignorestat": False, "core.sparseCheckout": False,
+        "core.sparseCheckoutCone": False, "index.sparse": False,
+        "core.splitIndex": False, "core.untrackedCache": False, "core.trustctime": True,
+    }
+    for name, expected in defaults.items():
+        default = "true" if expected else "false"
+        if git(root, "config", "--bool", f"--default={default}", "--get", name) != default:
+            raise ValueError(f"index visibility requires ordinary checkout configuration: {name}")
+    if git(root, "config", "--default=default", "--get", "core.checkStat").lower() != "default":
+        raise ValueError("index visibility requires ordinary stat checks: core.checkStat")
+    monitor = git(root, "config", "--default=", "--get", "core.fsmonitor").lower()
+    if monitor not in {"", "false", "no", "off", "0"}:
+        raise ValueError("index visibility refuses a configured filesystem monitor: core.fsmonitor")
+    if git(root, "rev-parse", "--shared-index-path"):
+        raise ValueError("index visibility refuses a shared split index")
+    # -v exposes assume-unchanged and -f exposes fsmonitor-valid. --sparse
+    # retains sparse-directory entries so inspection never expands the index.
+    for option in ("-v", "-f"):
+        for record in git(root, "ls-files", "--sparse", option, "-z").split("\0"):
+            if record and not record.startswith("H "):
+                raise ValueError("index flags must expose every tracked path before synchronization")
+
+
 def admit_checkout(root: Path, repository: str, *, branch: str | None = None) -> dict:
     root = root.resolve()
     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
@@ -27,6 +53,7 @@ def admit_checkout(root: Path, repository: str, *, branch: str | None = None) ->
     current = git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
     if branch is not None and current != branch:
         raise ValueError(f"target branch must be {branch}: {repository} is on {current}")
+    admit_index_visibility(root)
     if git(root, "status", "--porcelain=v1", "--untracked-files=all"):
         raise ValueError(f"preserve staged, unstaged and untracked target work before synchronization: {repository}")
     common = Path(git(root, "rev-parse", "--git-common-dir"))
@@ -59,6 +86,7 @@ def admit_paths(root: Path, paths: set[str]) -> None:
     result = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
                             capture_output=True, text=True)
     if result.returncode == 0 and Path(result.stdout.strip()).resolve() == root:
+        admit_index_visibility(root)
         selected = sorted(paths)
         for record in git(root, "ls-files", "--stage", "-z", "--", *selected).split("\0"):
             if not record:
@@ -88,6 +116,7 @@ def refuse_legacy_trees(root: Path, repository: str) -> None:
 
 def commit_paths(root: Path, owned: set[str], message: str) -> bool:
     """Stage a finite reviewed set and compare the entire index and resulting tree."""
+    admit_index_visibility(root)
     if git(root, "diff", "--cached", "--name-only"):
         raise ValueError("preserve the pre-existing index before generated staging")
     changed = set(git(root, "diff", "--name-only", "-z", "HEAD").split("\0")) - {""}
