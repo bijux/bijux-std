@@ -428,7 +428,11 @@ def copy_shared_files(target_repo: str) -> None:
 
 
 def write_docs_pin(repo_name: str, std_sha: str) -> None:
-    pin_file = resolve_repository_checkout(repo_name) / DOCS_PIN_PATH
+    if not re.fullmatch(r"[0-9a-f]{40}", std_sha):
+        raise ValueError("documentation adoption requires a full lowercase SHA")
+    repo_dir = resolve_repository_checkout(repo_name)
+    WORKFLOW_EXECUTION.synchronization.admit_paths(repo_dir, {DOCS_PIN_PATH})
+    pin_file = repo_dir / DOCS_PIN_PATH
     pin_file.parent.mkdir(parents=True, exist_ok=True)
     pin_file.write_text(f"{std_sha}\n", encoding="utf-8")
 

@@ -358,6 +358,29 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.old_sha + "\n")
         self.assertEqual(policy.read_bytes(), before)
 
+    def test_explicit_documentation_writer_changes_only_its_validated_pin(self):
+        module = self.load_writer()
+        with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
+            module.write_docs_pin("consumer", self.new_sha)
+        self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.new_sha + "\n")
+        self.assertEqual((self.consumer / ".github/standards/bijux-std.sha").read_text(), self.old_sha + "\n")
+        self.assertEqual(self.git(self.consumer, "diff", "--name-only").stdout.splitlines(),
+                         [".github/standards/bijux-docs.sha"])
+
+    def test_documentation_writer_refuses_mutable_refs_and_local_preimages(self):
+        module = self.load_writer()
+        docs = self.consumer / ".github/standards/bijux-docs.sha"
+        with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
+            original = docs.read_bytes()
+            with self.assertRaisesRegex(ValueError, "full lowercase SHA"):
+                module.write_docs_pin("consumer", "main")
+            self.assertEqual(docs.read_bytes(), original)
+            docs.write_text("preserve local authority work\n")
+            with self.assertRaisesRegex(ValueError, "preserve local managed changes"):
+                module.write_docs_pin("consumer", self.new_sha)
+            self.assertEqual(docs.read_text(), "preserve local authority work\n")
+        self.assertEqual((self.consumer / ".github/standards/bijux-std.sha").read_text(), self.old_sha + "\n")
+
     def test_updater_normalizes_capability_whitespace_and_duplicates_before_application(self):
         result = self.refresh(BIJUX_STD_CAPABILITIES="\tcommon   common\t")
         self.assertEqual(result.returncode, 0, result.stderr)

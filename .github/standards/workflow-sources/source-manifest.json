@@ -314,7 +314,7 @@
     ".github/scripts/check_workflow_projection.py": "3277b5b2c8a7c8978bac06801586ef34320ae322c3f175959ac7da7bcaedf748",
     ".github/scripts/render_repo_configs.py": "86f6a9e5c5bcbee6d0f546e8461f2839284e5a72eefb148f7b82a2ab0038232e",
     ".github/scripts/scientific_change_receipt.py": "c61f524fe21530439dc2881311dcf43a595be532a99ae7c6e9d890ea217d3907",
-    ".github/scripts/sync_github_standards.py": "0dda6249ec83ac919b3d12c444fa242d5bee5268a67095ba0394fb611ee95340",
+    ".github/scripts/sync_github_standards.py": "9d598c232d91a14894357155b62870c4f69ff0ccdb5210d8f860015ba56049be",
     ".github/scripts/wait_for_ci.py": "2389cc611c840da9511297761ffe6e4c6e444dba492fdabf7804177f65082d02",
     ".github/scripts/workflow_execution/__init__.py": "6db9602704a4292c5f92caf054b9f0736bad4639f8fb4d5b326212d0138ce004",
     ".github/scripts/workflow_execution/canonical_sources.py": "0c73467d8887a884c235f64649581b328474dcf78f7e4a138cb2aa1efe3f642c",
