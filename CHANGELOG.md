@@ -2,6 +2,14 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#393](https://github.com/bijux/bijux-std/pull/393) — Foundation authority candidates and publication identity
+
+- Declare closed Std and IaC authority profiles with exact repository/project identities, stable candidate checks, accepted-source requirements and a zero-writer frozen state; retain GitLab ownership by default.
+- Generate isolated foundation previews with complete source, managed-path and executable-mode verification; preserve all 14 default workflow/configuration payloads and existing consumer pins.
+- Reject ambiguous configured origins and source path aliases while preserving authentication transport rewrites, exact-commit fetching and both historical checksum formats.
+- Recognize canonical publication workflows with either `.yml` or `.yaml` filenames, reject duplicate canonical identities, and refuse reusable calls to manual publishers through either extension.
+- Preserve IaC's GitLab runtime and the existing publisher's Actions-disabled guard; these source contracts do not activate ownership or qualify live producer jobs.
+
 ### [!30](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/30) — Browser compiler metadata isolation
 
 - Give each browser inventory and executor an output-owned Playwright compiler cache that overrides inherited shared cache state.
