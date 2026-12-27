@@ -30,15 +30,18 @@ def zipped(files):
 
 
 class FakeAPI(NativeAPI):
-    def __init__(self,native,artifacts):
-        super().__init__('owner/repository','read-example');self.native=native;self.artifacts=artifacts;self.snapshots=0
+    def __init__(self,native,artifacts,*,historical_artifacts=0):
+        super().__init__('owner/repository','read-example');self.native=native;self.artifacts=artifacts;self.snapshots=0;self.historical_artifacts=historical_artifacts
     def snapshot(self,run_id):
-        for _ in range(6):self.reserve()
+        for _ in range(4+(len(self.native['jobs']['jobs'])+99)//100+(len(self.native['checks']['check_runs'])+99)//100):self.reserve()
         self.snapshots+=1;return copy.deepcopy(self.native)
     def pages(self,path,collection):
-        self.reserve();return {'artifacts':[dict(id=index,name=name) for index,name in enumerate(self.artifacts,1)]}
-    def artifact(self,identity,*,run,name):
-        for _ in range(3):self.reserve()
+        rows=[dict(id=index,name=name) for index,name in enumerate(self.artifacts,1)]+[dict(id=1000+index,name='historical-'+str(index)) for index in range(self.historical_artifacts)]
+        for _ in range((len(rows)+99)//100):self.reserve()
+        return {'artifacts':rows}
+    def artifact(self,identity,*,run,name,observed_metadata=None):
+        if observed_metadata is not None:assert observed_metadata['id']==identity and observed_metadata['name']==name
+        for _ in range(3 if observed_metadata is None else 2):self.reserve()
         return dict(id=identity),self.artifacts[name]
 
 
@@ -88,8 +91,20 @@ class TrustedCollectorTests(unittest.TestCase):
         value=TRUSTED.standard(api,api.snapshot(12),config,'a'*40)
         self.assertEqual(value['report_completion'],'verified-success');self.assertEqual(value['signer_completion'],'pending')
         self.assertEqual(len(value['native_owners']),84);self.assertEqual(value['unit_coverage']['executed_cases'],24)
-        self.assertEqual(value['frontend_coverage']['executed_cases'],1);self.assertEqual(api.requests,40)
+        self.assertEqual(value['frontend_coverage']['executed_cases'],1);self.assertEqual(api.requests,31)
         self.assertFalse(value['publication_authorization'])
+
+    def test_complete_historical_check_and_artifact_pages_fit_the_same_family_budget(self):
+        native,artifacts,config=self.fixture()
+        historical=copy.deepcopy(native['checks']['check_runs'])
+        for row in historical:
+            row['id']+=1000;row['url']=row['url'].rsplit('/',1)[0]+'/'+str(row['id'])
+        native['checks']['check_runs'].extend(historical);native['checks']['total_count']+=len(historical)
+        api=FakeAPI(native,artifacts,historical_artifacts=100)
+        value=TRUSTED.standard(api,api.snapshot(12),config,'a'*40)
+        self.assertEqual(value['report_completion'],'verified-success')
+        self.assertEqual(api.requests,34);self.assertEqual(api.request_limit,40)
+        self.assertEqual(len(value['native_owners']),84)
 
     def test_missing_signer_missing_original_receipt_and_changed_report_inputs_refuse(self):
         for mutation in ('signer','receipt','unit-case','frontend-junit','candidate-body'):

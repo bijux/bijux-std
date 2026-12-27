@@ -26,7 +26,7 @@ def main():
     artifacts=[];extras={}
     def receive(name,member,owner,*,additional=()):
         matches=by_name.get(name,[]);require(len(matches)==1,'Current attempt artifact is missing or duplicated')
-        meta,data=api.artifact(matches[0]['id'],run=before['run'],name=name)
+        meta,data=api.artifact(matches[0]['id'],run=before['run'],name=name,observed_metadata=matches[0])
         archive=archive_members(data,allowed_members={member,*additional},reserve=api.reserve_expansion)
         for extra in additional:extras[extra]=json.loads(archive['files'][extra])
         job=[row for row in before['jobs']['jobs'] if row.get('name')==owner]

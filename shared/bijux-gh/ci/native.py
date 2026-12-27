@@ -114,10 +114,14 @@ class NativeAPI:
                 'Current native run or highest attempt changed during collection')
         return {'repository':repository,'run':run,'attempt':frame,'jobs':jobs,'checks':checks}
 
-    def artifact(self,artifact_id,*,run,name):
+    def artifact(self,artifact_id,*,run,name,observed_metadata=None):
+        """Bind an observed complete listing row or fresh metadata to the exact ZIP."""
         require(type(artifact_id) is int and artifact_id>0,'Explicit native artifact ID is required')
-        meta=self.request('/actions/artifacts/'+str(artifact_id));owner=meta.get('workflow_run',{})
-        require(meta.get('id')==artifact_id and meta.get('name')==name and meta.get('expired') is False
+        meta=self.request('/actions/artifacts/'+str(artifact_id)) if observed_metadata is None else observed_metadata
+        require(isinstance(meta,dict) and isinstance(meta.get('workflow_run'),dict),
+                'Complete observed artifact metadata is unavailable')
+        owner=meta['workflow_run']
+        require(type(meta.get('id')) is int and meta.get('id')==artifact_id and meta.get('name')==name and meta.get('expired') is False
                 and owner.get('id')==run['id'] and owner.get('repository_id')==run['repository']['id']
                 and owner.get('head_sha')==run['head_sha'] and isinstance(meta.get('digest'),str)
                 and re.fullmatch(r'sha256:[a-f0-9]{64}',meta['digest']),

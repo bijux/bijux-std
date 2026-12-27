@@ -44,7 +44,7 @@ def standard(api,before,config,context_sha):
     def receive(name,members):
         matches=[row for row in inventory if row.get('name')==name]
         require(len(matches)==1,'Exact current-attempt artifact is missing or duplicated')
-        meta,data=api.artifact(matches[0]['id'],run=before['run'],name=name)
+        meta,data=api.artifact(matches[0]['id'],run=before['run'],name=name,observed_metadata=matches[0])
         return meta,archive_members(data,allowed_members=set(members),reserve=api.reserve_expansion)
     report_meta,report_archive=receive('native-producer-report-'+suffix,('family.json','inputs.json','discovery.json'))
     candidate_bytes=report_archive['files']['family.json'];candidate=strict_json(candidate_bytes)

@@ -1,5 +1,7 @@
 """Complete live collection boundaries use fixed routes and one family budget."""
 import importlib.util
+import copy
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -62,3 +64,33 @@ class NativeAPITests(unittest.TestCase):
         with patch.object(api.opener,'open',side_effect=[redirect,urllib.error.URLError(location)]):
             with self.assertRaises(ValueError) as caught:api.request('/actions/artifacts/1/zip',binary=True,redirect=True)
             self.assertNotIn('hidden',str(caught.exception))
+
+
+    def test_observed_artifact_metadata_retains_native_and_physical_digest_checks(self):
+        body=b'actual immutable archive bytes'
+        run=dict(id=12,repository={'id':77},head_sha='a'*40)
+        metadata=dict(id=9,name='current',expired=False,digest='sha256:'+hashlib.sha256(body).hexdigest(),
+            workflow_run=dict(id=12,repository_id=77,head_sha='a'*40))
+        api=self.api()
+        with patch.object(api,'request',return_value=body) as request:
+            actual,download=api.artifact(9,run=run,name='current',observed_metadata=metadata)
+            self.assertEqual(actual,metadata);self.assertEqual(download,body)
+            self.assertEqual(request.call_count,1)
+            self.assertEqual(request.call_args.args[0],'/actions/artifacts/9/zip')
+        for field,value in (('id',True),('id',8),('name','other'),('expired',True),('digest','sha256:'+'0'*64)):
+            bad={**metadata,field:value}
+            with self.subTest(field=field,value=value):
+                api=self.api()
+                with patch.object(api,'request',return_value=body),self.assertRaises(ValueError):
+                    api.artifact(9,run=run,name='current',observed_metadata=bad)
+        for field,value in (('id',13),('repository_id',78),('head_sha','b'*40)):
+            bad=copy.deepcopy(metadata);bad['workflow_run'][field]=value;api=self.api()
+            with self.subTest(owner_field=field),patch.object(api,'request',return_value=body),self.assertRaises(ValueError):
+                api.artifact(9,run=run,name='current',observed_metadata=bad)
+        api=self.api()
+        with patch.object(api,'request',return_value=b'corrupted'),self.assertRaises(ValueError):
+            api.artifact(9,run=run,name='current',observed_metadata=metadata)
+        api=self.api()
+        with patch.object(api,'request',side_effect=[metadata,body]) as request:
+            self.assertEqual(api.artifact(9,run=run,name='current')[1],body)
+            self.assertEqual(request.call_count,2)
