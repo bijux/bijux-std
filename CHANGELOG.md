@@ -2,6 +2,14 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#399](https://github.com/bijux/bijux-std/pull/399) — Native CI producer source contracts
+
+- Own independent complete test discovery, strict partition coverage, provider-neutral commands and physical workload registries while preserving accepted GitLab interfaces and publication semantics.
+- Compose a dormant complete native workload with exact current-attempt jobs/checks, original case and JUnit evidence, bounded artifact collection and a separate checkout-free trusted reusable signer.
+- Verify maintained attestations against immutable numeric identities, distinct executed-root/signer/tested-source contracts and the complete accepted reusable/action closure.
+- Evaluate complete current-head review evidence and explicit owner self-signoff separately from independent approval, retaining the accepted event-policy and main-verification exceptions.
+- Bootstrap independent hash-locked tool and system supply with native cold/warm and refusal controls; audit findings remain unresolved. Isolated qualifications do not activate foundation providers or qualify their live producer identities.
+
 ### [#393](https://github.com/bijux/bijux-std/pull/393) — Foundation authority candidates and publication identity
 
 - Declare closed Std and IaC authority profiles with exact repository/project identities, stable candidate checks, accepted-source requirements and a zero-writer frozen state; retain GitLab ownership by default.
