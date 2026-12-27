@@ -29,6 +29,61 @@ class FoundationAuthorityTests(unittest.TestCase):
                 self.assertEqual(set(contract['profiles']), {'gitlab-owned', 'github-qualification', 'frozen', 'github-owned'})
         self.assertEqual(self.repositories['bijux-iac']['standard_capabilities'], ['common', 'gitlab'])
 
+    def test_iac_manual_validation_retains_exact_source_and_inactive_profile(self):
+        entry = copy.deepcopy(self.repositories['bijux-iac'])
+        entry['foundation_authority']['workflows']['infrastructure']['events'] = ['pull_request', 'workflow_dispatch']
+        try:
+            contract = MODULE.foundation_authority.validate_authority(entry)
+        except ValueError as error:
+            self.fail(f'read-only manual validation declaration was refused: {error}')
+        self.assertEqual(contract['workflows']['infrastructure'], {
+            'owner': 'bijux/bijux-iac', 'path': '.github/workflows/github-governance-plan.yml',
+            'events': ['pull_request', 'workflow_dispatch'], 'app_id': 15368,
+            'source_path': '.github/workflows/github-governance-plan.yml',
+            'source_ref': 'qualified-accepted-repository-sha',
+            'contexts': ['iac / contracts', 'iac / plan', 'iac / governance'],
+            'qualification': 'unverified',
+        })
+        candidate = MODULE.foundation_authority.candidate(entry, 'github-qualification', 'a' * 40)
+        self.assertEqual(candidate['workflows']['infrastructure'], contract['workflows']['infrastructure'])
+        self.assertEqual(candidate['contract_source']['sha'], 'a' * 40)
+        self.assertFalse(candidate['activated'])
+        self.assertEqual(candidate['provider_writes'], 0)
+        self.assertEqual(candidate['required_contexts_applied'], [])
+        self.assertEqual(contract['default_profile'], 'gitlab-owned')
+        self.assertEqual(candidate['prospective_profile']['integration_writer'], 'gitlab')
+        self.assertEqual(candidate['prospective_profile']['publication_writer'], 'gitlab')
+        self.assertEqual(candidate['prospective_profile']['required_contexts'], ['gitlab / validation'])
+
+    def test_iac_infrastructure_events_and_source_identity_remain_closed(self):
+        entry = copy.deepcopy(self.repositories['bijux-iac'])
+        entry['foundation_authority']['workflows']['infrastructure']['events'] = ['pull_request', 'workflow_dispatch']
+        try:
+            MODULE.foundation_authority.validate_authority(entry)
+        except ValueError as error:
+            self.fail(f'admitted declaration must pass before corruption controls: {error}')
+        cases = [('events', value) for value in (
+            ['pull_request'], ['workflow_dispatch'], ['pull_request', 'workflow_dispatch', 'workflow_dispatch'],
+            ['pull_request', 'workflow_dispatch', 'push'], ['pull_request', 'workflow_dispatch', 'merge_group'],
+            ['pull_request', 'workflow_dispatch', 'pull_request_target'],
+            ['pull_request', 'workflow_dispatch', 'pull_request_review'],
+            ['pull_request', 'workflow_dispatch', 'schedule'],
+            ['pull_request', 'workflow_dispatch', 'repository_dispatch'], 'workflow_dispatch', [True],
+        )] + [
+            ('owner', 'bijux/bijux-std'), ('path', '.github/workflows/publication-control.yml'),
+            ('source_path', '.github/workflows/publication-control.yml'), ('source_ref', 'main'),
+            ('source_ref', 'exact-accepted-std-sha'), ('app_id', 5768636), ('app_id', True),
+            ('contexts', ['iac / contracts', 'iac / plan', 'iac / governance', 'iac / apply']),
+            ('contexts', ['std / standard', 'std / report']), ('qualification', 'verified'),
+        ]
+        for key, value in cases:
+            with self.subTest(key=key, value=value):
+                corrupted = copy.deepcopy(entry)
+                corrupted['foundation_authority']['workflows']['infrastructure'][key] = value
+                with self.assertRaises(ValueError):
+                    MODULE.validate_manifest({'workflow_inventory': self.manifest['workflow_inventory'],
+                                              'repositories': [corrupted]}, ['bijux-iac'])
+
     def test_closed_contract_rejects_identity_capability_and_writer_corruption(self):
         baseline = self.repositories['bijux-iac']
         def changed(path, value):

@@ -157,6 +157,13 @@ expect GitHub Actions App `15368`; current GitLab publication uses App `5768636`
 Workflow declarations record source ownership, runtime path, event population and
 source-ref meaning without claiming those jobs have qualified.
 
+IaC's infrastructure declaration admits `pull_request` and `workflow_dispatch`
+for read-only validation of `iac / contracts`, `iac / plan` and
+`iac / governance`. It continues to require a qualified, exact IaC source
+revision. The manual event declares a supported qualification route; it grants no application
+or publication authority and does not enable execution. IaC owns the validation
+adapter and its actual producer qualification.
+
 A protected handover requires fresh qualified review, producer and provider
 readback evidence, a zero-writer frozen interval, controller continuity and
 verified cutover and rollback. Std precedes IaC; an IaC-only preview grants no
