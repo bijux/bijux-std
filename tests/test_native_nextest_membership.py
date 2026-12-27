@@ -11,11 +11,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "shared/bijux-makes"))
 NEXTEST = importlib.import_module("gate_reporting.nextest_observer")
 IDENTITY = importlib.import_module("gate_reporting.identity")
+ARCHIVE = importlib.import_module("gate_reporting.rust_archive")
 WRAPPER = ROOT / "shared/bijux-makes/scripts/gate_nextest.py"
 
 
@@ -67,13 +69,16 @@ class NativeNextestMembershipTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), "-c", "user.name=bijux-fixture", "-c",
                         "user.email=fixture@invalid.example", "commit", "--quiet", "-m", "test(checks): bind native Rust workspace"], check=True)
 
+    def command(self, selectors):
+        return ["cargo", "nextest", "run", *selectors, "--all-features", "--locked", "--offline",
+                "--config-file", "nextest.toml", "--target-dir", str(self.root / "artifacts/target"),
+                "--profile", "default", "--retries", "0"]
+
     def execute(self, selectors):
         report = self.root / "artifacts/report"
         environment = dict(os.environ, BIJUX_GATE_SOURCE_ROOT=str(self.root), BIJUX_GATE_REPORT_DIR=str(report),
                            CARGO_TERM_COLOR="never", PYTHONDONTWRITEBYTECODE="1")
-        command = ["cargo", "nextest", "run", *selectors, "--all-features", "--locked", "--offline",
-                   "--config-file", "nextest.toml", "--target-dir", str(self.root / "artifacts/target"),
-                   "--profile", "default", "--retries", "0"]
+        command = self.command(selectors)
         result = subprocess.run([sys.executable, str(WRAPPER), *command], cwd=self.root, env=environment,
                                 text=True, capture_output=True)
         decisions = sorted(report.glob("nextest-*/decision.json"))
@@ -87,7 +92,7 @@ class NativeNextestMembershipTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIsNone(decision)
                 return
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr + "".join(path.read_text() for path in report.glob("*-refusal-*.json")))
             self.assertTrue(decision["complete_required_decision"])
             self.assertEqual(decision["complete_workspace"], workspace)
             self.assertEqual(len(decision["outcomes"][0]["tests"]), count)
@@ -123,3 +128,43 @@ class NativeNextestMembershipTests(unittest.TestCase):
         binary.write_bytes(b"changed compiled product")
         with self.assertRaises(ValueError):
             IDENTITY.verify_artifacts(receipt, receipt["context"])
+
+    def test_native_archive_is_verified_before_reuse_and_changed_context_refuses(self):
+        if not self.available:
+            result, _, _ = self.execute(["--workspace", "--run-ignored", "all"])
+            self.assertNotEqual(result.returncode, 0)
+            return
+        command = self.command(["--workspace", "--run-ignored", "all"])
+        with patch.dict(os.environ, {"CARGO_TERM_COLOR": "never"}):
+            receipt_path = ARCHIVE.produce(self.root, command, self.root / "artifacts/producer")
+            receipt = json.loads(receipt_path.read_text())
+            archive_path = ARCHIVE.verify(self.root, command, receipt_path)
+            with patch.dict(os.environ, {"BIJUX_GATE_RUST_REUSE_RECEIPT": str(receipt_path)}):
+                result, decision, report = self.execute(["--workspace", "--run-ignored", "all"])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr + "".join(path.read_text() for path in report.glob("**/inventory.log")) + "".join(path.read_text() for path in report.glob("*-refusal-*.json")))
+            self.assertTrue(decision["complete_required_decision"])
+            self.assertEqual(len(decision["outcomes"][0]["tests"]), 9)
+            for dimension in ("source", "lockfiles", "compiler", "target", "features", "configuration"):
+                changed = copy.deepcopy(receipt)
+                changed["archive"]["context"][dimension] = "different producer identity"
+                changed["archive"]["context_sha256"] = IDENTITY.digest(changed["archive"]["context"])
+                receipt_path.write_text(json.dumps(changed))
+                with self.subTest(dimension=dimension), self.assertRaises(ValueError):
+                    ARCHIVE.reuse_command(self.root, command, receipt_path, self.root / "artifacts/never-extracted")
+                self.assertFalse((self.root / "artifacts/never-extracted").exists())
+            receipt_path.write_text(json.dumps(receipt))
+            forged_target = copy.deepcopy(receipt)
+            forged_target["inventory"]["rust-build-meta"]["target-platforms"][0]["triple"] = "different-native-target"
+            forged_target["archive"]["context"]["target"] = "different-native-target"
+            forged_target["archive"]["context_sha256"] = IDENTITY.digest(forged_target["archive"]["context"])
+            receipt_path.write_text(json.dumps(forged_target))
+            with self.assertRaisesRegex(ValueError, "independently selected"):
+                ARCHIVE.reuse_command(self.root, command, receipt_path, self.root / "artifacts/never-extracted")
+            receipt_path.write_text(json.dumps(receipt))
+            Path(archive_path).write_bytes(b"corrupt archive")
+            with self.assertRaisesRegex(ValueError, "bytes differ"):
+                ARCHIVE.reuse_command(self.root, command, receipt_path, self.root / "artifacts/never-extracted")
+            self.assertFalse((self.root / "artifacts/never-extracted").exists())
+            print(json.dumps({"native_nextest_archive": receipt["archive"]["members"],
+                              "producer_context_sha256": receipt["archive"]["context_sha256"], "consumed_tests": 9,
+                              "mismatched_contexts_rejected_before_extraction": 6}), flush=True)

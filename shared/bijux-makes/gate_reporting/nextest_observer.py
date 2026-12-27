@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 import tomllib
@@ -78,7 +79,7 @@ def context(root, command, listed):
             "External local Cargo packages need a separately bound source owner")
     target = listed["rust-build-meta"]["target-platforms"]
     require(len(target) == 1 and target[0].get("triple"), "An exact native Rust target is required")
-    config = {}
+    config, configured_targets = {}, []
     config_paths = [root / ".config/nextest.toml"]
     config_paths += [Path(row[1]) if Path(row[1]).is_absolute() else root / row[1] for row in rows if row[0] == "--config-file"]
     for ancestor in [root, *root.parents]:
@@ -88,15 +89,39 @@ def context(root, command, listed):
     for path in config_paths:
         if path.is_file():
             config[str(path.resolve())] = file_digest(path)
+            if path.name in {"config", "config.toml"}:
+                build = tomllib.loads(path.read_text()).get("build", {})
+                require(not any(build.get(key) for key in ("rustc", "rustc-wrapper", "rustc-workspace-wrapper")),
+                        "Custom Cargo compiler commands need a compiler-bound artifact producer")
+                if build.get("target"):
+                    configured_targets.append(build["target"])
+    explicit_targets = [row[1] for row in rows if row[0] == "--target"]
+    require(len(explicit_targets) <= 1 and all(isinstance(value, str) for value in configured_targets),
+            "Multiple or custom Rust targets need an independently resolved target identity")
+    host = re.search(r"^host: (.+)$", compiler["version"], re.MULTILINE)
+    require(host, "Native Rust compiler host is unavailable")
+    if explicit_targets:
+        effective_target = explicit_targets[0]
+    elif os.environ.get("CARGO_BUILD_TARGET"):
+        effective_target = os.environ["CARGO_BUILD_TARGET"]
+    elif configured_targets:
+        require(len(set(configured_targets)) == 1, "Conflicting implicit Cargo targets require an explicit --target")
+        effective_target = configured_targets[0]
+    else:
+        effective_target = host.group(1)
+    require(re.fullmatch(r"[A-Za-z0-9_-]+", effective_target) and target[0]["triple"] == effective_target,
+            "Compiled Rust target differs from the independently selected compiler/configuration target")
     environment = {key: digest(value) for key, value in os.environ.items()
                    if key.startswith(("CARGO_", "RUST", "CC", "CXX", "AR_", "LD_"))}
-    require(not any(os.environ.get(key) for key in ("RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER")),
+    require(not any(os.environ.get(key) for key in ("RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER",
+            "CARGO_BUILD_RUSTC", "CARGO_BUILD_RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER")),
             "Custom compiler wrappers need a compiler-bound artifact producer")
     features = sum([row for row in rows if row[0] in {"--all-features", "--features", "-F", "--no-default-features"}], [])
     return artifact_context(source_identity=source(root), lockfiles={"Cargo.lock": file_digest(root / "Cargo.lock")},
         compiler=compiler, target=target[0]["triple"], features=list(dict.fromkeys(features)),
         configuration={"files": config, "build_arguments": [row for row in rows if row[0] in BUILD],
                        "environment": environment, "cargo": tool([command[0], "--version"], cwd=root),
+                       "nextest": tool(["cargo-nextest", "nextest", "--version"], cwd=root),
                        "workspace_metadata_sha256": digest(metadata),
                        "workspace_packages": sorted(row["name"] for row in metadata["packages"])})
 
@@ -124,7 +149,18 @@ def run(command, directory):
     before = source(root)
     tools = [tool([command[0], "--version"], cwd=root), tool(["cargo-nextest", "nextest", "--version"], cwd=root)]
     require(all(value["status"] == "available" for value in tools), "Native Cargo/nextest tools are unavailable")
-    list_command = [command[0], "nextest", "list", *sum([row for row in rows if row[0] not in RUNTIME], []), "--message-format", "json"]
+    actual_command = command
+    reuse = os.environ.get("BIJUX_GATE_RUST_REUSE_RECEIPT")
+    if reuse:
+        from .rust_archive import reuse_command
+        actual_command = reuse_command(root, command, reuse, output / "extracted")
+        (output / "extracted").mkdir()
+        # Build flags are represented by the checked producer tuple. Native
+        # archive options are added only after the original invocation is parsed.
+        list_flags = sum([row for row in rows if row[0] not in RUNTIME | BUILD], []) + actual_command[-6:]
+    else:
+        list_flags = sum([row for row in rows if row[0] not in RUNTIME], [])
+    list_command = [command[0], "nextest", "list", *list_flags, "--message-format", "json"]
     started = time.monotonic()
     result = subprocess.run(list_command, cwd=root, text=True, capture_output=True)
     (output / "inventory.json").write_text(result.stdout)
@@ -173,7 +209,12 @@ def run(command, directory):
     if path.exists():
         (output / "previous-junit.xml").write_bytes(path.read_bytes())
     execution_started = time.time_ns()
-    code = subprocess.run(command, cwd=root).returncode
+    if reuse:
+        from .rust_archive import verify
+        verify(root, command, reuse)
+        # The inventory extracted this exact verified archive already.
+        actual_command += ["--extract-overwrite"]
+    code = subprocess.run(actual_command, cwd=root).returncode
     require(path.is_file() and path.stat().st_mtime_ns >= execution_started, "Fresh native nextest JUnit is unavailable")
     (output / "junit.xml").write_bytes(path.read_bytes())
     junit = ET.fromstring(path.read_bytes())
