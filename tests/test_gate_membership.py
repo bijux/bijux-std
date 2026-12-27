@@ -4,6 +4,8 @@ from __future__ import annotations
 import copy
 import importlib
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "shared/bijux-makes"))
 IDENTITY = importlib.import_module("gate_reporting.identity")
 MEMBERSHIP = importlib.import_module("gate_reporting.membership")
+MAKE_GRAPH = importlib.import_module("gate_reporting.make_graph")
 
 
 class GateMembershipTests(unittest.TestCase):
@@ -121,3 +124,61 @@ class GateArtifactIdentityTests(unittest.TestCase):
         self.assertEqual(result["status"], "available")
         self.assertIn("cargo-like:--version", result["version"])
         self.assertEqual(result["realpath"], str(native))
+
+
+class NativeMakeGraphTests(unittest.TestCase):
+    def setUp(self):
+        directory = ROOT / "artifacts/gate-membership/tests"
+        directory.mkdir(parents=True, exist_ok=True)
+        self.directory = tempfile.TemporaryDirectory(dir=directory)
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.make = shutil.which("gmake") or shutil.which("make")
+        self.assertIsNotNone(self.make, "Native Make is required for this contract")
+
+    def repository(self, content):
+        makefile = self.root / "Makefile"
+        makefile.write_text(content)
+        subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "--", "Makefile"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=bijux-fixture", "-c",
+                        "user.email=fixture@invalid.example", "commit", "--quiet", "-m", "test(checks): bind native fixture"], check=True)
+        return makefile
+
+    def test_native_make_owns_target_population_prerequisites_and_exclusions(self):
+        makefile = self.repository(""".PHONY: all prepare check optional
+ALL_PACKAGES := alpha beta
+ROOT_TARGET_PACKAGES_all := alpha beta
+all: prepare check
+prepare:
+\t@touch must-not-run
+check: prepare
+\t@false
+optional:
+\t@echo optional
+""")
+        result = MAKE_GRAPH.discover(self.root, makefile, ["all"], self.root / "artifacts/selection", make=self.make)
+        self.assertEqual(set(result["targets"]), {"prepare", "check", "all"})
+        self.assertEqual(result["targets"]["check"]["prerequisites"], ["prepare"])
+        self.assertEqual(result["configuration"]["selected_packages_all"], "alpha beta")
+        self.assertEqual(result["configuration"]["packages"], "alpha beta")
+        self.assertTrue(result["targets"]["check"]["phony"])
+        self.assertEqual(result["targets"]["check"]["recipes"], ["@false"])
+        self.assertIn("optional", {row["id"] for row in result["exclusions"]})
+        self.assertFalse((self.root / "must-not-run").exists())
+
+    def test_missing_duplicate_cyclic_or_deferred_required_membership_refuses(self):
+        for index, (content, goals) in enumerate([
+            (".PHONY: all\nall: absent\n", ["all"]),
+            (".PHONY: all\nall:\n", ["all", "all"]),
+            (".PHONY: all other\nall: other\nother: all\n", ["all"]),
+            (".SECONDEXPANSION:\n.PHONY: all\nall:\n", ["all"]),
+        ]):
+            fixture = self.root / str(index)
+            fixture.mkdir()
+            original = self.root
+            self.root = fixture
+            makefile = self.repository(content)
+            with self.subTest(content=content), self.assertRaises(ValueError):
+                MAKE_GRAPH.discover(fixture, makefile, goals, fixture / "artifacts/selection", make=self.make)
+            self.root = original
