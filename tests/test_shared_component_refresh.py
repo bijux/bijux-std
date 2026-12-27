@@ -87,6 +87,56 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         return result
 
+    def assert_hidden_index_input_preserved(self, flag, relative, **values):
+        path = self.consumer / relative
+        self.git(self.consumer, "update-index", flag, "--", relative)
+        path.write_bytes(b"private edited component\n")
+        before_index = (self.consumer / ".git/index").read_bytes()
+        before_flags = self.git(self.consumer, "ls-files", "-v", "--", relative).stdout
+        before = self.snapshot()
+        result = self.refresh(**values)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("index", result.stderr)
+        self.assertEqual(path.read_bytes(), b"private edited component\n")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
+        self.assertEqual(self.git(self.consumer, "ls-files", "-v", "--", relative).stdout, before_flags)
+
+    def test_assume_unchanged_selected_component_is_refused(self):
+        self.assert_hidden_index_input_preserved("--assume-unchanged", ".bijux/shared/bijux-gh/contract.txt")
+
+    def test_skip_worktree_selected_component_is_refused(self):
+        self.assert_hidden_index_input_preserved("--skip-worktree", ".bijux/shared/bijux-gh/contract.txt")
+
+    def test_assume_unchanged_pruned_component_is_refused(self):
+        self.assert_hidden_index_input_preserved("--assume-unchanged", ".bijux/shared/bijux-docs/contract.txt",
+                                                 BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
+
+    def test_skip_worktree_manifest_is_refused(self):
+        self.assert_hidden_index_input_preserved("--skip-worktree", ".bijux/shared/shared-dir-sha256.txt")
+
+    def test_hidden_legacy_component_is_refused(self):
+        legacy = self.consumer / "shared/bijux-gh"
+        shutil.copytree(self.consumer / ".bijux/shared/bijux-gh", legacy)
+        self.git(self.consumer, "add", "--", "shared")
+        self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
+        self.assert_hidden_index_input_preserved("--assume-unchanged", "shared/bijux-gh/contract.txt")
+
+    def test_configured_filesystem_monitor_is_not_executed(self):
+        sentinel = self.base / "monitor-ran"
+        monitor = self.base / "monitor.sh"
+        monitor.write_text("#!/bin/sh\nprintf ran > '" + str(sentinel) + "'\n")
+        monitor.chmod(0o755)
+        self.git(self.consumer, "config", "core.fsmonitor", str(monitor))
+        before = self.snapshot()
+        before_index = (self.consumer / ".git/index").read_bytes()
+        result = self.refresh()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("index", result.stderr)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
+
     def assert_ignored_refresh_input_preserved(self, name, *, legacy=False, **values):
         root = self.consumer / ("shared" if legacy else ".bijux/shared") / name
         if legacy:
