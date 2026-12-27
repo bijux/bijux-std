@@ -19,6 +19,10 @@ class NativeCompositionTests(unittest.TestCase):
         workflow=COMPOSE.compose()
         self.assertEqual(set(COMPOSE.physical_owners(workflow)),set(native_owners(ROOT)))
         self.assertEqual(len(COMPOSE.physical_owners(workflow)),84)
+        declared=workflow['on']['workflow_dispatch']['inputs']
+        self.assertEqual(declared['verification_mode']['options'],['full'])
+        expressions=' '.join(re.findall(r'\$\{\{(.*?)\}\}',json.dumps(workflow)))
+        self.assertLessEqual(set(re.findall(r'\binputs\.([a-z_]+)',expressions)),set(declared))
         isolated=COMPOSE.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654,source_revision='a'*40)
         for job in isolated['jobs'].values():
             self.assertIn('1513781654',job['if']);self.assertIn('222414480',job['if'])

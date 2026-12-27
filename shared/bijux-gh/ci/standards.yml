@@ -1,7 +1,19 @@
 {
   "name": "bijux-std native qualification",
   "on": {
-    "workflow_dispatch": {},
+    "workflow_dispatch": {
+      "inputs": {
+        "verification_mode": {
+          "description": "Complete fresh current-source verification",
+          "type": "choice",
+          "required": true,
+          "default": "full",
+          "options": [
+            "full"
+          ]
+        }
+      }
+    },
     "pull_request": {},
     "merge_group": {}
   },

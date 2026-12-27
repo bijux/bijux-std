@@ -51,7 +51,9 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
     policy=renderer['WORKFLOW_EXECUTION']
     value=policy.parse_workflow((ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_bytes(),'accepted frontend source')
     value=copy.deepcopy(value);value['name']='bijux-std native qualification'
-    value['on']={'workflow_dispatch':{},'pull_request':{},'merge_group':{}}
+    value['on']={'workflow_dispatch':{'inputs':{'verification_mode':{
+        'description':'Complete fresh current-source verification','type':'choice','required':True,'default':'full','options':['full']}}},
+        'pull_request':{},'merge_group':{}}
     value['env']={'PYTHONDONTWRITEBYTECODE':'1','VERIFICATION_MODE':'full','EXPECTED_FRONTEND':'true'}
     jobs=value['jobs']
     for name,job in jobs.items():
