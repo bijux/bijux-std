@@ -1,6 +1,8 @@
 """Preserve independent browser inventory coverage and failure propagation."""
+import json
 from pathlib import Path
 import subprocess
+import tempfile
 import threading
 import time
 from types import ModuleType, SimpleNamespace
@@ -15,6 +17,28 @@ exec(compile(SOURCE.read_bytes(), str(SOURCE), 'exec'), GATE.__dict__)
 
 
 class BrowserInventoryTests(unittest.TestCase):
+    def test_compiler_cache_is_owned_by_each_inventory_and_executor_output(self):
+        """An inherited shared cache must never cross a suite/executor boundary."""
+        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
+            root = Path(directory)
+            outputs = [root / 'inventories/phone', root / 'inventories/tablet',
+                       root / 'shards/search-chromium/phone',
+                       root / 'shards/search-firefox/phone',
+                       root / 'shards/reader-chromium/phone', root / 'persisted-reader']
+            observed = []
+            with patch.dict(GATE.os.environ, {'PWTEST_CACHE_DIR': str(root / 'inherited-shared-cache')}):
+                for output in outputs:
+                    env = GATE.environment('phone', output)
+                    child = subprocess.run(['node', '-e',
+                        'console.log(JSON.stringify({cache:process.env.PWTEST_CACHE_DIR,output:process.env.BIJUX_UI_ARTIFACT_ROOT}))'],
+                        cwd=ROOT, env=env, check=True, text=True, capture_output=True)
+                    boundary = json.loads(child.stdout)
+                    self.assertEqual(boundary['output'], str(output))
+                    self.assertEqual(boundary['cache'], str(output / 'playwright-transform-cache'))
+                    observed.append(boundary['cache'])
+            self.assertEqual(len(set(observed)), len(outputs))
+            self.assertFalse((root / 'inherited-shared-cache').exists())
+
     def test_distinct_suites_run_once_with_bounded_concurrency(self):
         lock = threading.Lock()
         overlapped = threading.Event()
@@ -51,6 +75,9 @@ class BrowserInventoryTests(unittest.TestCase):
             self.assertEqual(options['cwd'], ROOT)
             self.assertTrue(options['check'])
             self.assertEqual(Path(options['env']['BIJUX_UI_ARTIFACT_ROOT']).name, Path(command[-1]).stem)
+            self.assertEqual(options['env'].get('PWTEST_CACHE_DIR'),
+                             str(Path(options['env']['BIJUX_UI_ARTIFACT_ROOT']) / 'playwright-transform-cache'))
+        self.assertEqual(len({options['env']['PWTEST_CACHE_DIR'] for _, options in calls}), len(calls))
 
     def test_inventory_failure_prevents_plan_and_fixture_admission(self):
         failure = subprocess.CalledProcessError(7, ['node', 'inventory.js'])

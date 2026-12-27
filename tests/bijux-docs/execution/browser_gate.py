@@ -54,6 +54,9 @@ def environment(suite: str, output: Path) -> dict[str, str]:
     env['BIJUX_GENERATED_ROOT'] = str(ARTIFACTS / ('contrast-generated' if suite == 'contrast' else 'generated'))
     env['BIJUX_UI_ARTIFACT_ROOT'] = str(output)
     env['BIJUX_UI_FULL_GATE'] = '1'
+    # Inventories and assigned executors share helper sources, but must not
+    # invalidate one another's compiler maps in Playwright's default cache.
+    env['PWTEST_CACHE_DIR'] = str(output / 'playwright-transform-cache')
     return env
 
 

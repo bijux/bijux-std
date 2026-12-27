@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [!30](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/30) — Browser compiler metadata isolation
+
+- Give each browser inventory and executor an output-owned Playwright compiler cache that overrides inherited shared cache state.
+- Qualify concurrent helper declarations through independent complete case identities, exact source locations and source/fixture bindings in cold and warm executions.
+- Include the new compiler metadata control in the required 541-case native Node population.
+- Retain exact aggregate equality and execution budgets; the historical location mismatch was not reproduced by the shared-cache comparison.
+
 ### [#391](https://github.com/bijux/bijux-std/pull/391) / [!29](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/29) — Shared validation contracts
 
 - Propagate OpenAPI validator and log failures while retaining both validators' diagnostics.
