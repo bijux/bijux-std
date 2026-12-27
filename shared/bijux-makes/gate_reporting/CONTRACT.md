@@ -87,6 +87,10 @@ roots, deselection, phases and outcomes. Narrower roots, skips and empty selecti
 cannot become complete. The baseline remains pytest `>=8.4,<10`; reporting adds
 no coverage, benchmark or other product dependency.
 
+Precollection controls such as `--ignore`, conftest exclusions and source test
+files hidden by `norecursedirs` are required exclusions. Custom collection hooks
+need a bound coverage adapter before claiming complete configured coverage.
+
 `selected_gate_passed` covers the selected required population.
 `complete_required_decision` also requires complete configured coverage without
 required exclusions. `complete_workspace` requires independently selected
@@ -113,6 +117,9 @@ Build environment values, including project variables, are hashed without
 retaining contents. Observer variables, Python bytecode controls and shell
 process counters are excluded. External local Cargo dependencies, custom
 compiler wrappers and custom target files require separately bound producers.
+Source symlinks must resolve to in-repository regular files; their resolved bytes
+are included in source identity. External, broken and directory source links
+refuse before archive production or consumption.
 Absolute retained paths bind the same checkout; rewriting a receipt does not
 admit cross-machine relocation.
 
@@ -122,9 +129,11 @@ GNU Make 4.3 or later is required. Deferred dependencies, independent double-col
 definitions, unsupported target spellings, differing child shells, repeated
 ambiguous package dispatch and unmapped recursive product commands refuse a
 complete decision. Unhandled nextest options, distributed pytest and retry
-plugins need bound adapters. Legacy Genomics shard/aggregate text receipts lack
-complete required population and compiled producer identity; they are not
-promoted into this contract. Product scientific/release routes remain unchanged.
+plugins need bound adapters. Genomics's product-owned sharded
+producer/consumer/aggregate protocol is not consumed by this reporter. Its
+existing runner admission and native aggregate checks remain authoritative;
+this reporter makes no completeness judgment about that separate protocol.
+Product scientific/release routes remain unchanged.
 
 Compare exact case identities and measured cost with normal native commands
 before changing a consumer default. Fixture measurements show integration cost,

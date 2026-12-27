@@ -43,7 +43,7 @@ class NativePytestMembershipTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIsNone(report)
             return
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(report["complete_required_decision"])
         self.assertFalse(report["complete_workspace"])
         self.assertEqual(set(report["outcomes"][0]["tests"]), {"test_cases.py::test_one", "test_cases.py::test_two"})
@@ -53,7 +53,7 @@ class NativePytestMembershipTests(unittest.TestCase):
     def test_native_deselection_never_becomes_complete(self):
         result, report = self.execute("def test_one():\n    assert True\ndef test_two():\n    assert True\n", ["-k", "one"])
         if self.available:
-            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue(report["selected_gate_passed"])
             self.assertFalse(report["complete_required_decision"])
             self.assertIn("test_cases.py::test_two", {row["id"] for row in report["exclusions"]})
@@ -85,3 +85,34 @@ class NativePytestMembershipTests(unittest.TestCase):
         if self.available:
             self.assertFalse(report["selected_gate_passed"])
             self.assertIn("native pytest selected no tests", {row["reason"] for row in report["exclusions"]})
+
+    def test_native_precollection_ignore_is_an_explicit_required_exclusion(self):
+        tests = self.root / "tests"
+        tests.mkdir()
+        (tests / "test_ok.py").write_text("def test_ok():\n    assert True\n")
+        (tests / "test_hidden.py").write_text("def test_hidden():\n    assert False\n")
+        result, report = self.execute("", ["tests", "--ignore=tests/test_hidden.py"])
+        if self.available:
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(report["selected_gate_passed"])
+            self.assertFalse(report["complete_required_decision"])
+            self.assertIn("native precollection control: ignore", {row["reason"] for row in report["exclusions"]})
+
+    def test_native_conftest_precollection_hook_cannot_silently_complete(self):
+        (self.root / "conftest.py").write_text('collect_ignore = ["test_hidden.py"]\n')
+        (self.root / "test_hidden.py").write_text("def test_hidden():\n    assert False\n")
+        result, report = self.execute("def test_ok():\n    assert True\n")
+        if self.available:
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(report["complete_required_decision"])
+            self.assertIn("native conftest precollection exclusion", {row["reason"] for row in report["exclusions"]})
+
+    def test_native_norecursedirs_cannot_hide_a_source_test_file(self):
+        hidden = self.root / "build"
+        hidden.mkdir()
+        (hidden / "test_hidden.py").write_text("def test_hidden():\n    assert False\n")
+        result, report = self.execute("def test_ok():\n    assert True\n")
+        if self.available:
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(report["complete_required_decision"])
+            self.assertIn("configured native norecursedirs excludes a source test file", {row["reason"] for row in report["exclusions"]})

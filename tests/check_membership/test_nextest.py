@@ -120,6 +120,46 @@ class NativeNextestMembershipTests(unittest.TestCase):
                 ARCHIVE.produce(self.root, command, self.root / "artifacts/refused-producer")
             self.assertFalse((self.root / "target").exists())
 
+    def test_external_source_link_refuses_before_archive_build(self):
+        external = self.root.parent / (self.root.name + "-linked-source.rs")
+        external.write_text("#[test]\nfn linked_case() { assert!(true); }\n")
+        self.addCleanup(external.unlink)
+        path = self.root / "alpha/src/lib.rs"
+        path.unlink()
+        path.symlink_to(external)
+        with self.assertRaisesRegex(ValueError, "bound in-repository"):
+            IDENTITY.source(self.root)
+        if self.available:
+            with self.assertRaisesRegex(ValueError, "bound in-repository"):
+                ARCHIVE.produce(self.root, self.command(["--workspace", "--run-ignored", "all"]),
+                                self.root / "artifacts/refused-linked-producer")
+            self.assertFalse((self.root / "artifacts/refused-linked-producer/tests.tar.zst").exists())
+
+    def test_bound_source_link_bytes_change_the_native_archive_identity(self):
+        if not self.available:
+            self.assertFalse(shutil.which("cargo-nextest") and shutil.which("cargo") and shutil.which("rustc"))
+            return
+        target = self.root / "generated.rs"
+        target.write_text("#[test]\nfn linked_case() { assert!(true); }\n")
+        (self.root / ".gitignore").write_text("generated.rs\n")
+        path = self.root / "alpha/src/lib.rs"
+        path.unlink()
+        path.symlink_to("../../generated.rs")
+        subprocess.run(["git", "-C", str(self.root), "add", "--", ".gitignore", "alpha/src/lib.rs"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=bijux-fixture", "-c", "user.email=fixture@invalid.example",
+                        "commit", "--quiet", "-m", "test(checks): bind linked native source"], check=True)
+        command = self.command(["--workspace", "--run-ignored", "all"])
+        before = IDENTITY.source(self.root)
+        self.assertNotIn("generated.rs", before["inputs"])
+        self.assertEqual(before["inputs"]["alpha/src/lib.rs"]["sha256"], IDENTITY.file_digest(target))
+        producer = ARCHIVE.produce(self.root, command, self.root / "artifacts/linked-producer")
+        self.assertTrue(Path(ARCHIVE.verify(self.root, command, producer)).is_file())
+        target.write_text("#[test]\nfn linked_case() { assert!(false); }\n")
+        self.assertNotEqual(IDENTITY.source(self.root)["snapshot_sha256"], before["snapshot_sha256"])
+        with self.assertRaisesRegex(ValueError, "configuration differ"):
+            ARCHIVE.reuse_command(self.root, command, producer, self.root / "artifacts/never-linked-extraction")
+        self.assertFalse((self.root / "artifacts/never-linked-extraction").exists())
+
     def test_real_compiled_products_reject_each_changed_identity_and_modified_bytes(self):
         result, decision, report = self.execute(["--workspace", "--run-ignored", "all"])
         if not self.available:

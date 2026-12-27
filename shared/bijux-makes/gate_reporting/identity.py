@@ -33,7 +33,11 @@ def source(root):
     for name in sorted(tracked | {p for p in untracked if not p.startswith("artifacts/")}):
         path = root / name
         if path.is_symlink():
-            inputs[name] = {"kind": "symlink", "target": os.readlink(path)}
+            resolved = path.resolve()
+            require(resolved.is_relative_to(root) and resolved.is_file(),
+                    "Source links require bound in-repository regular file bytes")
+            inputs[name] = {"kind": "symlink", "target": os.readlink(path),
+                            "resolved": str(resolved.relative_to(root)), "sha256": file_digest(resolved)}
         elif path.is_file():
             inputs[name] = {"kind": "file", "sha256": file_digest(path), "executable": bool(path.stat().st_mode & 0o111)}
         else:

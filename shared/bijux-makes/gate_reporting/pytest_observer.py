@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.metadata
+import fnmatch
 import os
 from pathlib import Path
 import sys
@@ -39,9 +40,46 @@ class Observer:
         require(len(names) == len(set(names)), "Duplicate native pytest selection")
         exclusions = [{"id": name, "required": True, "reason": "deselected by native pytest configuration or selectors"}
                       for name in self.deselected]
+        collection = {}
+        for option in ("ignore", "ignore_glob", "deselect", "confcutdir", "pyargs"):
+            value = getattr(self.config.option, option, None)
+            if value:
+                collection[option] = value
+                exclusions.append({"id": "pytest-option:" + option, "required": True,
+                    "reason": "native precollection control: " + option, "value": value})
+        for value in getattr(self.config.option, "override_ini", ()) or ():
+            key = value.split("=", 1)[0]
+            if key in {"python_files", "python_classes", "python_functions", "testpaths", "norecursedirs", "addopts"}:
+                exclusions.append({"id": "pytest-ini:" + key, "required": True,
+                    "reason": "native collection configuration was overridden", "value": value})
+        for plugin in self.config.pluginmanager.get_plugins():
+            for name in ("collect_ignore", "collect_ignore_glob"):
+                value = getattr(plugin, name, None)
+                if value:
+                    exclusions.append({"id": "pytest-conftest:" + name, "required": True,
+                        "reason": "native conftest precollection exclusion", "value": list(map(str, value))})
+        for name in ("pytest_collection", "pytest_ignore_collect", "pytest_collect_directory", "pytest_collect_file",
+                     "pytest_pycollect_makeitem", "pytest_collection_modifyitems"):
+            for implementation in getattr(self.config.pluginmanager.hook, name).get_hookimpls():
+                if not implementation.function.__module__.startswith("_pytest."):
+                    exclusions.append({"id": "pytest-hook:" + name, "required": True,
+                        "reason": "custom native collection hook requires a bound coverage adapter",
+                        "plugin": implementation.plugin_name})
         configured_roots = [Path(name).resolve() for name in os.environ.get("BIJUX_GATE_CONFIGURED_TEST_ROOTS", "").split()]
         selected_roots = [(Path(self.config.invocation_params.dir) / name.split("::", 1)[0]).resolve()
                           for name in self.config.args]
+        patterns = self.config.getini("norecursedirs")
+        for name in self.before["inputs"]:
+            path = self.root / name
+            if any(path.is_relative_to(root) for root in (configured_roots or selected_roots)) and any(
+                    fnmatch.fnmatch(path.name, pattern) for pattern in self.config.getini("python_files")):
+                for parent in path.parents:
+                    if parent == self.root:
+                        break
+                    if any(fnmatch.fnmatch(parent.name, pattern) or fnmatch.fnmatch(str(parent), pattern) for pattern in patterns):
+                        exclusions.append({"id": name, "required": True,
+                            "reason": "configured native norecursedirs excludes a source test file"})
+                        break
         require(all(path.is_relative_to(self.root) for path in configured_roots + selected_roots),
                 "Pytest roots outside selected repository source need their own source binding")
         for path in configured_roots:
@@ -61,6 +99,8 @@ class Observer:
                           "policy": {"maxfail": self.config.option.maxfail,
                                      "keyword": self.config.option.keyword, "markers": self.config.option.markexpr},
                           "arguments": list(self.config.invocation_params.args)}
+        self.selection["native_collection_configuration"] = {**collection, "norecursedirs": patterns,
+            **{name: self.config.getini(name) for name in ("python_files", "python_classes", "python_functions", "testpaths")}}
         write_json(self.directory / "selection.json", self.selection)
 
     def pytest_runtest_logreport(self, report):
