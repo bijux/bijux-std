@@ -41,6 +41,12 @@ class CanonicalWorkflowVerificationTests(unittest.TestCase):
         manifest = sync.load_manifest()
         sync.resolve_repository_checkout = lambda name: root
         renderer.resolve_repository_checkout = lambda name: root
+        import subprocess
+        for arguments in (("init", "-q", "-b", "main"), ("config", "user.name", "Bijux fixture"),
+                          ("config", "user.email", "bijux@example.invalid"),
+                          ("remote", "add", "origin", "https://github.com/bijux/bijux-std.git"),
+                          ("add", "--all"), ("commit", "-qm", "test(std): define owning source checkout")):
+            subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)
         sync.copy_repo_files('bijux-std', sync.find_repo_config(manifest, 'bijux-std'), manifest)
         renderer.render_repo('bijux-std', manifest)
         return root, owned, manifest

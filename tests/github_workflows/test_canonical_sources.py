@@ -88,6 +88,44 @@ class CanonicalSourceCaptureTests(unittest.TestCase):
                 with self.subTest(relative=relative), self.assertRaises(ValueError):
                     MODULE.canonical_sources.read_owned(root, relative)
 
+    def test_source_identity_records_modes_consumer_provenance_and_roster_exclusions(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            root, owned = source_fixture(workspace)
+            record = json.loads(owned.capture_sources(root)['.github/standards/workflow-sources/source-manifest.json'])
+            path = '.github/scripts/check_pinned_actions.py'
+            self.assertEqual(record['input_structure'][path], {'type': 'regular', 'executable': bool((root / path).stat().st_mode & 0o111)})
+            rosters = record['repository_rosters']
+            self.assertEqual(rosters['generation'], rosters['governance'])
+            self.assertEqual(set(rosters['generation']) - set(rosters['synchronization']), {'bijux-std'})
+            self.assertEqual(set(rosters['generation']) - set(rosters['documentation']), {'bijux-ontology', 'bijux-ro-crate-node'})
+            self.assertEqual(record['consumer_pin_provenance']['bijux-masterclass']['role'],
+                             'captured-consumer-state-not-current-authority')
+            original = (root / path).read_bytes()
+            (root / path).chmod(0o644 if record['input_structure'][path]['executable'] else 0o755)
+            self.assertEqual((root / path).read_bytes(), original)
+            with self.assertRaisesRegex(ValueError, 'stale canonical source snapshot'):
+                owned.validate_source_snapshots(root)
+
+    def test_generation_sync_and_governance_roster_disagreements_refuse_capture(self):
+        for owner in ('generation', 'synchronization', 'governance'):
+            with self.subTest(owner=owner), tempfile.TemporaryDirectory() as workspace:
+                root, owned = source_fixture(workspace)
+                if owner == 'generation':
+                    path = root / '.github/scripts/build_repo_manifest.py'
+                    path.write_text(path.read_text().replace('    "bijux-ontology",\n', '', 1))
+                elif owner == 'synchronization':
+                    path = root / '.github/scripts/sync_github_standards.py'
+                    path.write_text(path.read_text().replace('DEFAULT_REPOS = [', 'DEFAULT_REPOS = ["bijux-atlas",', 1))
+                else:
+                    path = root / '.github/standards/repo-config.manifest.json'
+                    value = json.loads(path.read_text())
+                    value['repositories'].pop()
+                    path.write_text(json.dumps(value))
+                before = byte_tree(root)
+                with self.assertRaisesRegex(ValueError, 'roster'):
+                    owned.capture_sources(root)
+                self.assertEqual(byte_tree(root), before)
+
 
 if __name__ == '__main__':
     unittest.main()

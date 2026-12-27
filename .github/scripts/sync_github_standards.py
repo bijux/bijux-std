@@ -150,70 +150,78 @@ def run(cmd: list[str], cwd: Path | None = None) -> str:
     return result.stdout.strip()
 
 
-def verify_shared_checksums(repo_dir: Path) -> None:
-    checksum_file = repo_dir / ".github/bijux-std-shared.sha256"
-    if not checksum_file.exists():
-        raise FileNotFoundError(f"Missing checksum file: {checksum_file}")
-
-    failures: list[str] = []
-    for raw_line in checksum_file.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        parts = line.split(maxsplit=1)
-        if len(parts) != 2:
-            failures.append(f"Malformed checksum line: {raw_line}")
-            continue
-        expected, relative_path = parts
-        path = repo_dir / relative_path
-        if not path.exists():
-            failures.append(f"Missing managed file: {relative_path}")
-            continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        if digest != expected:
-            failures.append(f"Checksum mismatch: {relative_path}")
-
-    if failures:
-        details = "\n".join(f"  - {item}" for item in failures)
-        raise RuntimeError(
-            "Managed shared checksums verification failed:\n"
-            f"{details}"
-        )
-
-
-def refresh_shared_checksums(repo_dir: Path) -> None:
-    """Rebind managed checksums after repository-specific rendering."""
-    checksum_file = repo_dir / ".github/bijux-std-shared.sha256"
-    if not checksum_file.exists():
-        raise FileNotFoundError(f"Missing checksum file: {checksum_file}")
-
-    refreshed: list[str] = []
-    for raw_line in checksum_file.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        parts = line.split(maxsplit=1)
-        if len(parts) != 2:
-            raise ValueError(f"Malformed checksum line: {raw_line}")
-        relative_path = parts[1]
-        path = repo_dir / relative_path
-        if not path.is_file():
-            raise FileNotFoundError(f"Missing managed file: {relative_path}")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        refreshed.append(f"{digest}  {relative_path}")
-    # Newly enabled canonical runtimes must enter checksum coverage during refresh,
-    # rather than relying on the previous manifest's finite path list.
-    existing_paths = {line.split(maxsplit=1)[1] for line in refreshed}
+def checksum_profile(repo_dir: Path, repository: str | None = None) -> tuple[dict[str, bool], set[str]]:
+    """Derive membership and executable semantics without trusting checksum rows."""
     manifest = load_manifest()
-    canonical_paths = {destination for _, destination in BASE_FILE_MAPPINGS
-                       if destination != ".github/bijux-std-shared.sha256"}
-    for workflow in inventory_entries(manifest):
-        canonical_paths.update({workflow["consumer_runtime"], ".bijux/" + workflow["source"]})
-    for relative_path in sorted(canonical_paths):
-        path = repo_dir / relative_path
-        if relative_path not in existing_paths and path.is_file():
-            refreshed.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {relative_path}")
-    checksum_file.write_text("\n".join(refreshed) + "\n", encoding="utf-8")
+    if repository is None:
+        matches = []
+        for entry in manifest["repositories"]:
+            name = entry["name"]
+            configured = os.environ.get(repository_checkout_variable(name))
+            if ((configured and Path(configured).expanduser().resolve() == repo_dir.resolve())
+                    or repo_dir.resolve() == (STD_REPO.resolve() if name == "bijux-std" else ROOT / name)):
+                matches.append(name)
+        if len(matches) != 1:
+            raise ValueError("checksum validation requires an explicit unambiguous repository identity")
+        repository = matches[0]
+    if os.path.lexists(repo_dir / ".github/standards/dependency-notification-source.json"):
+        raise ValueError("independent exceptional policy authority requires its source-owned composition verifier")
+    expected, absent = WORKFLOW_EXECUTION.verification.expected_projection(STD_REPO, repo_dir, repository)
+    modes = WORKFLOW_EXECUTION.verification.expected_file_modes(STD_REPO, repository, expected)
+    managed = {path: modes[path] for path, body in expected.items()
+               if body is not None and path.startswith((".github/", ".bijux/"))}
+    if not managed:
+        raise ValueError("managed checksum profile must not be empty")
+    return managed, absent
+
+
+def checksum_rows(repo_dir: Path) -> dict[str, str]:
+    relative = ".github/bijux-std-shared.sha256"
+    content = WORKFLOW_EXECUTION.canonical_sources.read_owned(repo_dir, relative).decode("utf-8")
+    if (repo_dir / relative).stat().st_mode & 0o111:
+        raise ValueError("checksum manifest must be a nonexecutable regular file")
+    rows = {}
+    for line in content.splitlines():
+        parts = line.split()
+        if (len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0])
+                or parts[1] in rows):
+            raise ValueError(f"checksum list requires unique well-formed entries: {line}")
+        rows[parts[1]] = parts[0]
+    if not rows:
+        raise ValueError("checksum list must not be empty")
+    return rows
+
+
+def managed_digests(repo_dir: Path, managed: dict[str, bool], absent: set[str]) -> dict[str, str]:
+    for relative in sorted(absent):
+        if os.path.lexists(repo_dir / relative):
+            raise ValueError(f"disabled managed destination is present: {relative}")
+    digests = {}
+    for relative, executable in sorted(managed.items()):
+        body = WORKFLOW_EXECUTION.canonical_sources.read_owned(repo_dir, relative)
+        if bool((repo_dir / relative).stat().st_mode & 0o111) != executable:
+            raise ValueError(f"managed executable mode differs from its source profile: {relative}")
+        digests[relative] = hashlib.sha256(body).hexdigest()
+    return digests
+
+
+def verify_shared_checksums(repo_dir: Path, repository: str | None = None) -> None:
+    rows = checksum_rows(repo_dir)
+    managed, absent = checksum_profile(repo_dir, repository)
+    if set(rows) != set(managed):
+        raise ValueError(f"checksum membership differs from source profile; missing={sorted(set(managed) - set(rows))}; unexpected={sorted(set(rows) - set(managed))}")
+    actual = managed_digests(repo_dir, managed, absent)
+    if rows != actual:
+        raise RuntimeError("Managed shared checksums verification failed: checksum mismatch")
+
+
+def refresh_shared_checksums(repo_dir: Path, repository: str | None = None) -> None:
+    """Render a complete source-derived checksum list after repository rendering."""
+    checksum_rows(repo_dir)
+    managed, absent = checksum_profile(repo_dir, repository)
+    digests = managed_digests(repo_dir, managed, absent)
+    content = "\n".join(f"{digest}  {relative}" for relative, digest in digests.items()) + "\n"
+    (repo_dir / ".github/bijux-std-shared.sha256").write_text(content, encoding="utf-8")
 
 
 def load_manifest() -> dict[str, Any]:
@@ -236,6 +244,7 @@ def copy_file_mapping(source_relative: str, destination_relative: str, repo_dir:
     destination = repo_dir / destination_relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(source.read_bytes())
+    destination.chmod(0o755 if source.stat().st_mode & 0o111 else 0o644)
 
 
 def prepare_runtime_workflows(repo_config: dict[str, Any], manifest: dict[str, Any]) -> dict[str, bytes]:
@@ -300,6 +309,7 @@ def _copy_runtime_or_source(source: str, destination: str, repo_dir: Path, prepa
     path = repo_dir / destination
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(prepared[destination])
+    path.chmod(0o755 if (STD_REPO / source).stat().st_mode & 0o111 else 0o644)
 
 
 def qualified_legacy_policy_helper(repo_dir: Path) -> Path | None:
@@ -317,7 +327,7 @@ def qualified_legacy_policy_helper(repo_dir: Path) -> Path | None:
     return helper
 
 
-def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dict[str, Any]) -> None:
+def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dict[str, Any], *, expected_branch: str = "main") -> None:
     WORKFLOW_EXECUTION.validate_manifest(manifest, [target_repo])
     if repo_config != find_repo_config(manifest, target_repo):
         raise ValueError("repository configuration must match canonical manifest")
@@ -326,6 +336,9 @@ def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dic
     repo_dir = resolve_repository_checkout(target_repo)
     if target_repo != "bijux-std" and repo_dir.resolve() == STD_REPO.resolve():
         raise ValueError("Consumer synchronization cannot target canonical shared source")
+    WORKFLOW_EXECUTION.synchronization.admit_checkout(repo_dir, target_repo, branch=expected_branch)
+    if os.path.lexists(repo_dir / ".github/standards/dependency-notification-source.json"):
+        raise ValueError("preserve independent exceptional policy authority; use its source-owned composition writer")
     retirement = WORKFLOW_EXECUTION.retired_package_workflows.plan_retirement(repo_dir, target_repo)
     legacy_helper = qualified_legacy_policy_helper(repo_dir)
     WORKFLOW_EXECUTION.synchronization.refuse_legacy_trees(repo_dir, target_repo)
@@ -341,6 +354,7 @@ def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dic
         path = repo_dir / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
+        path.chmod(0o644)
     for source_relative, destination_relative in BASE_FILE_MAPPINGS:
         _copy_runtime_or_source(source_relative, destination_relative, repo_dir, prepared)
 
@@ -403,9 +417,9 @@ def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dic
         if path.exists():
             path.unlink()
 
-def sync_repo_files(target_repo: str, manifest: dict[str, Any]) -> None:
+def sync_repo_files(target_repo: str, manifest: dict[str, Any], *, expected_branch: str = "main") -> None:
     repo_config = find_repo_config(manifest, target_repo)
-    copy_repo_files(target_repo, repo_config, manifest)
+    copy_repo_files(target_repo, repo_config, manifest, expected_branch=expected_branch)
 
 
 def copy_shared_files(target_repo: str) -> None:
@@ -557,6 +571,8 @@ def main() -> None:
             if existing and run(["git", "rev-parse", branch_name], cwd=repo_dir) != identity["head"]:
                 raise ValueError(f"existing intended branch diverges from the checked-out base: {repo}")
         safety.refuse_legacy_trees(repo_dir, repo)
+        if os.path.lexists(repo_dir / ".github/standards/dependency-notification-source.json"):
+            raise ValueError("preserve independent exceptional policy authority; use its source-owned composition writer")
         identities[repo] = identity
     # Derive the complete generated path set without writing source or consumer files.
     renderer = WORKFLOW_EXECUTION.source_loading.load_script(
@@ -592,14 +608,14 @@ def main() -> None:
         branch_name = f"{args.branch_prefix}/{repo}"
         if args.create_branch:
             ensure_branch(repo_dir, branch_name)
-        sync_repo_files(repo, manifest)
+        sync_repo_files(repo, manifest, expected_branch=branch_name if args.create_branch else args.base_branch)
         renderer.render_repo(repo, manifest)
-        refresh_shared_checksums(repo_dir)
+        refresh_shared_checksums(repo_dir, repo)
 
         if args.advance_std_sha:
             write_std_pin(repo, std_sha, preserve_docs=not args.couple_docs_pin)
 
-        verify_shared_checksums(repo_dir)
+        verify_shared_checksums(repo_dir, repo)
 
         if not safety.commit_paths(repo_dir, owned_paths[repo], args.commit_message):
             continue

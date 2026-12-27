@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github/scripts/sync_github_standards.py"
@@ -122,6 +123,22 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon",
                                   env=dict(self.env, **{variable: str(alias)}))
 
+    def test_distinct_worktrees_cannot_alias_the_same_git_identity(self):
+        atlas = self.targets["bijux-atlas"]
+        linked = self.root / "linked-consumer"
+        self.git(atlas, "config", "extensions.worktreeConfig", "true")
+        self.git(atlas, "worktree", "add", "-qb", "feature/linked-consumer", str(linked), "HEAD")
+        self.addCleanup(lambda: self.git(atlas, "worktree", "remove", str(linked)))
+        self.git(atlas, "config", "--local", "--unset", "remote.origin.url")
+        self.git(atlas, "config", "--worktree", "remote.origin.url", "https://github.com/bijux/bijux-atlas.git")
+        self.git(linked, "config", "--worktree", "remote.origin.url", "https://github.com/bijux/bijux-canon.git")
+        variable = self.sync["repository_checkout_variable"]("bijux-canon")
+        before = self.state(linked)
+        result = self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon",
+                                          env=dict(self.env, **{variable: str(linked)}))
+        self.assertIn("distinct physical checkout and Git identities", result.stderr)
+        self.assertEqual(self.state(linked), before)
+
     def test_wrong_checkout_root_origin_and_branch_refuse_before_generation(self):
         target = self.targets["bijux-canon"]
         variable = self.sync["repository_checkout_variable"]("bijux-canon")
@@ -209,3 +226,91 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pre-existing index"):
             safety.commit_paths(target, {".github/generated.txt"}, "chore(github): adopt reviewed governance")
         self.assertEqual(self.state(target), before)
+
+    def test_independent_exceptional_policy_authority_refuses_generic_fleet_writes(self):
+        target = self.targets["bijux-canon"]
+        path = target / ".github/standards/dependency-notification-source.json"
+        path.write_text(json.dumps({"execution_policy_sha": "c" * 40}) + "\n")
+        self.git(target, "add", "--", str(path))
+        self.git(target, "commit", "-qm", "test(policy): retain independent execution authority")
+        result = self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon", "--advance-std-sha")
+        self.assertIn("independent exceptional policy authority", result.stderr)
+
+    def test_checksum_membership_refuses_empty_omitted_duplicate_and_disabled_entries(self):
+        target = self.targets["bijux-atlas"]
+        result = self.synchronize("--repo", "bijux-atlas")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        checksum = target / ".github/bijux-std-shared.sha256"
+        original = checksum.read_text()
+        rows = original.splitlines()
+        for label, text in (("empty", ""), ("omitted", "\n".join(rows[1:]) + "\n"),
+                            ("duplicate", original + rows[0] + "\n"),
+                            ("disabled", original + "0" * 64 + "  .github/workflows/release-npm.yml\n")):
+            with self.subTest(label=label):
+                checksum.write_text(text)
+                before = self.state(target)
+                with self.assertRaises(ValueError):
+                    self.sync["verify_shared_checksums"](target, "bijux-atlas")
+                self.assertEqual(self.state(target), before)
+        checksum.write_text(original)
+        disabled = target / ".github/workflows/release-npm.yml"
+        disabled.write_text("disabled workflow\n")
+        before = self.state(target)
+        with self.assertRaisesRegex(ValueError, "disabled managed destination"):
+            self.sync["verify_shared_checksums"](target, "bijux-atlas")
+        self.assertEqual(self.state(target), before)
+
+    def test_checksum_structure_refuses_mode_and_link_changes_without_rebinding_content(self):
+        target = self.targets["bijux-atlas"]
+        result = self.synchronize("--repo", "bijux-atlas")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        managed = target / ".github/scripts/check_workflow_projection.py"
+        original_mode = managed.stat().st_mode
+        managed.chmod(0o644 if original_mode & 0o111 else 0o755)
+        before = self.state(target)
+        with self.assertRaisesRegex(ValueError, "executable mode"):
+            self.sync["verify_shared_checksums"](target, "bijux-atlas")
+        self.assertEqual(self.state(target), before)
+        managed.chmod(original_mode)
+        body = managed.read_bytes()
+        outside = self.root / "outside-same-bytes.py"
+        outside.write_bytes(body)
+        managed.unlink()
+        managed.symlink_to(outside)
+        before = self.state(target)
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            self.sync["verify_shared_checksums"](target, "bijux-atlas")
+        self.assertEqual(self.state(target), before)
+
+    def test_missing_canonical_input_refuses_entire_fleet_without_repair(self):
+        (self.source / ".github/CODEOWNERS").unlink()
+        self.git(self.source, "add", "--", ".github/CODEOWNERS")
+        self.git(self.source, "commit", "-qm", "test(source): exercise missing canonical dependency")
+        self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon")
+
+    def test_disabled_git_mode_tracking_refuses_entire_fleet(self):
+        target = self.targets["bijux-canon"]
+        self.git(target, "config", "core.filemode", "false")
+        result = self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon")
+        self.assertIn("must track executable modes", result.stderr)
+
+    def test_programmatic_mutation_callers_share_checkout_branch_and_dirty_work_admission(self):
+        target = self.targets["bijux-atlas"]
+        module_globals = self.sync["copy_shared_files"].__globals__
+        manifest = self.sync["load_manifest"]()
+        callers = [lambda: self.sync["copy_shared_files"]("bijux-atlas"),
+                   lambda: self.sync["sync_repo_files"]("bijux-atlas", manifest)]
+        with mock.patch.dict(module_globals, {"resolve_repository_checkout": lambda name: target}):
+            self.git(target, "checkout", "-qb", "feature/consumer-domain")
+            for caller in callers:
+                before = self.state(target)
+                with self.assertRaisesRegex(ValueError, "target branch must be main"):
+                    caller()
+                self.assertEqual(self.state(target), before)
+            self.git(target, "checkout", "-q", "main")
+            (target / ".github/consumer-owned.txt").write_text("preserve untracked programmatic input\n")
+            for caller in callers:
+                before = self.state(target)
+                with self.assertRaisesRegex(ValueError, "preserve staged, unstaged and untracked"):
+                    caller()
+                self.assertEqual(self.state(target), before)

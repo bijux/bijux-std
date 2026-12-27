@@ -22,6 +22,8 @@ def admit_checkout(root: Path, repository: str, *, branch: str | None = None) ->
                f"https://gitlab.com/bijux/{repository}", f"git@gitlab.com:bijux/{repository}"}
     if origin not in allowed:
         raise ValueError(f"target origin does not identify {repository}: {origin}")
+    if git(root, "config", "--bool", "--default=true", "--get", "core.filemode") != "true":
+        raise ValueError(f"checkout must track executable modes during synchronization: {repository}")
     current = git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
     if branch is not None and current != branch:
         raise ValueError(f"target branch must be {branch}: {repository} is on {current}")
@@ -58,6 +60,16 @@ def admit_paths(root: Path, paths: set[str]) -> None:
                             capture_output=True, text=True)
     if result.returncode == 0 and Path(result.stdout.strip()).resolve() == root:
         selected = sorted(paths)
+        for record in git(root, "ls-files", "--stage", "-z", "--", *selected).split("\0"):
+            if not record:
+                continue
+            metadata, relative = record.split("\t", 1)
+            mode, _, stage = metadata.split()
+            path = root / relative
+            if mode not in {"100644", "100755"} or stage != "0":
+                raise ValueError(f"managed Git entries require unambiguous regular-file modes: {relative}")
+            if path.is_file() and bool(path.stat().st_mode & 0o111) != (mode == "100755"):
+                raise ValueError(f"preserve local managed executable changes before synchronization: {relative}")
         for arguments in (("diff", "--name-only", "--"),
                           ("diff", "--cached", "--name-only", "--"),
                           ("ls-files", "--others", "--")):
