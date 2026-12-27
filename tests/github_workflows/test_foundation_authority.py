@@ -106,11 +106,13 @@ class FoundationAuthorityTests(unittest.TestCase):
                 with self.assertRaises((ValueError, FileNotFoundError)):
                     MODULE.foundation_authority.verify_preview(ROOT, first, self.manifest, foundation, 'github-owned', 'a' * 40)
 
-    def test_default_generated_payloads_match_accepted_revision_for_every_repository(self):
+    def test_default_generated_payloads_preserve_accepted_defaults_except_declared_workflow_admission(self):
         import hashlib
         sync, _ = MODULE.canonical_sources.owning_scripts(ROOT)
         baseline = json.loads((ROOT / 'tests/github_workflows/fixtures/foundation-default-projections.json').read_text())
         self.assertEqual(set(baseline['repositories']), set(self.repositories))
+        admission = baseline['required_workflow_input_admission']
+        self.assertEqual(set(admission), set(self.repositories))
         for name, entry in self.repositories.items():
             with self.subTest(repository=name):
                 generated = RENDERER.prepare_repo_files(name, self.manifest)
@@ -118,7 +120,9 @@ class FoundationAuthorityTests(unittest.TestCase):
                 generated.update(sync.prepare_runtime_workflows(entry, self.manifest))
                 digests = {path: None if body is None else hashlib.sha256(body).hexdigest()
                            for path, body in sorted(generated.items())}
-                self.assertEqual(digests, baseline['repositories'][name])
+                self.assertEqual(set(admission[name]), {'.github/workflows/bijux-std.yml',
+                                                        '.github/workflows/github-policy.yml'})
+                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name]})
 
     def test_preview_rejects_a_manifest_omission_shared_by_both_runs(self):
         incomplete = copy.deepcopy(self.manifest)
