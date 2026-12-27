@@ -5,6 +5,19 @@ Python repository automation keeps generated state beneath the repository
 `.benchmarks` are compatibility symlinks; their canonical destinations live
 under `artifacts/root/`. Package aliases point to `artifacts/<package>/`.
 
+## Effective checks
+
+The opt-in [effective gate report](../bijux-makes/gate_reporting/CONTRACT.md)
+observes existing catalog, dispatcher, package profiles and native pytest.
+It retains excluded roots, deselection, skips, missing sessions and unrun work.
+Aliases and groups use the existing catalog, without another command/test roster.
+
+`test-unit` is a fast selected lane. Complete configured `test` execution requires
+every selected test and prerequisite, with no required exclusions. Product
+scientific, benchmark, coverage and release duties remain in repository profiles.
+`api-freeze` checks an API snapshot; it does not pin source or reach a complete
+release decision.
+
 ## Configuration authority
 
 `config/python-baseline.toml` is the versioned semantic baseline for Python
