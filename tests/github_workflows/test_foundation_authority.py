@@ -1,0 +1,141 @@
+"""Foundation candidates describe prospective authority without admitting writers."""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from .policy_fixtures import MODULE, ROOT, RENDERER
+
+
+class FoundationAuthorityTests(unittest.TestCase):
+    def setUp(self):
+        self.manifest = json.loads((ROOT / '.github/standards/repo-config.manifest.json').read_text())
+        self.repositories = {entry['name']: entry for entry in self.manifest['repositories']}
+
+    def test_foundations_declare_exact_identities_and_gitlab_default(self):
+        for name, github, canonical, personal in (
+            ('bijux-std', 1212849789, 88948041, 88949531),
+            ('bijux-iac', 1223469411, 88949971, 88950131),
+        ):
+            with self.subTest(repository=name):
+                contract = MODULE.foundation_authority.validate_authority(self.repositories[name])
+                self.assertEqual(contract['schema'], 1)
+                self.assertEqual(contract['default_profile'], 'gitlab-owned')
+                self.assertEqual([contract['identities'][key]['id'] for key in ('github', 'gitlab', 'personal_gitlab')],
+                                 [github, canonical, personal])
+                self.assertEqual(set(contract['profiles']), {'gitlab-owned', 'github-qualification', 'frozen', 'github-owned'})
+        self.assertEqual(self.repositories['bijux-iac']['standard_capabilities'], ['common', 'gitlab'])
+
+    def test_closed_contract_rejects_identity_capability_and_writer_corruption(self):
+        baseline = self.repositories['bijux-iac']
+        def changed(path, value):
+            entry = copy.deepcopy(baseline)
+            current = entry
+            for key in path[:-1]:
+                current = current[key]
+            current[path[-1]] = value
+            return entry
+        cases = [
+            (['foundation_authority', 'schema'], True),
+            (['foundation_authority', 'default_profile'], 'github-owned'),
+            (['foundation_authority', 'activated'], True),
+            (['foundation_authority', 'identities', 'github', 'id'], True),
+            (['foundation_authority', 'identities', 'gitlab', 'id'], 88950131),
+            (['foundation_authority', 'profiles', 'frozen', 'integration_writer'], 'github'),
+            (['foundation_authority', 'profiles', 'github-qualification', 'publication_writer'], 'github'),
+            (['foundation_authority', 'profiles', 'github-owned', 'integration_writer'], ['github', 'gitlab']),
+            (['foundation_authority', 'profiles', 'unknown'], {}),
+            (['foundation_authority', 'workflows', 'standard', 'app_id'], 5768636),
+            (['standard_capabilities'], ['common']),
+        ]
+        for path, value in cases:
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                MODULE.validate_manifest({'workflow_inventory': self.manifest['workflow_inventory'],
+                                          'repositories': [changed(path, value)]}, ['bijux-iac'])
+        product = copy.deepcopy(self.repositories['bijux-ontology'])
+        product['foundation_authority'] = baseline['foundation_authority']
+        with self.assertRaises(ValueError):
+            MODULE.foundation_authority.validate_authority(product)
+
+    def test_each_profile_projects_one_foundation_without_activation_or_required_check_changes(self):
+        original = copy.deepcopy(self.manifest)
+        for name in ('bijux-std', 'bijux-iac'):
+            for profile in ('gitlab-owned', 'github-qualification', 'frozen', 'github-owned'):
+                with self.subTest(repository=name, profile=profile):
+                    default = RENDERER.prepare_repo_files(name, self.manifest)
+                    candidate = RENDERER.prepare_foundation_candidate(name, self.manifest, profile, 'a' * 40)
+                    self.assertEqual(candidate['claim'], 'candidate-only')
+                    self.assertFalse(candidate['activated'])
+                    self.assertEqual(candidate['contract_source']['sha'], 'a' * 40)
+                    self.assertEqual(candidate['required_contexts_applied'], [])
+                    self.assertEqual(default, RENDERER.prepare_repo_files(name, self.manifest))
+                    desired = candidate['prospective_profile']
+                    self.assertEqual(desired['integration_writer'], 'none' if profile == 'frozen' else
+                                     'github' if profile == 'github-owned' else 'gitlab')
+                    self.assertEqual(candidate['prerequisites']['foundation_predecessor'],
+                                     'bijux-std' if name == 'bijux-iac' else None)
+        self.assertEqual(self.manifest, original)
+        for sha in ('main', 'a' * 12, 'A' * 40, ''):
+            with self.subTest(sha=sha), self.assertRaises(ValueError):
+                RENDERER.prepare_foundation_candidate('bijux-std', self.manifest, 'github-owned', sha)
+        for name, profile in (('bijux-atlas', 'github-owned'), ('bijux-std', 'unknown')):
+            with self.assertRaises(ValueError):
+                RENDERER.prepare_foundation_candidate(name, self.manifest, profile, 'a' * 40)
+
+    def test_two_generations_have_exact_same_bytes_modes_and_unaffected_roster(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
+            output = Path(directory)
+            for foundation in ('bijux-std', 'bijux-iac'):
+                first = output / foundation / 'first'
+                second = output / foundation / 'second'
+                RENDERER.write_foundation_preview(first, self.manifest, foundation, 'github-owned', 'a' * 40)
+                RENDERER.write_foundation_preview(second, self.manifest, foundation, 'github-owned', 'a' * 40)
+                def files(root):
+                    return {p.relative_to(root).as_posix(): (p.read_bytes(), p.stat().st_mode & 0o777)
+                            for p in root.rglob('*') if p.is_file()}
+                self.assertEqual(files(first), files(second))
+                receipt = json.loads((first / 'candidate.json').read_text())
+                self.assertEqual(len(receipt['unchanged_repositories']), 13)
+                self.assertEqual(set(receipt['unchanged_repositories']), set(self.repositories) - {foundation})
+                self.assertEqual(receipt['provider_writes'], 0)
+                for target in (first, second):
+                    (target / 'source/.github/scripts/workflow_execution/foundation_authority.py').unlink()
+                with self.assertRaises((ValueError, FileNotFoundError)):
+                    MODULE.foundation_authority.verify_preview(ROOT, first, self.manifest, foundation, 'github-owned', 'a' * 40)
+
+    def test_default_generated_payloads_match_accepted_revision_for_every_repository(self):
+        import hashlib
+        sync, _ = MODULE.canonical_sources.owning_scripts(ROOT)
+        baseline = json.loads((ROOT / 'tests/github_workflows/fixtures/foundation-default-projections.json').read_text())
+        self.assertEqual(set(baseline['repositories']), set(self.repositories))
+        for name, entry in self.repositories.items():
+            with self.subTest(repository=name):
+                generated = RENDERER.prepare_repo_files(name, self.manifest)
+                sync.resolve_repository_checkout = lambda name: ROOT / 'artifacts/unselected-consumer'
+                generated.update(sync.prepare_runtime_workflows(entry, self.manifest))
+                digests = {path: None if body is None else hashlib.sha256(body).hexdigest()
+                           for path, body in sorted(generated.items())}
+                self.assertEqual(digests, baseline['repositories'][name])
+
+    def test_preview_rejects_a_manifest_omission_shared_by_both_runs(self):
+        incomplete = copy.deepcopy(self.manifest)
+        incomplete['repositories'] = [entry for entry in incomplete['repositories'] if entry['name'] != 'bijux.github.io']
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, 'complete owning source manifest'):
+                MODULE.foundation_authority.preview_files(ROOT, incomplete, 'bijux-std', 'github-owned', 'a' * 40)
+
+    def test_candidate_workflow_events_match_owned_projection(self):
+        sync, _ = MODULE.canonical_sources.owning_scripts(ROOT)
+        sync.resolve_repository_checkout = lambda name: ROOT / 'artifacts/unselected-consumer'
+        for name in ('bijux-std', 'bijux-iac'):
+            runtime = sync.prepare_runtime_workflows(self.repositories[name], self.manifest)
+            contract = MODULE.foundation_authority.validate_authority(self.repositories[name])
+            for declaration in contract['workflows'].values():
+                if declaration['owner'] != 'bijux/bijux-std':
+                    continue
+                with self.subTest(repository=name, workflow=declaration['path']):
+                    document = MODULE.parse_workflow(runtime[declaration['path']], declaration['path'])
+                    self.assertEqual(set(document['on']), set(declaration['events']))

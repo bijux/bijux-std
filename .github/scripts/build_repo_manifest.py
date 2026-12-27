@@ -329,14 +329,25 @@ def reviewed_profiles() -> dict[str, dict]:
     return {**profiles, **additional}
 
 
+def merge_repository_profile(existing: dict, profile: dict) -> dict:
+    """Authority-only declarations extend captured Std state without adopting live files."""
+    if set(profile) == {'name', 'foundation_authority'}:
+        if not existing or profile['name'] != 'bijux-std':
+            raise ValueError('authority-only profile requires the existing captured Std declaration')
+        return {**copy.deepcopy(existing), **copy.deepcopy(profile)}
+    return copy.deepcopy(profile)
+
+
 def register_repository_profiles() -> None:
     """Register reviewed profiles while preserving unrelated repository declarations."""
     path = STD_REPO / ".github/standards/repo-config.manifest.json"
     manifest = json.loads(path.read_text(encoding="utf-8"))
     profiles = reviewed_profiles()
-    manifest["repositories"] = [
-        entry for entry in manifest["repositories"] if entry["name"] not in profiles
-    ] + list(profiles.values())
+    existing = {entry['name']: entry for entry in manifest['repositories']}
+    manifest['repositories'] = [merge_repository_profile(entry, profiles[entry['name']])
+                                if entry['name'] in profiles else entry for entry in manifest['repositories']]
+    manifest['repositories'].extend(merge_repository_profile({}, profile)
+                                   for name, profile in profiles.items() if name not in existing)
     manifest["workflow_inventory"] = load_workflow_inventory()
     WORKFLOW_EXECUTION.validate_manifest(manifest, MANAGED_REPOSITORIES)
     path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -421,7 +432,7 @@ def main() -> None:
     captured = {}
     for repo_name in MANAGED_REPOSITORIES:
         if repo_name in profiles:
-            manifest['repositories'].append(profiles[repo_name])
+            manifest['repositories'].append(merge_repository_profile(existing_entries.get(repo_name, {}), profiles[repo_name]))
             continue
         repo_path = resolve_repository_checkout(repo_name)
         inputs, provenance = capture_repository_inputs(repo_path, existing_entries.get(repo_name, {"name": repo_name}))
