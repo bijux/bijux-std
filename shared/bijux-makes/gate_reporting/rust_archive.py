@@ -8,7 +8,7 @@ import subprocess
 
 from .execution import write_json
 from .identity import artifact_receipt, require, source, verify_artifacts
-from .nextest_observer import BUILD, RUNTIME, arguments, context
+from .nextest_observer import BUILD, RUNTIME, arguments, contain_build, context
 
 
 def produce(root, command, output):
@@ -17,6 +17,7 @@ def produce(root, command, output):
             "Compiled archive producer output must stay under ordinary repository artifacts")
     output.mkdir(parents=True, exist_ok=False)
     rows = arguments(command)
+    contain_build(root, command)
     before = source(root)
     listed = subprocess.check_output([command[0], "nextest", "list",
         *sum([row for row in rows if row[0] not in RUNTIME], []), "--message-format", "json"], cwd=root, text=True)

@@ -111,6 +111,15 @@ class NativeNextestMembershipTests(unittest.TestCase):
         self.assertEqual(len(decision["outcomes"][0]["tests"]), 3)
         self.assertEqual(len(decision["exclusions"]), 6)
 
+    def test_uncontained_native_compilation_refuses_before_inventory(self):
+        command = self.command(["--workspace", "--run-ignored", "all"])
+        index = command.index("--target-dir")
+        del command[index:index + 2]
+        if self.available:
+            with self.assertRaisesRegex(ValueError, "compilation must stay"):
+                ARCHIVE.produce(self.root, command, self.root / "artifacts/refused-producer")
+            self.assertFalse((self.root / "target").exists())
+
     def test_real_compiled_products_reject_each_changed_identity_and_modified_bytes(self):
         result, decision, report = self.execute(["--workspace", "--run-ignored", "all"])
         if not self.available:

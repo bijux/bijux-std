@@ -60,16 +60,10 @@ def inventory(value):
     return tests, exclusions, binaries, sorted(packages)
 
 
-def context(root, command, listed):
+def cargo_metadata(root, command):
     root = Path(root).resolve()
     rows = arguments(command)
     require((root / "Cargo.lock").is_file(), "Reusable Rust products require an existing Cargo.lock")
-    compiler = tool(["rustc", "--version", "--verbose"], cwd=root)
-    require(compiler["status"] == "available", "Native Rust compiler is unavailable")
-    sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], cwd=root, text=True).strip()
-    actual_compiler = Path(sysroot) / "bin/rustc"
-    require(actual_compiler.is_file(), "Native Rust compiler bytes are unavailable")
-    compiler["compiler_sha256"] = file_digest(actual_compiler)
     metadata_args = [row for row in rows if row[0] in {"--all-features", "--features", "-F", "--no-default-features", "--locked", "--frozen", "--offline"}]
     metadata = subprocess.check_output([command[0], "metadata", "--no-deps", "--format-version", "1",
                                        *sum(metadata_args, [])], cwd=root, text=True)
@@ -80,6 +74,30 @@ def context(root, command, listed):
     require(all(not dependency.get("path") or Path(dependency["path"]).resolve().is_relative_to(root)
                 for package in metadata["packages"] for dependency in package.get("dependencies", [])),
             "External local Cargo dependencies need a separately bound source owner")
+    return metadata
+
+
+def contain_build(root, command):
+    root = Path(root).resolve()
+    rows = arguments(command)
+    metadata = cargo_metadata(root, command)
+    explicit = [row[1] for row in rows if row[0] == "--target-dir"]
+    require(len(explicit) <= 1, "Multiple native Cargo target directories are unsupported")
+    target = (root / explicit[0]).absolute() if explicit else Path(metadata["target_directory"]).absolute()
+    require(target.resolve().is_relative_to(root / "artifacts") and not any(path.is_symlink() for path in (target, *target.parents)),
+            "Native Cargo compilation must stay under ordinary repository artifacts")
+
+
+def context(root, command, listed):
+    root = Path(root).resolve()
+    rows = arguments(command)
+    metadata = cargo_metadata(root, command)
+    compiler = tool(["rustc", "--version", "--verbose"], cwd=root)
+    require(compiler["status"] == "available", "Native Rust compiler is unavailable")
+    sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], cwd=root, text=True).strip()
+    actual_compiler = Path(sysroot) / "bin/rustc"
+    require(actual_compiler.is_file(), "Native Rust compiler bytes are unavailable")
+    compiler["compiler_sha256"] = file_digest(actual_compiler)
     target = listed["rust-build-meta"]["target-platforms"]
     require(len(target) == 1 and target[0].get("triple"), "An exact native Rust target is required")
     config, configured_targets = {}, []
@@ -155,6 +173,7 @@ def run(command, directory):
     before = source(root)
     tools = [tool([command[0], "--version"], cwd=root), tool(["cargo-nextest", "nextest", "--version"], cwd=root)]
     require(all(value["status"] == "available" for value in tools), "Native Cargo/nextest tools are unavailable")
+    contain_build(root, command)
     actual_command = command
     reuse = os.environ.get("BIJUX_GATE_RUST_REUSE_RECEIPT")
     if reuse:
