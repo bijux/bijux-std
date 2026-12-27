@@ -54,6 +54,7 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
     value['on']={'workflow_dispatch':{'inputs':{'verification_mode':{
         'description':'Complete fresh current-source verification','type':'choice','required':True,'default':'full','options':['full']}}},
         'pull_request':{},'merge_group':{}}
+    value['defaults']={'run':{'shell':'bash'}}
     value['env']={'PYTHONDONTWRITEBYTECODE':'1','VERIFICATION_MODE':'full','EXPECTED_FRONTEND':'true'}
     jobs=value['jobs']
     for name,job in jobs.items():

@@ -1063,6 +1063,11 @@
       "if": "${{ github.repository_id == '1212849789' && github.repository_owner_id == '222414480' }}"
     }
   },
+  "defaults": {
+    "run": {
+      "shell": "bash"
+    }
+  },
   "env": {
     "PYTHONDONTWRITEBYTECODE": "1",
     "VERIFICATION_MODE": "full",
