@@ -1,6 +1,7 @@
 """Retain existing complete browser-case validation as bounded data for the native report."""
 from __future__ import annotations
 import json
+import base64
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'bijux-ci'))
@@ -36,8 +37,13 @@ def main():
     require(navigation.get('status')=='passed' and navigation.get('source_identity')==result['source_identity'],
             'Source-owned navigation and renderer/control aggregate is unavailable')
     result['owned_controls']={key:value for key,value in navigation.items() if key not in {'source_identity','inputs'}}
+    compact={'source_identity':result['source_identity'],
+        'inventories':[{key:value for key,value in row.items() if key!='source_identity'} for row in inventories],
+        'reports':[{key:value for key,value in row.items() if key!='source_identity'} for row in reports],
+        'junit':{name:base64.b64encode(body).decode('ascii') for name,body in junit.items()}}
     output=ROOT/'artifacts/ci/frontend-coverage.json';output.parent.mkdir(parents=True,exist_ok=True)
     with output.open('x') as stream:stream.write(json.dumps(result,indent=2)+'\n')
+    with output.with_name('frontend-inputs.json').open('x') as stream:stream.write(json.dumps(compact,separators=(',',':'))+'\n')
 
 
 if __name__=='__main__':main()

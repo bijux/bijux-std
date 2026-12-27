@@ -40,7 +40,7 @@ def upload(name,path):
                     'if-no-files-found':'error','retention-days':14}}
 
 
-def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222414480):
+def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222414480,signer_repository=None,signer_revision=None):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repository) or type(repository_id) is not int or repository_id<=0 or type(owner_id) is not int or owner_id<=0:
         raise ValueError("Explicit immutable native admission profile is required")
     renderer=runpy.run_path(str(ROOT/'.github/scripts/render_repo_configs.py'))
@@ -143,7 +143,7 @@ python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
             step['run']='''set -euo pipefail\ntest "$PLAN_RESULT" = success\ntest "$FIXTURE_RESULT" = success\ntest "$BROWSER_RESULT" = success\ntest "$COMMAND_RESULT" = success\ntest "$RENDERER_RESULT" = success\ntest "$PERSISTED_RESULT" = success\ntest "$FAULT_BROWSER_RESULT" = success\ntest "$FAULT_PUBLIC_RESULT" = success\npython3 tests/bijux-docs/execution/frontend_faults.py aggregate\npython3 tests/bijux-docs/execution/browser_gate.py aggregate\n'''
     navigation['steps'].insert(-1,{'name':'Retain complete independently inventoried browser case identities',
         'run':'PYTHONPATH=shared/bijux-ci python3 -B shared/bijux-gh/ci/pack_frontend.py'})
-    navigation['steps'].append(upload('frontend-coverage','artifacts/ci/frontend-coverage.json'))
+    navigation['steps'].append(upload('frontend-coverage','artifacts/ci/frontend-coverage.json\nartifacts/ci/frontend-inputs.json'))
     report=jobs['report'];report['timeout-minutes']=20;report['needs']+=['contract-discovery','diagram-dependency']
     report['steps']=[step for step in report['steps'] if step.get('name') not in {'Verify complete frontend job duration','Download exact current-source input plan','Require applicable source and rendered checks'}]
     report['steps'].insert(2,{'name':'Prepare exact independent report discovery dependencies','run':'PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.execution.bootstrap_contracts'})
@@ -155,6 +155,13 @@ python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
             job['if']='${{ github.repository_id == '+repr(str(repository_id))+' && github.repository_owner_id == '+repr(str(owner_id))+' }}'
         for step in job['steps']:
             if 'run' in step and "inputs.verification_mode" in step['run']:raise ValueError('Unqualified proof reuse route remains')
+    if signer_repository is not None or signer_revision is not None:
+        if not isinstance(signer_repository,str) or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',signer_repository) or not isinstance(signer_revision,str) or not re.fullmatch(r'[a-f0-9]{40}',signer_revision):
+            raise ValueError('The trusted signer requires an explicit immutable repository and revision')
+        jobs['origin']={'name':'std / origin','needs':'report',
+            'uses':signer_repository+'/.github/workflows/producer-signing.yml@'+signer_revision,
+            'permissions':{'contents':'read','actions':'read','pull-requests':'read','id-token':'write','attestations':'write'},
+            'with':{'role':'standards'}}
     return value
 
 
@@ -168,6 +175,7 @@ def physical_owners(workflow):
             keys=list(matrix);rows=[dict(zip(keys,values)) for values in itertools.product(*(matrix[key] for key in keys))]
         for row in rows:
             name=job['name'];name=name[name.find('std /'):] if 'std /' in name else name
+            if 'uses' in job:name+=' / execution origin'
             name=re.sub(r'\$\{\{\s*matrix\.([a-z_-]+)\s*\}\}',lambda match:str(row[match[1]]),name)
             if '${{' in name:raise ValueError('Unresolved physical native owner')
             result.append(name)
@@ -178,14 +186,16 @@ def physical_owners(workflow):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check',action='store_true')
     parser.add_argument('--repository',default='bijux/bijux-std');parser.add_argument('--repository-id',type=int,default=1212849789)
-    parser.add_argument('--owner-id',type=int,default=222414480);parser.add_argument('--output',type=Path,default=TARGET);args=parser.parse_args()
+    parser.add_argument('--owner-id',type=int,default=222414480);parser.add_argument('--output',type=Path,default=TARGET)
+    parser.add_argument('--signer-repository');parser.add_argument('--signer-revision');args=parser.parse_args()
     if args.repository!='bijux/bijux-std' and args.output==TARGET:raise ValueError('An isolated projection requires its own output under repository artifacts')
     target=args.output.absolute()
     if target!=TARGET and not target.is_relative_to(ROOT/'artifacts'):raise ValueError('Qualification output belongs under repository artifacts')
-    workflow=compose(repository=args.repository,repository_id=args.repository_id,owner_id=args.owner_id);actual=physical_owners(workflow)
-    if set(actual)!=set(native_owners(ROOT)):raise ValueError('Native physical graph differs from independently owned workload registries')
+    workflow=compose(repository=args.repository,repository_id=args.repository_id,owner_id=args.owner_id,signer_repository=args.signer_repository,signer_revision=args.signer_revision);actual=physical_owners(workflow)
+    expected=set(native_owners(ROOT))|({'std / origin / execution origin'} if args.signer_revision else set())
+    if set(actual)!=expected:raise ValueError('Native physical graph differs from independently owned workload registries')
     body=json.dumps(workflow,indent=2)+'\n'
-    if any(len(step.get('run',''))>18000 for row in workflow['jobs'].values() for step in row['steps']):raise ValueError('Native inline command exceeds its bounded source size')
+    if any(len(step.get('run',''))>18000 for row in workflow['jobs'].values() for step in row.get('steps',[])):raise ValueError('Native inline command exceeds its bounded source size')
     if args.check:
         if target.read_text()!=body:raise ValueError('Native candidate workflow differs from its owning composer')
     else:target.parent.mkdir(parents=True,exist_ok=True);target.write_text(body)

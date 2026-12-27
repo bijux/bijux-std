@@ -72,3 +72,31 @@ def aggregate(inventories: list[dict], reports: list[dict], *, junit_bytes) -> d
             "executed_cases": len(seen), "expected_case_ids":sorted([list(row) for row in expected_all]),
             "executed_case_ids":sorted([list(row) for row in seen]), "engine_versions": versions,
             "limits": ["Headless engines do not establish physical mobile, actual zoom or human assistive review."]}
+
+
+
+def verify_inputs(value,*,reserve=None):
+    """Re-evaluate compact original inventories, results and physical JUnit as data."""
+    import base64
+    require(isinstance(value,dict) and set(value)=={'source_identity','inventories','reports','junit'}
+            and isinstance(value['source_identity'],dict) and isinstance(value['inventories'],list)
+            and 0<len(value['inventories'])<=128 and isinstance(value['reports'],list)
+            and 0<len(value['reports'])<=1000 and isinstance(value['junit'],dict)
+            and 0<len(value['junit'])<=1000,'Complete bounded frontend input data is required')
+    junit={}
+    for name,encoded in value['junit'].items():
+        require(isinstance(name,str) and 0<len(name)<=4096 and isinstance(encoded,str)
+                and 0<len(encoded)<=24*1024*1024,'Bounded physical JUnit data is required')
+        try:body=base64.b64decode(encoded,validate=True)
+        except ValueError:raise ValueError('Malformed physical JUnit encoding') from None
+        require(0<len(body)<=16*1024*1024,'Physical JUnit data exceeds its member limit')
+        if reserve is not None:reserve(len(body))
+        junit[name]=body
+    def expand(rows):
+        require(all(isinstance(row,dict) and 'source_identity' not in row for row in rows),
+                'Frontend source identity must have one shared complete owner')
+        return [{**row,'source_identity':value['source_identity']} for row in rows]
+    reports=expand(value['reports'])
+    require({row.get('junit',{}).get('path') for row in reports}==set(junit),
+            'Physical JUnit member population differs from exact shard ownership')
+    return aggregate(expand(value['inventories']),reports,junit_bytes=lambda name:junit[name])

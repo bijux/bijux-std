@@ -107,7 +107,9 @@ def completed(report_body,expected,native,*,verified_origin):
     require(isinstance(report_body,bytes) and 0<len(report_body)<=16*1024*1024,'Actual bounded signed report bytes are required')
     value=json.loads(report_body)
     require(isinstance(value,dict) and value.get('schema_version')==1 and value.get('validation')=='passed'
-            and value.get('report_completion')=='pending','Signed report does not have the accepted pending lifecycle')
+            and value.get('report_completion')=='verified-success' and value.get('signer_completion')=='pending'
+            and value.get('producer')=='trusted-native-collector' and value.get('role')=='standards',
+            'Signed report does not have the accepted trusted collector lifecycle')
     require(isinstance(verified_origin,dict) and verified_origin.get('status')=='verified'
             and verified_origin.get('subject_sha256')==hashlib.sha256(report_body).hexdigest()
             and verified_origin.get('closure',{}).get('status')=='verified',
@@ -119,10 +121,20 @@ def completed(report_body,expected,native,*,verified_origin):
             and execution.get('attempt')==value['native_attempt']==native['run']['run_attempt']
             and execution.get('native_head_sha')==value['native_head_sha']==native['run']['head_sha'],
             'Report signed invocation differs from the current native family')
-    observed=population(expected,native)
+    signer=verified_origin.get('signer',{});declared=value.get('signer',{})
+    require(type(signer.get('job_id')) is int and signer['job_id']==declared.get('job_id')
+            and declared.get('owner') not in expected,'Signed report must separate its accepted signer from case owners')
+    signers=[row for row in native['jobs']['jobs'] if row.get('id')==signer['job_id']]
+    require(len(signers)==1 and signers[0].get('name')==declared.get('owner')
+            and signers[0].get('check_run_url')==signer.get('check_run_url')
+            and signers[0].get('status')=='completed' and signers[0].get('conclusion')=='success',
+            'The separately scheduled actual signer has not completed successfully')
+    remaining=[row for row in native['jobs']['jobs'] if row['id']!=signer['job_id']]
+    require(native['jobs'].get('total_count')==len(remaining)+1,'Complete final signer and workload census is required')
+    observed=population(expected,{**native,'jobs':{'total_count':len(remaining),'jobs':remaining}})
     previous={row['owner']:(row['job_id'],row['check_run_url']) for row in value['native_owners']}
     require(previous=={row['owner']:(row['job_id'],row['check_run_url']) for row in observed},
             'Physical family changed after report production')
     return {'schema_version':1,'validation':'passed','report_completion':'verified-success',
-            'report_sha256':hashlib.sha256(report_body).hexdigest(),'native_owners':observed,
+            'report_sha256':hashlib.sha256(report_body).hexdigest(),'native_owners':observed,'signer_completion':'verified-success',
             'origin':verified_origin,'publication_authorization':False}

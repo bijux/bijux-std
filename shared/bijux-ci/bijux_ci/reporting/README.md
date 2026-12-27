@@ -26,9 +26,12 @@ bearer token. Archive contents are parsed as bounded data and never extracted.
 
 A producer running inside its report job cannot claim that job has completed.
 Its report says `report_completion: pending` and `origin_verification: unavailable`.
+The isolated trusted reusable collector re-downloads original case inputs and
+requires the 84 validation owners to have completed. It signs a public subject
+with `report_completion: verified-success` and its own `signer_completion: pending`.
 The later `completed` validator requires actual signed bytes, independently
-maintained origin/closure verification and a fresh successful exact physical
-family. Saved JSON fields alone authenticate nothing. Successful validation
+maintained origin/closure verification, a fresh successful exact physical
+family and the separate successful signer. Saved JSON fields alone authenticate nothing. Successful validation
 never grants publication or provider activation.
 
 The dormant GitHub composer does not project into managed default workflows.

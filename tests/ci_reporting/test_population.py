@@ -88,6 +88,14 @@ class NativePopulationTests(unittest.TestCase):
         with self.assertRaises(ValueError):FAMILY.completed(body,expected,native,verified_origin=origin)
         native['jobs']['jobs'][2].update(status='completed',conclusion='success',completed_at='2026-12-27T10:00:10Z')
         native['checks']['check_runs'][2].update(status='completed',conclusion='success')
+        value.update(producer='trusted-native-collector',role='standards',report_completion='verified-success',signer_completion='pending',
+                     signer=dict(owner='std / origin / execution origin',job_id=5))
+        body=json.dumps(value).encode();origin['subject_sha256']=hashlib.sha256(body).hexdigest()
+        signer=dict(native['jobs']['jobs'][0]);signer.update(id=5,name=value['signer']['owner'],check_run_url='https://api.github.com/repos/owner/repository/check-runs/5')
+        native['jobs']['jobs'].append(signer);native['jobs']['total_count']+=1
+        check=dict(native['checks']['check_runs'][0]);check.update(id=5,name=signer['name'],url=signer['check_run_url'])
+        native['checks']['check_runs'].append(check);native['checks']['total_count']+=1
+        origin['signer']=dict(job_id=5,check_run_url=signer['check_run_url'])
         self.assertEqual(FAMILY.completed(body,expected,native,verified_origin=origin)['report_completion'],'verified-success')
         for mutation in ('bytes','attempt','test-source','closure','physical-owner'):
             changed=copy.deepcopy(origin);payload=body;observed=copy.deepcopy(native)

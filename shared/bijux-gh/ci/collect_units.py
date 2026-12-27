@@ -23,11 +23,12 @@ def main():
     inventory=api.pages('/actions/runs/'+str(run_id)+'/artifacts','artifacts')['artifacts']
     by_name={}
     for row in inventory:by_name.setdefault(row.get('name'),[]).append(row)
-    artifacts=[]
-    def receive(name,member,owner):
+    artifacts=[];extras={}
+    def receive(name,member,owner,*,additional=()):
         matches=by_name.get(name,[]);require(len(matches)==1,'Current attempt artifact is missing or duplicated')
         meta,data=api.artifact(matches[0]['id'],run=before['run'],name=name)
-        archive=archive_members(data,allowed_members={member},reserve=api.reserve_expansion)
+        archive=archive_members(data,allowed_members={member,*additional},reserve=api.reserve_expansion)
+        for extra in additional:extras[extra]=json.loads(archive['files'][extra])
         job=[row for row in before['jobs']['jobs'] if row.get('name')==owner]
         require(len(job)==1,'Artifact source-owned native executor is unavailable')
         body=archive['files'][member]
@@ -41,7 +42,11 @@ def main():
         owner='std / contracts'+(' / partition '+str(index+1) if index else '')
         value=receive('contracts-'+str(run_id)+'-'+str(attempt)+'-'+str(index),'unit-results.json',owner)
         require(value.get('partition_index')==index,'Partition receipt differs from its actual native matrix owner');partitions.append(value)
-    frontend=receive('frontend-coverage-'+str(run_id)+'-'+str(attempt),'frontend-coverage.json','std / navigation')
+    frontend=receive('frontend-coverage-'+str(run_id)+'-'+str(attempt),'frontend-coverage.json','std / navigation',additional=('frontend-inputs.json',))
+    from bijux_ci.reporting.browser import verify_inputs
+    evaluated_frontend=verify_inputs(extras['frontend-inputs.json'],reserve=api.reserve_expansion)
+    require(evaluated_frontend=={key:value for key,value in frontend.items() if key!='owned_controls'},
+            'Frontend aggregate differs from independently re-evaluated physical case data')
     output=root/'artifacts/ci/report';output.mkdir(parents=True)
     repeated=output/'discovery.json'
     environment={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}
@@ -59,7 +64,7 @@ def main():
                       'Current source contracts do not activate a provider or admit an unsigned report.']
     with (output/'family.json').open('x') as stream:stream.write(json.dumps(result,indent=2)+'\n')
     with (output/'inputs.json').open('x') as stream:stream.write(json.dumps({'discovery':discovery,'partitions':partitions,
-        'repeated_discovery':json.loads(repeated.read_bytes()),'frontend':frontend},indent=2)+'\n')
+        'repeated_discovery':json.loads(repeated.read_bytes()),'frontend':frontend,'frontend_inputs':extras['frontend-inputs.json']},indent=2)+'\n')
 
 
 if __name__=='__main__':
