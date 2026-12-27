@@ -175,6 +175,16 @@ python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
             'uses':signer_repository+'/.github/workflows/producer-signing.yml@'+signer_revision,
             'permissions':{'contents':'read','actions':'read','pull-requests':'read','id-token':'write','attestations':'write'},
             'with':{'role':'standards','tested-source-revision':source_revision or '${{ github.sha }}'}}
+    ownership_source=(ROOT/'shared/bijux-ci/bijux_ci/runtime/checkout.py').read_text()
+    for job in jobs.values():
+        steps=[]
+        for step in job.get('steps',[]):
+            steps.append(step)
+            if step.get('uses','').startswith('actions/checkout@'):
+                steps.append({'name':'Bind exact checkout ownership across clean candidate environments','shell':'bash',
+                    'env':{'EXPECTED_TESTED_SOURCE':source_revision or '${{ github.sha }}'},
+                    'run':"set -euo pipefail\npython3 - <<'PY_CHECKOUT'\n"+ownership_source+"PY_CHECKOUT\n"})
+        if 'steps' in job:job['steps']=steps
     lock_sha256=hashlib.sha256((ROOT/'shared/bijux-ci/bijux_ci/runtime/supply.lock.json').read_bytes()).hexdigest()
     cache_key='bijux-runtime-linux-amd64-source-'+(source_revision or '${{ github.sha }}')+'-lock-'+lock_sha256
     for job in jobs.values():

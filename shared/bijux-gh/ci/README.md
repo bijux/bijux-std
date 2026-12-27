@@ -70,3 +70,12 @@ Every one of the 84 validation owners executes fresh in both modes. Dispatch can
 select `runtime_cache: cold` or `warm`; a full PR rerun automatically selects warm
 on a later attempt. Both executions must share the actual branch/PR cache scope.
 A partial retry with projected prior jobs still cannot qualify the fresh family.
+
+Hosted container ownership is established before bootstrap. The trusted inline
+root validates an ordinary exact workspace and physical Git directory, the
+canonical Std origin and expected immutable checkout. One invocation-scoped
+`safe.directory` read is restricted to that validated path; it writes no Git
+configuration. Only the worktree root and Git directory transfer to the actual
+container UID. A clean-home/global-and-system-disabled Git read must then succeed.
+Candidate tools and fixture subprocesses therefore retain ordinary ownership
+checks even when their HOME/config environments are independently isolated.
