@@ -99,9 +99,9 @@ def discover(root, makefile, goals, output, *, make="make", assignments=()):
         if not row["phony"] and not row["recipes"] and not row["prerequisites"] and not row["order_only"]:
             path = (root / name).resolve()
             require(path.is_relative_to(root) and path.exists(), f"Required native Make input is unavailable: {name}")
-    return {"schema_version": 1, "source": before, "entrypoint": str(makefile.relative_to(root)),
+    return {"schema_version": 1, "root": str(root), "source": before, "entrypoint": str(makefile.relative_to(root)),
             "goals": goals, "make": identity, "assignments": list(assignments),
             "configuration": configuration, "makefiles": {str(p.relative_to(root)): file_digest(p) for p in files},
-            "targets": selected, "exclusions": [{"id": name, "required": False,
+            "targets": selected, "one_shell": ".ONESHELL" in targets, "exclusions": [{"id": name, "required": False,
                 "reason": "not reachable from the selected native Make goals"} for name, row in targets.items()
                 if row["phony"] and name not in selected and name != "__bijux_gate_query"]}

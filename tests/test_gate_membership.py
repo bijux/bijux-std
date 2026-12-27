@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "shared/bijux-makes"))
 IDENTITY = importlib.import_module("gate_reporting.identity")
 MEMBERSHIP = importlib.import_module("gate_reporting.membership")
 MAKE_GRAPH = importlib.import_module("gate_reporting.make_graph")
+EXECUTION = importlib.import_module("gate_reporting.execution")
 
 
 class GateMembershipTests(unittest.TestCase):
@@ -126,7 +127,7 @@ class GateArtifactIdentityTests(unittest.TestCase):
         self.assertEqual(result["realpath"], str(native))
 
 
-class NativeMakeGraphTests(unittest.TestCase):
+class NativeMakeFixture(unittest.TestCase):
     def setUp(self):
         directory = ROOT / "artifacts/gate-membership/tests"
         directory.mkdir(parents=True, exist_ok=True)
@@ -145,6 +146,8 @@ class NativeMakeGraphTests(unittest.TestCase):
                         "user.email=fixture@invalid.example", "commit", "--quiet", "-m", "test(checks): bind native fixture"], check=True)
         return makefile
 
+
+class NativeMakeGraphTests(NativeMakeFixture):
     def test_native_make_owns_target_population_prerequisites_and_exclusions(self):
         makefile = self.repository(""".PHONY: all prepare check optional
 ALL_PACKAGES := alpha beta
@@ -182,3 +185,64 @@ optional:
             with self.subTest(content=content), self.assertRaises(ValueError):
                 MAKE_GRAPH.discover(fixture, makefile, goals, fixture / "artifacts/selection", make=self.make)
             self.root = original
+
+
+class NativeMakeExecutionTests(NativeMakeFixture):
+    def execute(self, text, *, policy="fail-fast", jobs=1, timeout=None):
+        makefile = self.repository(text)
+        graph = MAKE_GRAPH.discover(self.root, makefile, ["all"], self.root / "artifacts/selection", make=self.make)
+        return EXECUTION.run(graph, self.root / "artifacts/execution", policy=policy, jobs=jobs, timeout=timeout)
+
+    def test_native_success_and_empty_hook_are_distinct(self):
+        result = self.execute(".PHONY: all one two\nall: one two\none:\n\t@printf one\\n\ntwo:\n\t@printf two\\n\n")
+        self.assertTrue(result["complete_required_decision"])
+        self.assertEqual(len(result["outcomes"][0]["physical_recipes"]), 1)
+        self.assertEqual(result["native_make_exit_code"], 0)
+
+    def test_fail_fast_retains_unrun_checks_and_collect_all_runs_independent_checks(self):
+        for policy in ["fail-fast", "collect-all"]:
+            with self.subTest(policy=policy):
+                nested = self.root / policy
+                nested.mkdir()
+                original, self.root = self.root, nested
+                result = self.execute(".PHONY: all fail blocked other\nall: blocked other\nblocked: fail\n\t@exit 0\nfail:\n\t@exit 19\nother:\n\t@echo observed\n", policy=policy)
+                rows = {row["id"]: row for row in result["outcomes"]}
+                self.assertFalse(result["selected_gate_passed"])
+                self.assertEqual(rows["fail"]["physical_recipes"][0]["exit_code"], 19)
+                self.assertEqual(rows["blocked"]["status"], "skipped-dependency")
+                self.assertEqual(rows["other"]["status"], "passed" if policy == "collect-all" else "not-run-policy")
+                self.root = original
+
+    def test_parallel_failures_and_native_ignored_errors_do_not_pass(self):
+        result = self.execute(".PHONY: all one two\nall: one two\none:\n\t-@exit 17\ntwo:\n\t-@exit 23\n", policy="collect-all", jobs=2)
+        self.assertEqual(result["native_make_exit_code"], 0)
+        self.assertFalse(result["selected_gate_passed"])
+        self.assertEqual({row["physical_recipes"][0]["exit_code"] for row in result["outcomes"] if row["physical_recipes"]}, {17, 23})
+
+    def test_logger_failure_propagates_when_the_native_command_passes(self):
+        result = self.execute(".PHONY: all\nall:\n\t@rm -r artifacts/execution/recipes\n")
+        self.assertFalse(result["selected_gate_passed"])
+        row = result["outcomes"][0]["physical_recipes"][0]
+        self.assertEqual(row["exit_code"], 0)
+        self.assertEqual(row["logger_exit_code"], 74)
+        self.assertNotEqual(result["native_make_exit_code"], 0)
+
+    def test_cancellation_retains_started_and_unrun_population(self):
+        result = self.execute(".PHONY: all one two\nall: one two\none:\n\t@sleep 30\ntwo:\n\t@exit 0\n", timeout=0.3)
+        self.assertTrue(result["cancelled"])
+        rows = {row["id"]: row for row in result["outcomes"]}
+        self.assertEqual(rows["one"]["status"], "cancelled")
+        self.assertEqual(rows["two"]["status"], "cancelled")
+        self.assertFalse(result["complete_required_decision"])
+
+    def test_unconfigured_hook_and_source_mutation_do_not_complete(self):
+        result = self.execute(".PHONY: all empty mutate\nall: empty mutate\nempty:\nmutate:\n\t@echo changed >> Makefile\n")
+        rows = {row["id"]: row for row in result["outcomes"]}
+        self.assertEqual(rows["empty"]["status"], "disabled")
+        self.assertFalse(result["source_unchanged"])
+        self.assertFalse(result["complete_required_decision"])
+
+    def test_recursive_unmapped_make_is_explicitly_unsupported(self):
+        result = self.execute(".PHONY: all child\nall:\n\t+@$(MAKE) --no-print-directory child\nchild:\n\t@echo actual-child\n")
+        self.assertTrue(result["unsupported_recursive_recipes"])
+        self.assertFalse(result["complete_required_decision"])
