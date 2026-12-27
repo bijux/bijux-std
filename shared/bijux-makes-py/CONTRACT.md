@@ -19,6 +19,13 @@ envelope. OpenAPI tooling uses one generic package identity and exact shared
 tool versions so its lockfile differences reflect dependency resolution rather
 than conflicting policy.
 
+`make api-lint` validates each discovered `apis/*/v1/schema.yaml` with both
+Prance and OpenAPI Spec Validator. Each schema retains combined diagnostics
+under `API_LINT_DIR`; those diagnostics are printed after its two validators
+finish. Either validator failure, a missing schema, or a log creation/read
+failure stops the target without reporting successful completion. The recipe
+supports POSIX `/bin/sh` and does not rely on pipeline status extensions.
+
 `repository/badge_renderer.py` owns badge parsing, rendering, synchronization,
 and drift detection. Repository adapters identify their package-catalog table;
 the catalog owns repository identity, package paths, publication surfaces, and
