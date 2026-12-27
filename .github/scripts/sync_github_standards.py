@@ -583,6 +583,7 @@ def main() -> None:
         STD_REPO / ".github/scripts/render_repo_configs.py", __name__ + ".renderer"
     )
     owned_paths = {}
+    reviewed_plans = {}
     for repo in repos:
         prepare_runtime_workflows(find_repo_config(manifest, repo), manifest)
         prepared, absent = WORKFLOW_EXECUTION.verification.expected_projection(STD_REPO, identities[repo]["root"], repo)
@@ -597,6 +598,20 @@ def main() -> None:
         if args.advance_std_sha:
             validate_pin_adoption(repo, source_identity["head"], preserve_docs=not args.couple_docs_pin)
         owned_paths[repo] = owned
+        modes = WORKFLOW_EXECUTION.verification.expected_file_modes(STD_REPO, repo, prepared)
+        reviewed = {relative: (body, modes[relative]) if body is not None else None
+                    for relative, body in prepared.items()}
+        for relative in owned:
+            reviewed.setdefault(relative, None)
+        checksum = "".join(f"{hashlib.sha256(body).hexdigest()}  {relative}\n"
+                           for relative, body in sorted(prepared.items())
+                           if body is not None and relative.startswith((".github/", ".bijux/")))
+        reviewed[".github/bijux-std-shared.sha256"] = (checksum.encode(), False)
+        if args.advance_std_sha:
+            reviewed[PIN_PATH] = ((source_identity["head"] + "\n").encode(), False)
+            if args.couple_docs_pin:
+                reviewed[DOCS_PIN_PATH] = ((source_identity["head"] + "\n").encode(), False)
+        reviewed_plans[repo] = reviewed
     std_sha = run(["git", "rev-parse", "HEAD"], cwd=STD_REPO)
     WORKFLOW_EXECUTION.validate_source_snapshots(STD_REPO)
 
@@ -621,7 +636,7 @@ def main() -> None:
 
         verify_shared_checksums(repo_dir, repo)
 
-        if not safety.commit_paths(repo_dir, owned_paths[repo], args.commit_message):
+        if not safety.commit_paths(repo_dir, owned_paths[repo], args.commit_message, reviewed=reviewed_plans[repo]):
             continue
         changed_repos.append(repo)
 
