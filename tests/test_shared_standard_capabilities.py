@@ -283,6 +283,7 @@ class SharedStandardCapabilityTests(unittest.TestCase):
         self.assertEqual(
             directories,
             {
+                "shared/bijux-ci",
                 "shared/bijux-makes",
                 "shared/bijux-makes-rs",
                 "shared/bijux-checks",
@@ -332,6 +333,7 @@ class SharedStandardCapabilityTests(unittest.TestCase):
     ) -> None:
         standard_source = TEST_ROOT / "standard-source"
         selected_directories = (
+            "bijux-ci",
             "bijux-makes",
             "bijux-makes-rs",
             "bijux-checks",
@@ -345,6 +347,7 @@ class SharedStandardCapabilityTests(unittest.TestCase):
                 f"{directory}\n",
                 encoding="utf-8",
             )
+        (standard_source / "shared/bijux-checks/bijux-std-checks.yml").write_bytes(CONFIG_PATH.read_bytes())
         subprocess.run(["git", "init", "-q"], cwd=standard_source, check=True)
         subprocess.run(
             ["git", "config", "user.email", "bijux@example.invalid"],

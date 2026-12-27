@@ -1,0 +1,148 @@
+{
+  "verification": [
+    {
+      "verificationResult": {
+        "mediaType": "application/vnd.dev.sigstore.verificationresult+json;version=0.1",
+        "signature": {
+          "certificate": {
+            "certificateIssuer": "CN=sigstore-intermediate,O=sigstore.dev",
+            "subjectAlternativeName": "https://github.com/bijux/bijux-std-qualification/.github/workflows/reusable-proof.yml@08763f25491c791739df28ac11ab7cf33925f628",
+            "issuer": "https://token.actions.githubusercontent.com",
+            "githubWorkflowTrigger": "workflow_dispatch",
+            "githubWorkflowSHA": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b",
+            "githubWorkflowName": "isolated root origin probe",
+            "githubWorkflowRepository": "bijux/bijux-iac-qualification",
+            "githubWorkflowRef": "refs/heads/main",
+            "buildSignerURI": "https://github.com/bijux/bijux-std-qualification/.github/workflows/reusable-proof.yml@08763f25491c791739df28ac11ab7cf33925f628",
+            "buildSignerDigest": "08763f25491c791739df28ac11ab7cf33925f628",
+            "runnerEnvironment": "github-hosted",
+            "sourceRepositoryURI": "https://github.com/bijux/bijux-iac-qualification",
+            "sourceRepositoryDigest": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b",
+            "sourceRepositoryRef": "refs/heads/main",
+            "sourceRepositoryIdentifier": "1513781654",
+            "sourceRepositoryOwnerURI": "https://github.com/bijux",
+            "sourceRepositoryOwnerIdentifier": "222414480",
+            "buildConfigURI": "https://github.com/bijux/bijux-iac-qualification/.github/workflows/root-proof.yml@refs/heads/main",
+            "buildConfigDigest": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b",
+            "buildTrigger": "workflow_dispatch",
+            "runInvocationURI": "https://github.com/bijux/bijux-iac-qualification/actions/runs/52119983332/attempts/1",
+            "sourceRepositoryVisibilityAtSigning": "public"
+          }
+        },
+        "verifiedTimestamps": [
+          {
+            "type": "Tlog",
+            "uri": "https://rekor.sigstore.dev",
+            "timestamp": "2026-12-27T14:05:12Z"
+          }
+        ],
+        "verifiedIdentity": {
+          "subjectAlternativeName": {
+            "subjectAlternativeName": "",
+            "regexp": "^https://github\\.com/bijux/bijux-std-qualification/\\.github/workflows/reusable-proof\\.yml(@(refs/.*|[0-9a-fA-F]+))?$"
+          },
+          "issuer": {
+            "issuer": "",
+            "regexp": ".*"
+          },
+          "runnerEnvironment": "github-hosted"
+        },
+        "statement": {
+          "_type": "https://in-toto.io/Statement/v1",
+          "subject": [
+            {
+              "name": "subject.json",
+              "digest": {
+                "sha256": "200dc6967ab7c0196d097ada266dd717d239bbee9dd071b7318a415a0698416c"
+              }
+            }
+          ],
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "predicate": {
+            "buildDefinition": {
+              "buildType": "https://actions.github.io/buildtypes/workflow/v1",
+              "externalParameters": {
+                "workflow": {
+                  "path": ".github/workflows/root-proof.yml",
+                  "ref": "refs/heads/main",
+                  "repository": "https://github.com/bijux/bijux-iac-qualification"
+                }
+              },
+              "internalParameters": {
+                "github": {
+                  "event_name": "workflow_dispatch",
+                  "repository_id": "1513781654",
+                  "repository_owner_id": "222414480",
+                  "runner_environment": "github-hosted"
+                }
+              },
+              "resolvedDependencies": [
+                {
+                  "digest": {
+                    "gitCommit": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b"
+                  },
+                  "uri": "git+https://github.com/bijux/bijux-iac-qualification@refs/heads/main"
+                }
+              ]
+            },
+            "runDetails": {
+              "builder": {
+                "id": "https://github.com/bijux/bijux-std-qualification/.github/workflows/reusable-proof.yml@08763f25491c791739df28ac11ab7cf33925f628"
+              },
+              "metadata": {
+                "invocationId": "https://github.com/bijux/bijux-iac-qualification/actions/runs/52119983332/attempts/1"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "run": {
+    "id": 52119983332,
+    "run_attempt": 1,
+    "head_sha": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b",
+    "event": "workflow_dispatch",
+    "path": ".github/workflows/root-proof.yml",
+    "repository": {
+      "id": 1513781654
+    },
+    "workflow_id": 470384359,
+    "check_suite_id": 140916877139
+  },
+  "jobs": {
+    "total_count": 1,
+    "jobs": [
+      {
+        "id": 161162373713,
+        "name": "proof / qualification / origin signer",
+        "run_id": 52119983332,
+        "run_attempt": 1,
+        "head_sha": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/bijux/bijux-iac-qualification/check-runs/161162373713"
+      }
+    ]
+  },
+  "checks": {
+    "total_count": 1,
+    "check_runs": [
+      {
+        "id": 161162373713,
+        "url": "https://api.github.com/repos/bijux/bijux-iac-qualification/check-runs/161162373713",
+        "name": "proof / qualification / origin signer",
+        "app": {
+          "id": 15368,
+          "slug": "github-actions"
+        },
+        "check_suite": {
+          "id": 140916877139
+        },
+        "head_sha": "8cbb1b497c7ddcaf4efbb884e4f8b7a19c78d51b",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  }
+}

@@ -20,7 +20,7 @@ ifneq ($(strip $(CONTRACT_UNIT_PARTITION)),)
 	@TMPDIR="$(abspath $(CONTRACT_TMPDIR))" \
 		PYTHONPYCACHEPREFIX="$(abspath $(CONTRACT_PYCACHE_DIR))" \
 		BIJUX_DIAGRAM_DEPENDENCIES="$(abspath $(DIAGRAM_DEPENDENCIES))" \
-		python3 shared/bijux-gitlab/contracts.py run \
+		PYTHONPATH="$(abspath shared/bijux-ci)" python3 -m bijux_ci.contracts.cli run \
 			--partition-index "$(CONTRACT_UNIT_PARTITION)" \
 			--partition-count "$(CONTRACT_UNIT_PARTITION_COUNT)" \
 			--output "$(CONTRACT_ARTIFACT_ROOT)/unit-results.json"

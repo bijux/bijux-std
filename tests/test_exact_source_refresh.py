@@ -22,13 +22,14 @@ class ExactSourceRefreshTests(unittest.TestCase):
         self.base = Path(self.sandbox.name)
         self.source = self.base / 'upstream'
         self.source.mkdir()
-        for name in ('bijux-makes', 'bijux-makes-rs', 'bijux-checks', 'bijux-gh'):
+        for name in ('bijux-ci', 'bijux-makes', 'bijux-makes-rs', 'bijux-checks', 'bijux-gh'):
             path = self.source / 'shared' / name
             path.mkdir(parents=True)
             (path / 'marker.txt').write_text('accepted bytes\n')
         self.git(self.source, 'init', '-q')
         self.git(self.source, 'config', 'user.email', 'bijux@example.invalid')
         self.git(self.source, 'config', 'user.name', 'Bijux tests')
+        (self.source / 'shared/bijux-checks/bijux-std-checks.yml').write_bytes((ROOT / 'shared/bijux-checks/bijux-std-checks.yml').read_bytes())
         self.git(self.source, 'add', 'shared')
         self.git(self.source, 'commit', '-qm', 'test(std): define exact source')
         self.sha = self.git(self.source, 'rev-parse', 'HEAD').stdout.strip()
@@ -56,6 +57,27 @@ class ExactSourceRefreshTests(unittest.TestCase):
         return {p.relative_to(self.consumer).as_posix(): p.read_bytes()
                 for tree in (self.consumer / '.bijux/shared', self.consumer / 'shared')
                 for p in tree.rglob('*') if p.is_file()}
+
+    def test_older_inventory_acquires_new_common_dependency_in_one_refresh(self):
+        older=self.base/'older-checks.yml'
+        older.write_text(CONFIG.read_text().replace('  - shared/bijux-ci\n','').replace('    - shared/bijux-ci\n',''))
+        result=self.refresh(BIJUX_STD_CONFIG=str(older))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertTrue((self.consumer/'.bijux/shared/bijux-ci/marker.txt').is_file())
+        manifest=(self.consumer/'.bijux/shared/shared-dir-sha256.txt').read_text()
+        self.assertIn(' shared/bijux-ci\n',manifest)
+        self.assertIn('shared/bijux-ci',(self.consumer/'.bijux/shared/bijux-checks/bijux-std-checks.yml').read_text())
+
+    def test_missing_remote_inventory_preserves_all_consumer_inputs(self):
+        (self.source/'shared/bijux-checks/bijux-std-checks.yml').unlink()
+        self.git(self.source,'add','shared/bijux-checks/bijux-std-checks.yml')
+        self.git(self.source,'commit','-qm','test(std): omit required capability inventory')
+        source=self.git(self.source,'rev-parse','HEAD').stdout.strip()
+        before=self.managed_snapshot()
+        result=self.refresh(BIJUX_STD_REF=source)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('capability inventory',result.stderr)
+        self.assertEqual(self.managed_snapshot(),before)
 
     def test_unavailable_exact_sha_fails_without_head_substitution_or_mutation(self):
         before = self.managed_snapshot()

@@ -25,10 +25,11 @@ class GitLabSourceAcquisitionTests(unittest.TestCase):
         self.git(self.source, 'init', '-q')
         self.git(self.source, 'config', 'user.email', 'bijux@example.invalid')
         self.git(self.source, 'config', 'user.name', 'Bijux tests')
-        for name in ('bijux-checks', 'bijux-gh', 'bijux-makes'):
+        for name in ('bijux-ci', 'bijux-checks', 'bijux-gh', 'bijux-makes'):
             tree = self.source / 'shared' / name
             tree.mkdir(parents=True)
             (tree / 'marker.txt').write_text('fetched source bytes\n')
+        (self.source / 'shared/bijux-checks/bijux-std-checks.yml').write_bytes((ROOT / 'shared/bijux-checks/bijux-std-checks.yml').read_bytes())
         self.git(self.source, 'add', 'shared')
         self.git(self.source, 'commit', '-qm', 'test(std): define canonical acquisition fixture')
         self.sha = self.git(self.source, 'rev-parse', 'HEAD').stdout.strip()
