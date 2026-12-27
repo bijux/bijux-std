@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#404](https://github.com/bijux/bijux-std/pull/404) — Source-owned renderer budgets in mirror admission
+
+- Forward the accepted renderer operation set into mirror publication's physical-job qualifier, matching the owning collector's existing strict 300-second renderer allowance.
+- Retain strict 180-second limits for other frontend owners and verify the publication snapshot against the real failing duration and both boundaries.
+- Refresh the owning GitLab shared-directory digest; CI limits, permissions, runtime and producer policy remain unchanged.
+
 ### [#403](https://github.com/bijux/bijux-std/pull/403) — Manual IaC infrastructure validation contract
 
 - Admit `workflow_dispatch` alongside `pull_request` for IaC's three infrastructure validation contexts, retaining exact workflow source and GitHub Actions identity requirements.
