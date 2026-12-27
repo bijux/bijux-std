@@ -150,6 +150,88 @@ requires-python = ">=3.8"
 
         self.assertEqual(self.validate(), [])
 
+    def test_bound_intersection_is_independent_of_clause_order(self) -> None:
+        first = self.module.parse_envelope(
+            ">=0.13,>=0.14,<1.0,<0.90", field="control"
+        )
+        second = self.module.parse_envelope(
+            "<0.90,<1.0,>=0.14,>=0.13", field="control"
+        )
+        self.assertEqual(first, second)
+        self.assertEqual(first.lower, self.module.Version.parse("0.14"))
+        self.assertEqual(first.upper, self.module.Version.parse("0.90"))
+
+    def test_empty_intersections_and_excluded_only_version_are_refused(self) -> None:
+        for value in (">=4,<3", ">=3,<3", ">=1,<1.0.0.1,!=1", ">=1,<1.0.0.2,!=1,!=1.0.0.1"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "empty"):
+                self.module.parse_envelope(value, field="control")
+
+    def test_exclusions_are_represented_and_numeric_aliases_compare_equally(self) -> None:
+        value = self.module.parse_envelope(
+            ">=0.2,<1,!=0.3,!=0.4.0", field="control"
+        )
+        self.assertFalse(value.contains(self.module.Version.parse("0.3.0.0")))
+        self.assertFalse(value.contains(self.module.Version.parse("0.4")))
+        self.assertTrue(value.contains(self.module.Version.parse("0.5")))
+
+    def test_unsupported_clauses_refuse_instead_of_disappearing(self) -> None:
+        for clause in ("~=0.3", ">0.3", "<=0.8", "==0.3", "!=0.3.*", "<1; python_version > '3'",
+                       ">=0.3rc1", ">=0.3.0.0.1", "", ">=0. 3", "@ https://example.org/ruff"):
+            with self.subTest(clause=clause), self.assertRaisesRegex(ValueError, "unsupported"):
+                self.module.parse_envelope(f">=0.2,<1,{clause}", field="control")
+
+    def test_project_prose_and_tool_configuration_are_not_requirements(self) -> None:
+        path = self.fixture / "pyproject.toml"
+        path.write_text(path.read_text() + '\ndescription = "ruff is useful"\n'
+                        '\n[tool.example]\nmessage = "pytest>=100,<200"\n')
+        self.assertEqual(self.validate(), [])
+
+    def test_top_level_dependency_groups_and_included_groups_are_checked(self) -> None:
+        path = self.fixture / "pyproject.toml"
+        path.write_text(path.read_text() + (
+            '\n[dependency-groups]\n'
+            'dev = [{include-group = "quality"}]\n'
+            'quality = ["ruff>=0.13,<0.90,!=0.14"]\n'
+        ))
+        self.assertEqual(self.validate(), [])
+        path.write_text(path.read_text().replace(">=0.13,<0.90,!=0.14", ">=0.1,<1"))
+        self.assertTrue(any("outside" in error and "ruff" in error for error in self.validate()))
+
+    def test_group_cycles_missing_references_and_malformed_entries_refuse(self) -> None:
+        path = self.fixture / "pyproject.toml"
+        original = path.read_text()
+        cases = (
+            ('dev = [{include-group = "dev"}]', "cycle"),
+            ('dev = [{include-group = "other"}]\nother = [{include-group = "dev"}]', "cycle"),
+            ('dev = [{include-group = "missing"}]', "unknown"),
+            ('dev = [{other = "ruff>=0.13,<1"}]', "malformed"),
+            ('dev = [42]', "malformed"),
+            ('dev = [">=0.13"]', "malformed"),
+            ('dev = "ruff>=0.13,<1"', "array"),
+        )
+        for declaration, diagnostic in cases:
+            with self.subTest(declaration=declaration):
+                path.write_text(original + f"\n[dependency-groups]\n{declaration}\n")
+                self.assertTrue(any(diagnostic in error for error in self.validate()))
+
+    def test_governed_markers_extras_and_malformed_named_declarations(self) -> None:
+        path = self.fixture / "pyproject.toml"
+        original = path.read_text()
+        for requirement in ('ruff>=0.13,<1; python_version >= "3.11"', "ruff[cli]>=0.13,<1", "ruff???"):
+            with self.subTest(requirement=requirement):
+                path.write_text(original.replace("dependencies = []", f"dependencies = [{requirement!r}]"))
+                errors = self.validate()
+                if "[cli]" in requirement:
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(any("unsupported" in error for error in errors))
+
+    def test_groups_without_project_metadata_are_still_checked(self) -> None:
+        (self.fixture / "pyproject.toml").write_text(
+            '[dependency-groups]\ndev = ["pytest>=100,<200"]\n'
+        )
+        self.assertTrue(any("pytest" in error for error in self.validate()))
+
 
 if __name__ == "__main__":
     unittest.main()
