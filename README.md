@@ -96,7 +96,7 @@ An owner consolidates supported dependency changes into a locally qualified
 human PR before normal merging. The former automatic merge workflow is a
 manual explanation of this policy and grants no merge authority.
 
-The governed repositories except Masterclass declare
+The governed repositories except Masterclass and Ontology declare
 `main_verification: accepted-pull-request`; their
 normal PR merge does not repeat the same complete verification on a main push.
 GitHub updates its dependency graph from supported manifests and lockfiles.
@@ -104,13 +104,68 @@ Manual publication verifies the exact human PR that produced current main,
 its normal merge parents, and latest required Actions checks including owner
 approval. An older successful PR cannot authorize a different main revision.
 
-Masterclass declares `main_verification: existing-events`. Its bounded bot-policy
+Masterclass and Ontology declare `main_verification: existing-events`; Ontology
+retains its repository-owned product verification events. Masterclass’s bounded bot-policy
 promotion retains the accepted runtime pin and documentation/program execution
 bytes, while recording a separate exact accepted execution-policy SHA in
 `.github/standards/dependency-notification-source.json`. The source-owned
 Masterclass verifier admits only that fixed baseline composition. Its governance
 source selector reads the explicit policy authority; product and documentation
 jobs keep their existing payloads and events.
+
+## Foundation authority candidates
+
+The reviewed repository profiles contain a closed `foundation_authority` schema
+for Std and IaC. Its default remains `gitlab-owned`. The `github-qualification`,
+`frozen` and `github-owned` profiles describe prospective states; selecting a
+candidate never records observed ownership, activates a writer, enables Actions,
+or makes a candidate check required. The frozen state has no integration or
+publication writer. Each identity includes its provider, host, exact project or
+repository ID and path; personal GitLab mirrors remain nonexecuting. Canonical
+GitLab projects retain their identities and become nonexecuting only in the
+prospective frozen or GitHub-owned states.
+
+Generate each foundation separately into a fresh directory under `artifacts/`:
+
+```sh
+python3 .github/scripts/render_repo_configs.py \
+  --repo bijux-std --foundation-candidate github-qualification \
+  --candidate-source-sha "$(git rev-parse HEAD)" \
+  --candidate-output artifacts/foundation-authority/std-qualification
+python3 .github/scripts/render_repo_configs.py \
+  --repo bijux-iac --foundation-candidate github-owned \
+  --candidate-source-sha "$(git rev-parse HEAD)" \
+  --candidate-output artifacts/foundation-authority/iac-ownership
+```
+
+The owning generator verifies complete source inputs and all 14 default
+projections, including managed membership, absent paths and executable modes.
+Only `candidate.json` describes the selected foundation's prospective change.
+Other repositories, including both documentation hubs, keep exactly the same
+projection as this source's default. The output neither refreshes consumers nor
+advances their pins. Changes to global contract, generator, source-snapshot and
+checksum metadata are separate from unchanged default workflow and configuration
+payloads; a downstream standards refresh would still carry that metadata.
+
+A candidate's contract schema and canonical JSON SHA-256 digest bind at consumption
+to an independently fetched, clean, exact accepted GitHub Std commit. The SHA is
+supplied to the projection, avoiding a self-reference in authored contract bytes.
+A candidate receipt labels acceptance unverified: configured transport identity,
+recognized checkout layout and an App-published immutable GitHub snapshot do not
+establish development authority or live qualification. Native candidate contexts
+expect GitHub Actions App `15368`; current GitLab publication uses App `5768636`.
+Workflow declarations record source ownership, runtime path, event population and
+source-ref meaning without claiming those jobs have qualified.
+
+A protected handover requires fresh qualified review, producer and provider
+readback evidence, a zero-writer frozen interval, controller continuity and
+verified cutover and rollback. Std precedes IaC; an IaC-only preview grants no
+exception. IaC retains `common` and `gitlab` runtime capabilities while the mixed
+provider dependency remains unresolved. The current GitLab publisher requires
+Actions disabled, so enabling Actions while relying on that publisher is not a
+valid qualification rehearsal. Rollback needs fresh evidence through another
+frozen interval; a profile edit cannot restore an old writer. Retain all historical
+projects, refs, tags, protections and review evidence throughout.
 
 ## System Model
 

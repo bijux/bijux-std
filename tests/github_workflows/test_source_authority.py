@@ -125,6 +125,48 @@ class WorkflowSourceAuthorityTests(unittest.TestCase):
             with mock.patch('subprocess.run', side_effect=execute), self.assertRaisesRegex(RuntimeError, 'missing exact source'):
                 owned.admit_source(root, target, 'bijux-atlas', sha)
 
+    def test_configured_origin_cardinality_is_checked_before_the_fetch_guard(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            target = Path(workspace) / 'product'
+            root, owned, sha, git = committed_fixture(target / 'artifacts/cache')
+            tracked_product_pin(target, sha)
+            git('config', '--add', 'remote.origin.url', 'https://github.com/bijux/bijux-std.git')
+            real = subprocess.run
+            def execute(command, **kwargs):
+                if command[0] == 'bash':
+                    return subprocess.CompletedProcess(command, 0, '', '')
+                return real(command, **kwargs)
+            with mock.patch('subprocess.run', side_effect=execute):
+                with self.assertRaisesRegex(ValueError, 'one configured origin'):
+                    owned.admit_source(root, target, 'bijux-atlas', sha)
+
+    def test_transport_rewriting_cannot_change_or_disclose_the_configured_authority(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            target = Path(workspace) / 'product'
+            root, owned, sha, git = committed_fixture(target / 'artifacts/cache')
+            tracked_product_pin(target, sha)
+            git('config', 'url.https://fixture:transport@github.com/.insteadOf', 'https://github.com/')
+            real = subprocess.run
+            guards = []
+            def execute(command, **kwargs):
+                if command[0] == 'bash':
+                    guards.append(kwargs['env']['BIJUX_STD_GIT_URL'])
+                    return subprocess.CompletedProcess(command, 0, '', '')
+                return real(command, **kwargs)
+            with mock.patch('subprocess.run', side_effect=execute):
+                authority = owned.admit_source(root, target, 'bijux-atlas', sha)
+            self.assertEqual(authority['origin'], 'https://github.com/bijux/bijux-std.git')
+            self.assertEqual(guards, ['https://github.com/bijux/bijux-std.git'])
+            self.assertNotIn('transport@', str(authority))
+
+    def test_symlinked_source_cannot_be_admitted_by_resolving_away_its_alias(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            root, owned, sha, _ = committed_fixture(workspace)
+            alias = root.parent / 'source-alias'
+            alias.symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                owned.admit_source(alias, root, 'bijux-std', sha, candidate=True)
+
 
 if __name__ == '__main__':
     unittest.main()

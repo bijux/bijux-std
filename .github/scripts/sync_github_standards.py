@@ -83,6 +83,7 @@ BASE_FILE_MAPPINGS: list[tuple[str, str]] = [
     (".github/rulesets/main-branch-protection.json", ".github/rulesets/main-branch-protection.json"),
     (".github/scripts/workflow_execution/__init__.py", ".github/scripts/workflow_execution/__init__.py"),
     (".github/scripts/workflow_execution/source_loading.py", ".github/scripts/workflow_execution/source_loading.py"),
+    (".github/scripts/workflow_execution/foundation_authority.py", ".github/scripts/workflow_execution/foundation_authority.py"),
     (".github/scripts/workflow_execution/schema.py", ".github/scripts/workflow_execution/schema.py"),
     (".github/scripts/workflow_execution/docs_routing.py", ".github/scripts/workflow_execution/docs_routing.py"),
     (".github/scripts/workflow_execution/yaml_io.py", ".github/scripts/workflow_execution/yaml_io.py"),

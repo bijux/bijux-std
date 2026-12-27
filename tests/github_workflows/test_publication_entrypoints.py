@@ -99,5 +99,68 @@ class ControllerPublicationTests(unittest.TestCase):
             {"uses": "actions/upload-artifact@immutable"}, {"run": "cargo publish --dry-run"}]}}}}, self.policy())
 
 
+class PublicationFilenameTests(unittest.TestCase):
+    def policy(self):
+        return {'schema': 1, 'publication_entrypoints': {
+            'deploy-docs': {'mode': 'manual-only', 'controller': 'iac'},
+        }}
+
+    def publisher(self):
+        source = {'name': 'documentation publication',
+                  'on': {'workflow_dispatch': None, 'workflow_call': None},
+                  'permissions': {'contents': 'read'},
+                  'jobs': {
+                      'build': {'runs-on': 'ubuntu-latest', 'steps': [{'run': 'make docs-build'}]},
+                      'deploy': {'runs-on': 'ubuntu-latest', 'needs': 'build',
+                                 'permissions': {'pages': 'write', 'id-token': 'write'},
+                                 'steps': [{'uses': 'actions/deploy-pages@' + 'a' * 40}]},
+                  }}
+        return MODULE.project_publication_entrypoints('deploy-docs', source, self.policy())
+
+    def test_both_extensions_admit_the_real_publisher_with_owned_admission_dependency(self):
+        publisher = self.publisher()
+        original = copy.deepcopy(publisher)
+        for extension in ('yml', 'yaml'):
+            with self.subTest(extension=extension):
+                MODULE.validate_publication_calls({f'.github/workflows/deploy-docs.{extension}': publisher}, self.policy())
+                self.assertEqual(publisher['jobs']['deploy']['needs'], ['publication_admission', 'build'])
+                self.assertEqual(publisher['jobs']['publication_admission']['permissions'], {'contents': 'read', 'checks': 'read'})
+                self.assertEqual(set(publisher['on']), {'workflow_dispatch'})
+                self.assertEqual(MODULE.project_publication_entrypoints('deploy-docs', publisher, self.policy()), publisher)
+                self.assertEqual(publisher, original)
+
+    def test_both_extensions_reject_local_and_remote_manual_reusable_calls(self):
+        for extension in ('yml', 'yaml'):
+            for prefix in ('./', 'bijux/bijux-std/'):
+                for suffix in ('', '@main', '@' + 'a' * 40):
+                    with self.subTest(extension=extension, prefix=prefix, suffix=suffix):
+                        caller = {'on': {'push': None}, 'jobs': {'publish': {
+                            'uses': f'{prefix}.github/workflows/deploy-docs.{extension}{suffix}'}}}
+                        with self.assertRaisesRegex(ValueError, 'manual-only publication'):
+                            MODULE.validate_publication_calls({'.github/workflows/ci.yaml': caller}, self.policy())
+
+    def test_duplicate_canonical_filename_identity_is_rejected_across_extensions(self):
+        publisher = self.publisher()
+        documents = {f'.github/workflows/deploy-docs.{extension}': publisher for extension in ('yml', 'yaml')}
+        with self.assertRaisesRegex(ValueError, 'duplicate canonical publication'):
+            MODULE.validate_publication_calls(documents, self.policy())
+        with self.assertRaisesRegex(ValueError, 'duplicate canonical publication'):
+            MODULE.validate_publication_calls({'.github/workflows/deploy-docs.yml': publisher,
+                                               'another/deploy-docs.yml': publisher}, self.policy())
+
+    def test_yaml_extension_does_not_admit_renamed_automatic_or_changed_admission(self):
+        publisher = self.publisher()
+        with self.assertRaisesRegex(ValueError, 'renamed publisher'):
+            MODULE.validate_publication_calls({'.github/workflows/shipping.yaml': publisher}, self.policy())
+        for mutation in ('automatic-event', 'changed-admission'):
+            changed = copy.deepcopy(publisher)
+            if mutation == 'automatic-event':
+                changed['on']['push'] = None
+            else:
+                changed['jobs']['publication_admission']['permissions']['contents'] = 'write'
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                MODULE.project_publication_entrypoints('deploy-docs', changed, self.policy())
+
+
 if __name__ == "__main__":
     unittest.main()
