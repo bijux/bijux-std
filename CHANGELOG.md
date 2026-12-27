@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#406](https://github.com/bijux/bijux-std/pull/406) — Typed and reproducible archive releases
+
+- Resolve typed archive publication matrices and preserve explicit per-package false precedence for the latest alias.
+- Verify the approved Linux AMD64 ORAS archive and executable identities before extraction or execution, including cached bytes.
+- Normalize the exact described staged payload while preserving executable intent, archive pull filenames, media types and GHCR destinations.
+- Add configuration, corruption, cache, census and extraction controls plus required native Linux/local OCI qualification; publication, provider settings and downstream adoption remain separately controlled.
+
 ### [#404](https://github.com/bijux/bijux-std/pull/404) — Source-owned renderer budgets in mirror admission
 
 - Forward the accepted renderer operation set into mirror publication's physical-job qualifier, matching the owning collector's existing strict 300-second renderer allowance.
