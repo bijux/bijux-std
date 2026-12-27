@@ -70,6 +70,10 @@ DEFAULT_REPOS = [
 ]
 
 BASE_FILE_MAPPINGS: list[tuple[str, str]] = [
+    ("shared/bijux-gh/scripts/archive_release/configuration.py", ".bijux/shared/bijux-gh/scripts/archive_release/configuration.py"),
+    ("shared/bijux-gh/scripts/archive_release/tool.py", ".bijux/shared/bijux-gh/scripts/archive_release/tool.py"),
+    ("shared/bijux-gh/scripts/archive_release/payload.py", ".bijux/shared/bijux-gh/scripts/archive_release/payload.py"),
+    ("shared/bijux-gh/scripts/archive_release/oras.lock.json", ".bijux/shared/bijux-gh/scripts/archive_release/oras.lock.json"),
     ("shared/bijux-gh/scripts/npm_release.py", ".bijux/shared/bijux-gh/scripts/npm_release.py"),
     ("shared/bijux-gh/scripts/publication_admission.py", ".bijux/shared/bijux-gh/scripts/publication_admission.py"),
     (".github/CODEOWNERS", ".github/CODEOWNERS"),

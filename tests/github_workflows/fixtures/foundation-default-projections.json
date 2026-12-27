@@ -283,5 +283,28 @@
       ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
       ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
     }
+  },
+  "archive_release_contract": {
+    "bijux-atlas": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    },
+    "bijux-canon": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    },
+    "bijux-core": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    },
+    "bijux-phylogenetics": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    },
+    "bijux-pollenomics": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    },
+    "bijux-proteomics": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    },
+    "bijux-gnss": {
+      ".github/workflows/release-ghcr.yml": "dbbd3605f26d928eb9fbca38914c418e5b9790d35f848f0a5019df4685df56c6"
+    }
   }
 }
