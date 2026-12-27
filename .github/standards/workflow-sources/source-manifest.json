@@ -296,6 +296,22 @@
       "executable": false,
       "type": "regular"
     },
+    "shared/bijux-ci/bijux_ci/provenance/README.md": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-ci/bijux_ci/provenance/__init__.py": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-ci/bijux_ci/provenance/attestation.py": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-ci/bijux_ci/provenance/closure.py": {
+      "executable": false,
+      "type": "regular"
+    },
     "shared/bijux-ci/bijux_ci/runtime/README.md": {
       "executable": false,
       "type": "regular"
@@ -458,6 +474,10 @@
     "shared/bijux-ci/bijux_ci/execution/commands.py": "7125bb1ddd099cdc9ec61e0f0a66ee8b2739da52b2f5675ed9d0fd094c63c7ba",
     "shared/bijux-ci/bijux_ci/execution/environment.py": "f3151262eab29c6dadb695f1227fb886f59a9bf46febc69e1cc5b8b3177164fb",
     "shared/bijux-ci/bijux_ci/execution/graph.py": "71e6cb51bee50e262886c235973c0041ecaf164b69713102d2c42e3cee78f7ce",
+    "shared/bijux-ci/bijux_ci/provenance/README.md": "d6dd4302282702ef8e240b58a9770c4abdfa3e8a2d79502a92dcaf8c9ab0bf3c",
+    "shared/bijux-ci/bijux_ci/provenance/__init__.py": "6b8c754838fc97a99b92f3af59195ff76fe4526ca81b9c53b904dab379df86e1",
+    "shared/bijux-ci/bijux_ci/provenance/attestation.py": "f56e3399e2b34e4f7dacc05946cae66f5e27da8087cb54ac37942341783a1dbb",
+    "shared/bijux-ci/bijux_ci/provenance/closure.py": "6001a0c246606a3014406f2733b40f6c70eb7e1a4142f440074a9538a13d75ca",
     "shared/bijux-ci/bijux_ci/runtime/README.md": "e995b9c9938785484050d3410e50298590314c93b569034348a20adc7c79d45e",
     "shared/bijux-ci/bijux_ci/runtime/__init__.py": "2811152389b5f697f74a36d498f68a76125f6f16c2786a4d360d889b5cf51ed4",
     "shared/bijux-ci/bijux_ci/runtime/bootstrap.py": "88a205fc49228cf9476096f779d6f188fa7aa55aadc5d236e109a2ef8db556b1",
