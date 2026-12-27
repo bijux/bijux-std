@@ -31,11 +31,24 @@ SPEC.loader.exec_module(MODULE)
 
 
 class SyncGithubStandardsTests(unittest.TestCase):
+    def checkout(self, root, repository):
+        root.mkdir(parents=True, exist_ok=True)
+        for arguments in (("init", "-q", "-b", "main"), ("config", "user.name", "Bijux fixture"),
+                          ("config", "user.email", "bijux@example.invalid"),
+                          ("remote", "add", "origin", f"https://github.com/bijux/{repository}.git"),
+                          ("add", "--all"), ("commit", "--allow-empty", "-qm", "test(std): define managed checkout")):
+            subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)
+
+    def commit_projection(self, root):
+        subprocess.run(["git", "-C", str(root), "add", "--all"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(root), "commit", "-qm", "test(std): retain generated projection"], check=True, capture_output=True)
+
     def test_first_node_consumer_renders_checksums_and_complete_projection_idempotently(self):
         owner=SCRIPT_PATH.parents[2]/'artifacts/tests/node-adoption'
         owner.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=owner) as directory:
             target=Path(directory)/'owned-checkout'
+            self.checkout(target, 'bijux-ro-crate-node')
             manifest=MODULE.load_manifest()
             environment=dict(os.environ,BIJUX_REPOSITORY_PATH_BIJUX_RO_CRATE_NODE=str(target),
                              BIJUX_STD_REPO=str(MODULE.STD_REPO),PYTHONDONTWRITEBYTECODE='1')
@@ -44,23 +57,24 @@ class SyncGithubStandardsTests(unittest.TestCase):
                     MODULE.sync_repo_files('bijux-ro-crate-node',manifest)
                 subprocess.run([sys.executable,str(SCRIPT_PATH.with_name('render_repo_configs.py')),
                                 '--repo','bijux-ro-crate-node'],env=environment,check=True,capture_output=True)
-                MODULE.refresh_shared_checksums(target)
-                MODULE.verify_shared_checksums(target)
+                MODULE.refresh_shared_checksums(target, 'bijux-ro-crate-node')
+                MODULE.verify_shared_checksums(target, 'bijux-ro-crate-node')
                 MODULE.WORKFLOW_EXECUTION.verify_projection(MODULE.STD_REPO,target,'bijux-ro-crate-node')
             generate()
             checksum=target/'.github/bijux-std-shared.sha256'
             self.assertNotIn('  .github/workflows/deploy-docs.yml',checksum.read_text())
             self.assertFalse((target/'.github/workflows/deploy-docs.yml').exists())
             self.assertIn('  .github/workflows/release-npm.yml',checksum.read_text())
-            before={p.relative_to(target):p.read_bytes() for p in target.rglob('*') if p.is_file()}
+            self.commit_projection(target)
+            before={p.relative_to(target):p.read_bytes() for p in target.rglob('*') if p.is_file() and '.git' not in p.relative_to(target).parts}
             generate()
-            self.assertEqual(before,{p.relative_to(target):p.read_bytes() for p in target.rglob('*') if p.is_file()})
+            self.assertEqual(before,{p.relative_to(target):p.read_bytes() for p in target.rglob('*') if p.is_file() and '.git' not in p.relative_to(target).parts})
             # Disabled destinations are explicit; an active or unrelated missing
             # managed file still fails without rewriting its checksum manifest.
             for relative in ['.github/CODEOWNERS','.github/workflows/release-npm.yml']:
                 path=target/relative;original=path.read_bytes();receipt=checksum.read_bytes();path.unlink()
                 with self.subTest(relative=relative),self.assertRaises(FileNotFoundError):
-                    MODULE.refresh_shared_checksums(target)
+                    MODULE.refresh_shared_checksums(target, 'bijux-ro-crate-node')
                 self.assertEqual(checksum.read_bytes(),receipt)
                 path.write_bytes(original)
 
@@ -81,10 +95,15 @@ class SyncGithubStandardsTests(unittest.TestCase):
                 marker=target/'shared/bijux-gh/owned.txt'
                 marker.parent.mkdir(parents=True)
                 marker.write_text('repository-owned source')
+                self.checkout(target, name)
                 with mock.patch.object(MODULE,'resolve_repository_checkout',return_value=target):
-                    MODULE.copy_repo_files(name,MODULE.find_repo_config(manifest,name),manifest)
-                self.assertEqual(marker.exists(),preserved)
-                if preserved:self.assertEqual(marker.read_text(),'repository-owned source')
+                    if preserved:
+                        MODULE.copy_repo_files(name,MODULE.find_repo_config(manifest,name),manifest)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'mixed-ownership legacy tree'):
+                            MODULE.copy_repo_files(name,MODULE.find_repo_config(manifest,name),manifest)
+                self.assertTrue(marker.exists())
+                self.assertEqual(marker.read_text(),'repository-owned source')
 
     def test_source_capture_failure_refuses_before_any_managed_copy(self) -> None:
         manifest = copy.deepcopy(MODULE.load_manifest())
@@ -103,6 +122,7 @@ class SyncGithubStandardsTests(unittest.TestCase):
         expected = MODULE.WORKFLOW_EXECUTION.capture_sources(MODULE.STD_REPO)
         with tempfile.TemporaryDirectory() as workspace:
             root = Path(workspace)
+            self.checkout(root, 'bijux-atlas')
             with mock.patch.object(MODULE, "resolve_repository_checkout", return_value=root):
                 MODULE.copy_repo_files("bijux-atlas", repo, manifest)
             for relative, body in expected.items():
@@ -115,6 +135,7 @@ class SyncGithubStandardsTests(unittest.TestCase):
         repo["workflow_execution_policy"] = {"schema": 1, "dependency_pull_requests": "skip-managed-jobs"}
         with tempfile.TemporaryDirectory() as workspace:
             destination = Path(workspace)
+            self.checkout(destination, 'bijux-atlas')
             with mock.patch.object(MODULE, "resolve_repository_checkout", return_value=destination):
                 MODULE.copy_repo_files("bijux-atlas", repo, manifest)
             qualified = []
@@ -169,6 +190,7 @@ class SyncGithubStandardsTests(unittest.TestCase):
         }}
         with tempfile.TemporaryDirectory() as workspace:
             destination = Path(workspace)
+            self.checkout(destination, 'bijux-atlas')
             with mock.patch.object(MODULE, "resolve_repository_checkout", return_value=destination):
                 MODULE.copy_repo_files("bijux-atlas", repo, manifest)
             source = MODULE.WORKFLOW_EXECUTION.parse_workflow(
@@ -232,6 +254,7 @@ class SyncGithubStandardsTests(unittest.TestCase):
                 checksum.write_text(f"{digest}  .github/scripts/{'other.py' if state == 'unowned' else 'workflow_execution.py'}\n")
                 if state == "modified":
                     helper.write_text("preserve user change\n")
+                self.checkout(target, 'bijux-atlas')
                 before = {p.relative_to(target).as_posix(): p.read_bytes() for p in target.rglob("*") if p.is_file()}
                 with mock.patch.object(MODULE, "resolve_repository_checkout", return_value=target):
                     if state == "owned":
@@ -308,6 +331,7 @@ class SyncGithubStandardsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as workspace:
             target = Path(workspace) / "bijux-atlas"
             target.mkdir()
+            self.checkout(target, 'bijux-atlas')
             with mock.patch.object(MODULE, "resolve_repository_checkout", return_value=target):
                 MODULE.copy_repo_files("bijux-atlas", repo, manifest)
             main_push = []
@@ -401,8 +425,15 @@ class SyncGithubStandardsTests(unittest.TestCase):
     def test_refresh_shared_checksums_binds_repository_rendered_files(self) -> None:
         with tempfile.TemporaryDirectory() as checkout:
             root = Path(checkout)
+            self.checkout(root, 'bijux-atlas')
+            manifest = MODULE.load_manifest()
+            with mock.patch.object(MODULE, 'resolve_repository_checkout', return_value=root):
+                MODULE.sync_repo_files('bijux-atlas', manifest)
+            renderer = MODULE.WORKFLOW_EXECUTION.source_loading.load_script(
+                SCRIPT_PATH.with_name('render_repo_configs.py'), 'bijux_checksum_renderer')
+            renderer.resolve_repository_checkout = lambda name: root
+            renderer.render_repo('bijux-atlas', manifest)
             managed = root / ".github/required-status-checks.md"
-            managed.parent.mkdir(parents=True)
             managed.write_text("repository-specific\n", encoding="utf-8")
             checksum = root / ".github/bijux-std-shared.sha256"
             checksum.write_text(
@@ -410,14 +441,11 @@ class SyncGithubStandardsTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            MODULE.refresh_shared_checksums(root)
+            MODULE.refresh_shared_checksums(root, 'bijux-atlas')
 
             expected = hashlib.sha256(managed.read_bytes()).hexdigest()
-            self.assertEqual(
-                checksum.read_text(encoding="utf-8"),
-                f"{expected}  .github/required-status-checks.md\n",
-            )
-            MODULE.verify_shared_checksums(root)
+            self.assertIn(f"{expected}  .github/required-status-checks.md\n", checksum.read_text())
+            MODULE.verify_shared_checksums(root, 'bijux-atlas')
 
 
 if __name__ == "__main__":

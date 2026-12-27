@@ -306,9 +306,11 @@ def find_repo_config(manifest: dict, repo_name: str) -> dict:
 
 def write_if_needed(path: Path, content: str) -> None:
     if path.exists() and path.read_text(encoding="utf-8") == content:
+        path.chmod(0o644)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
+    path.chmod(0o644)
 
 
 def remove_if_generated(path: Path) -> None:

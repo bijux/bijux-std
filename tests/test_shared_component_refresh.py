@@ -87,6 +87,119 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         return result
 
+    def assert_hidden_index_input_preserved(self, flag, relative, **values):
+        path = self.consumer / relative
+        self.git(self.consumer, "update-index", flag, "--", relative)
+        path.write_bytes(b"private edited component\n")
+        before_index = (self.consumer / ".git/index").read_bytes()
+        before_flags = self.git(self.consumer, "ls-files", "-v", "--", relative).stdout
+        before = self.snapshot()
+        result = self.refresh(**values)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("index", result.stderr)
+        self.assertEqual(path.read_bytes(), b"private edited component\n")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
+        self.assertEqual(self.git(self.consumer, "ls-files", "-v", "--", relative).stdout, before_flags)
+
+    def test_assume_unchanged_selected_component_is_refused(self):
+        self.assert_hidden_index_input_preserved("--assume-unchanged", ".bijux/shared/bijux-gh/contract.txt")
+
+    def test_skip_worktree_selected_component_is_refused(self):
+        self.assert_hidden_index_input_preserved("--skip-worktree", ".bijux/shared/bijux-gh/contract.txt")
+
+    def test_assume_unchanged_pruned_component_is_refused(self):
+        self.assert_hidden_index_input_preserved("--assume-unchanged", ".bijux/shared/bijux-docs/contract.txt",
+                                                 BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
+
+    def test_skip_worktree_manifest_is_refused(self):
+        self.assert_hidden_index_input_preserved("--skip-worktree", ".bijux/shared/shared-dir-sha256.txt")
+
+    def test_hidden_legacy_component_is_refused(self):
+        legacy = self.consumer / "shared/bijux-gh"
+        shutil.copytree(self.consumer / ".bijux/shared/bijux-gh", legacy)
+        self.git(self.consumer, "add", "--", "shared")
+        self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
+        self.assert_hidden_index_input_preserved("--assume-unchanged", "shared/bijux-gh/contract.txt")
+
+    def assert_hidden_executable_input_preserved(self, relative, **values):
+        path = self.consumer / relative
+        self.assertEqual(path.stat().st_mode & 0o111, 0)
+        self.git(self.consumer, "config", "core.filemode", "false")
+        path.chmod(0o755)
+        self.assertEqual(self.git(self.consumer, "status", "--porcelain").stdout, "")
+        before = self.snapshot()
+        before_mode = path.stat().st_mode
+        before_index = (self.consumer / ".git/index").read_bytes()
+        before_config = (self.consumer / ".git/config").read_bytes()
+        result = self.refresh(**values)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("core.filemode", result.stderr)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(path.stat().st_mode, before_mode)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
+        self.assertEqual((self.consumer / ".git/config").read_bytes(), before_config)
+
+    def test_hidden_selected_executable_mode_refuses_before_replacement(self):
+        self.assert_hidden_executable_input_preserved(".bijux/shared/bijux-gh/contract.txt")
+
+    def test_hidden_pruned_executable_mode_refuses_before_removal(self):
+        self.assert_hidden_executable_input_preserved(".bijux/shared/bijux-docs/contract.txt",
+                                                     BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
+
+    def test_hidden_legacy_executable_mode_refuses_before_removal(self):
+        shutil.copytree(self.consumer / ".bijux/shared/bijux-gh", self.consumer / "shared/bijux-gh")
+        self.git(self.consumer, "add", "--", "shared")
+        self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
+        self.assert_hidden_executable_input_preserved("shared/bijux-gh/contract.txt")
+
+    def test_configured_filesystem_monitor_is_not_executed(self):
+        sentinel = self.base / "monitor-ran"
+        monitor = self.base / "monitor.sh"
+        monitor.write_text("#!/bin/sh\nprintf ran > '" + str(sentinel) + "'\n")
+        monitor.chmod(0o755)
+        self.git(self.consumer, "config", "core.fsmonitor", str(monitor))
+        before = self.snapshot()
+        before_index = (self.consumer / ".git/index").read_bytes()
+        result = self.refresh()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("index", result.stderr)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
+
+    def assert_ignored_refresh_input_preserved(self, name, *, legacy=False, **values):
+        root = self.consumer / ("shared" if legacy else ".bijux/shared") / name
+        if legacy:
+            shutil.copytree(self.consumer / ".bijux/shared" / name, root)
+            self.git(self.consumer, "add", "--", "shared")
+            self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
+        (self.consumer / ".git/info/exclude").write_text("*.cache\n")
+        path = root / "local.cache"
+        path.write_bytes(b"preserve ignored component input\n")
+        self.assertEqual(self.git(self.consumer, "status", "--porcelain").stdout, "")
+        def tree(directory):
+            return {p.relative_to(directory).as_posix(): (p.lstat().st_mode, p.read_bytes() if p.is_file() else None)
+                    for p in directory.rglob("*") if p.relative_to(directory).parts[0] not in {".git", "artifacts"}}
+        before = tree(self.consumer), tree(self.source)
+        index = (self.consumer / ".git/index").read_bytes()
+        head = self.git(self.consumer, "rev-parse", "HEAD").stdout
+        result = self.refresh(**values)
+        self.assertNotEqual(result.returncode, 0, f"ignored input survived at original path: {path.exists()}; {result.stdout}")
+        self.assertEqual(path.read_bytes(), b"preserve ignored component input\n")
+        self.assertEqual((tree(self.consumer), tree(self.source)), before)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), index)
+        self.assertEqual(self.git(self.consumer, "rev-parse", "HEAD").stdout, head)
+
+    def test_ignored_selected_component_input_refuses_before_replacement(self):
+        self.assert_ignored_refresh_input_preserved("bijux-gh")
+
+    def test_ignored_removed_component_input_refuses_before_pruning(self):
+        self.assert_ignored_refresh_input_preserved("bijux-makes-rs", BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
+
+    def test_ignored_legacy_component_input_refuses_before_cleanup(self):
+        self.assert_ignored_refresh_input_preserved("bijux-gh", legacy=True)
+
     def test_additive_refresh_keeps_reader_and_language_bytes_and_rows(self):
         before = self.snapshot()
         result = self.refresh()
@@ -340,11 +453,58 @@ class SharedComponentRefreshTests(unittest.TestCase):
                 self.assertEqual((self.consumer / ".github/standards/bijux-std.sha").read_bytes(), before)
                 self.assertEqual(docs_pin.read_text(), self.new_sha + "\n")
 
-    def test_default_pin_writer_still_couples_both_roles(self):
+    def test_explicit_coupled_pin_writer_advances_both_roles(self):
         module = self.load_writer()
         with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
-            module.write_std_pin("consumer", self.new_sha)
+            module.write_std_pin("consumer", self.new_sha, preserve_docs=False)
         self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.new_sha + "\n")
+
+    def test_default_pin_writer_preserves_independent_docs_and_policy_authority(self):
+        module = self.load_writer()
+        policy = self.consumer / ".github/standards/dependency-notification-source.json"
+        policy.write_text(json.dumps({"source_sha": "a" * 40}) + "\n")
+        self.git(self.consumer, "add", "--", str(policy))
+        self.git(self.consumer, "commit", "-qm", "test(policy): retain separate policy authority")
+        before = policy.read_bytes()
+        with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
+            module.write_std_pin("consumer", self.new_sha)
+        self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.old_sha + "\n")
+        self.assertEqual(policy.read_bytes(), before)
+
+    def test_explicit_documentation_writer_changes_only_its_validated_pin(self):
+        module = self.load_writer()
+        with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
+            module.write_docs_pin("consumer", self.new_sha)
+        self.assertEqual((self.consumer / ".github/standards/bijux-docs.sha").read_text(), self.new_sha + "\n")
+        self.assertEqual((self.consumer / ".github/standards/bijux-std.sha").read_text(), self.old_sha + "\n")
+        self.assertEqual(self.git(self.consumer, "diff", "--name-only").stdout.splitlines(),
+                         [".github/standards/bijux-docs.sha"])
+
+    def test_documentation_writer_refuses_mutable_refs_and_local_preimages(self):
+        module = self.load_writer()
+        docs = self.consumer / ".github/standards/bijux-docs.sha"
+        with patch.object(module, "resolve_repository_checkout", return_value=self.consumer):
+            original = docs.read_bytes()
+            with self.assertRaisesRegex(ValueError, "full lowercase SHA"):
+                module.write_docs_pin("consumer", "main")
+            self.assertEqual(docs.read_bytes(), original)
+            docs.write_text("preserve local authority work\n")
+            with self.assertRaisesRegex(ValueError, "preserve local managed changes"):
+                module.write_docs_pin("consumer", self.new_sha)
+            self.assertEqual(docs.read_text(), "preserve local authority work\n")
+        self.assertEqual((self.consumer / ".github/standards/bijux-std.sha").read_text(), self.old_sha + "\n")
+
+    def test_updater_normalizes_capability_whitespace_and_duplicates_before_application(self):
+        result = self.refresh(BIJUX_STD_CAPABILITIES="\tcommon   common\t")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len((self.consumer / ".bijux/shared/shared-dir-sha256.txt").read_text().splitlines()), len(DIRECTORIES))
+        self.assertEqual((self.consumer / ".bijux/shared/bijux-checks/contract.txt").read_text(), "new component\n")
+
+    def test_explicit_blank_capabilities_refuse_before_any_component_removal(self):
+        for value in ("", "  ", "\t\n"):
+            with self.subTest(value=value):
+                result = self.assert_refusal_preserves_inputs(BIJUX_STD_CAPABILITIES=value)
+                self.assertIn("must not be blank", result.stderr)
 
     def test_invalid_retained_pin_refuses_before_runtime_pin_mutation(self):
         module = self.load_writer()

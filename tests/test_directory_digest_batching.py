@@ -112,6 +112,48 @@ class DirectoryDigestBatchingTests(unittest.TestCase):
             result, _ = self.run_digest(helper, self.directory / "absent")
             self.assertNotEqual(result.returncode, 0)
 
+    def structural_digest(self, tree=None):
+        return subprocess.run(["bash", str(HELPER), "--structure", str(tree or self.tree)], capture_output=True)
+
+    def test_structural_mode_detects_executable_changes_without_changing_legacy_digest(self):
+        path = self.tree / "owned.sh"
+        path.write_bytes(b"owned executable intent\n")
+        path.chmod(0o644)
+        content = self.assert_equivalent()[0]
+        structure = self.structural_digest()
+        self.assertEqual(structure.returncode, 0, structure.stderr)
+        path.chmod(0o755)
+        self.assertEqual(self.assert_equivalent()[0], content)
+        self.assertNotEqual(self.structural_digest().stdout, structure.stdout)
+
+    def test_structural_mode_refuses_symlinks_hardlinks_and_special_files(self):
+        path = self.tree / "owned"
+        path.write_bytes(b"owned\n")
+        alias = self.tree / "alias"
+        for kind in ("symlink", "hardlink", "fifo"):
+            with self.subTest(kind=kind):
+                if kind == "symlink":
+                    alias.symlink_to(path)
+                    self.assert_equivalent()
+                elif kind == "hardlink":
+                    os.link(path, alias)
+                else:
+                    os.mkfifo(alias)
+                result = self.structural_digest()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"regular source paths", result.stderr)
+                alias.unlink()
+
+    def test_structural_mode_retains_cache_exclusions_and_binds_empty_directories(self):
+        (self.tree / "owned").write_bytes(b"owned\n")
+        original = self.structural_digest().stdout
+        cache = self.tree / "__pycache__"
+        cache.mkdir()
+        (cache / "ignored.pyc").write_bytes(b"ignored\n")
+        self.assertEqual(self.structural_digest().stdout, original)
+        (self.tree / "empty-owned").mkdir()
+        self.assertNotEqual(self.structural_digest().stdout, original)
+
     def wrapper_environment(self, fail=False):
         bin_dir = self.directory / "bin"
         bin_dir.mkdir(exist_ok=True)

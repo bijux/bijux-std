@@ -22,6 +22,13 @@ class WaitForCiTests(unittest.TestCase):
             "name": "CI",
             "event": "push",
             "head_branch": "main",
+            "head_sha": "a" * 40,
+            "path": ".github/workflows/ci.yml",
+            "workflow_id": 9,
+            "run_number": 12,
+            "run_attempt": 1,
+            "repository": {"full_name": "bijux/example"},
+            "head_repository": {"full_name": "bijux/example"},
             "created_at": "2026-08-10T12:00:00Z",
             "updated_at": "2026-08-10T12:01:00Z",
             "status": "in_progress",
@@ -32,13 +39,14 @@ class WaitForCiTests(unittest.TestCase):
             "GITHUB_REPOSITORY": "bijux/example",
             "TARGET_SHA": "a" * 40,
             "TARGET_REF_NAME": "main",
+            "GITHUB_REF_TYPE": "branch",
         }
         with (
             mock.patch.dict(MODULE.os.environ, environment, clear=True),
             mock.patch.object(
                 MODULE,
                 "github_get_json",
-                return_value={"workflow_runs": [pending]},
+                return_value={"total_count": 1, "workflow_runs": [pending]},
             ) as get_json,
         ):
             self.assertEqual(MODULE.main(), MODULE.WAITING_EXTERNAL_EXIT_CODE)
@@ -51,6 +59,13 @@ class WaitForCiTests(unittest.TestCase):
             "name": "CI",
             "event": "push",
             "head_branch": "main",
+            "head_sha": "b" * 40,
+            "path": ".github/workflows/ci.yml",
+            "workflow_id": 9,
+            "run_number": 13,
+            "run_attempt": 1,
+            "repository": {"full_name": "bijux/example"},
+            "head_repository": {"full_name": "bijux/example"},
             "created_at": "2026-08-10T12:00:00Z",
             "updated_at": "2026-08-10T12:02:00Z",
             "status": "completed",
@@ -61,13 +76,14 @@ class WaitForCiTests(unittest.TestCase):
             "GITHUB_REPOSITORY": "bijux/example",
             "TARGET_SHA": "b" * 40,
             "TARGET_REF_NAME": "main",
+            "GITHUB_REF_TYPE": "branch",
         }
         with (
             mock.patch.dict(MODULE.os.environ, environment, clear=True),
             mock.patch.object(
                 MODULE,
                 "github_get_json",
-                return_value={"workflow_runs": [completed]},
+                side_effect=[{"total_count": 1, "workflow_runs": [completed]}, completed],
             ),
         ):
             self.assertEqual(MODULE.main(), 0)

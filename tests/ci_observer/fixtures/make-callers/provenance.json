@@ -1,0 +1,44 @@
+[
+  {
+    "repository": "bijux-atlas",
+    "revision": "d8e5372f0961c3ba9a23cbf3b2ddd85064fc13b8",
+    "path": "makes/gh.mk",
+    "blob": "f44ccfbfb3461c52a5dd6698f3d619d3e52482eb",
+    "recipe_lines": [
+      126,
+      136
+    ],
+    "macro": {
+      "path": "makes/macros.mk",
+      "blob": "0da0034f1e86a2910889d84a1b8822e8d7f22546"
+    },
+    "fixture_sha256": "fdc8da9657eb2cc6682893f9b5dcdb35e45942028e9c90af033bb6d5f3b638c8"
+  },
+  {
+    "repository": "bijux-core",
+    "revision": "70435da598b9500b0780c95da9650e230bcda247",
+    "path": "makes/gh.mk",
+    "blob": "043ddb3f2a12cdb940b7354271ee67f20a3493a9",
+    "recipe_lines": [
+      193,
+      203
+    ],
+    "macro": {
+      "path": "makes/_macro.mk",
+      "blob": "c8ac894aa65a92c7b0bfc1c9a890667ef56f6095"
+    },
+    "fixture_sha256": "fdc8da9657eb2cc6682893f9b5dcdb35e45942028e9c90af033bb6d5f3b638c8"
+  },
+  {
+    "repository": "bijux-gnss",
+    "revision": "03b489b542f951052069fd5a86a5d41c3e4da722",
+    "path": "makes/release.mk",
+    "blob": "9d0755352d277b3698784e6ae80b397089cbaf89",
+    "recipe_lines": [
+      144,
+      154
+    ],
+    "macro": null,
+    "fixture_sha256": "545e6ebb74a4306101b16cb967e540f3ef1986b0e3b2d33049ed05677b5ff3c0"
+  }
+]

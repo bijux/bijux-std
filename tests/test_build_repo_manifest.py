@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,12 @@ class BuildRepoManifestTests(unittest.TestCase):
             (canon / ".github/workflows").mkdir(parents=True)
             # Runtime mode never supplies owner approval to the canonical configuration.
             (canon / ".github/workflows/deploy-docs.yml").write_text("on:\n  workflow_dispatch:\njobs: {}\n")
+            for root in (atlas, canon):
+                for arguments in (("init", "-q", "-b", "main"), ("config", "user.name", "Bijux fixture"),
+                                  ("config", "user.email", "bijux@example.invalid"),
+                                  ("remote", "add", "origin", f"https://github.com/bijux/{root.name}.git"),
+                                  ("add", "--all"), ("commit", "--allow-empty", "-qm", "test(std): define captured consumer")):
+                    subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)
             with (mock.patch.object(MODULE, "STD_REPO", standard),
                   mock.patch.object(MODULE, "MANAGED_REPOSITORIES", ["bijux-atlas", "bijux-canon"]),
                   mock.patch.object(MODULE, "load_workflow_inventory", return_value=inventory),

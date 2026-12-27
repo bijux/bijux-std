@@ -2,6 +2,20 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#391](https://github.com/bijux/bijux-std/pull/391) / [!29](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/29) — Shared validation contracts
+
+- Propagate OpenAPI validator and log failures while retaining both validators' diagnostics.
+- Provision a separate hash-locked real OpenAPI validator runtime for GitLab contract jobs, recording exact package, interpreter and executable identities before tests run.
+- Intersect numeric tool bounds consistently, retain exclusions, and validate declared dependency groups without interpreting descriptive metadata as requirements.
+- Select cargo-deny 0.18.9 for Genomics and GNSS after reproducing the older parser's CVSS 4 refusal; current advisory findings remain failures.
+- Preflight consumer checkout identities and branch intent, preserve local and mixed legacy work, and verify complete generated commits from a finite owned path set.
+- Refuse hidden or partial Git index views and disabled executable-mode tracking before the shell component updater replaces selected, pruned, legacy or manifest inputs.
+- Preserve independent runtime, documentation and exceptional policy authority; normalize capability selections before planning or removal.
+- Derive checksum membership and disabled destinations from source profiles, qualify executable and file-type semantics separately from historical content digests, and record generation input identities and repository roster exclusions.
+- Bind CI observations to an exact SHA and branch, order tied runs deterministically, confirm current attempts, and reject incomplete or conflicting API evidence; qualify the existing Make callers and their start-time and exit-code limitations without changing publication authority.
+- Advance the shared Pages artifact action to 5.0.1 after verifying unchanged action interfaces, and regenerate its workflow projection and integrity records.
+- Qualify source behavior locally; consumer refresh and hosted verification remain outstanding while GitHub Actions is disabled and GitLab retains publication authority.
+
 ### [!28](https://gitlab.com/bijux-oss/bijux-std/-/merge_requests/28) — Shared dependency qualification
 
 Update the shared API tooling and action pins, and qualify the rebuilt diagram dependency across Chromium, Firefox and WebKit.

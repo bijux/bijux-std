@@ -71,11 +71,13 @@ def refresh_snapshots(root, owned):
 
 def projection_fixture(source, owned, target, repository="bijux-atlas"):
     expected, _ = owned.verification.expected_projection(source, target, repository)
+    modes = owned.verification.expected_file_modes(source, repository, expected)
     for relative, body in expected.items():
         if body is not None:
             path = target / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(body)
+            path.chmod(0o755 if modes[relative] else 0o644)
     return expected
 
 

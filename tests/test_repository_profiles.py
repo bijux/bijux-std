@@ -25,6 +25,14 @@ SYNC = load_script('sync_github_standards')
 
 
 class RepositoryProfileTests(unittest.TestCase):
+    def checkout(self, root):
+        import subprocess
+        for arguments in (("init", "-q", "-b", "main"), ("config", "user.name", "Bijux fixture"),
+                          ("config", "user.email", "bijux@example.invalid"),
+                          ("remote", "add", "origin", "https://github.com/bijux/bijux-ontology.git"),
+                          ("add", "--all"), ("commit", "-qm", "test(std): retain authored product workflow")):
+            subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)
+
     def test_capture_uses_reviewed_profile_without_capturing_product_workflow(self):
         profile = {
             'name': 'bijux-ontology',
@@ -46,6 +54,7 @@ class RepositoryProfileTests(unittest.TestCase):
             workflow.parent.mkdir(parents=True)
             authored = 'name: product checks\non: [push, pull_request]\njobs: {}\n'
             workflow.write_text(authored)
+            self.checkout(consumer)
             with (mock.patch.object(BUILDER, 'STD_REPO', standard),
                   mock.patch.object(BUILDER, 'MANAGED_REPOSITORIES', ['bijux-ontology']),
                   mock.patch.object(BUILDER, 'load_workflow_inventory', return_value=inventory),
@@ -104,12 +113,13 @@ class RepositoryProfileTests(unittest.TestCase):
             workflow.parent.mkdir(parents=True)
             authored = 'name: product checks\non: [push, pull_request]\njobs: {}\n'
             workflow.write_text(authored)
+            self.checkout(consumer)
             with (mock.patch.object(SYNC, 'resolve_repository_checkout', return_value=consumer),
                   mock.patch.object(RENDERER, 'resolve_repository_checkout', return_value=consumer)):
                 SYNC.sync_repo_files('bijux-ontology', manifest)
                 RENDERER.render_repo('bijux-ontology', manifest)
-                SYNC.refresh_shared_checksums(consumer)
-                SYNC.verify_shared_checksums(consumer)
+                SYNC.refresh_shared_checksums(consumer, 'bijux-ontology')
+                SYNC.verify_shared_checksums(consumer, 'bijux-ontology')
             self.assertEqual(workflow.read_text(), authored)
             ruleset = json.loads((consumer / '.github/rulesets/main-branch-protection.json').read_text())
             checks = next(rule for rule in ruleset['rules'] if rule['type'] == 'required_status_checks')['parameters']['required_status_checks']
