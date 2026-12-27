@@ -38,6 +38,14 @@ class NativeCompositionTests(unittest.TestCase):
         self.assertEqual(len(isolated['jobs']['checks']['strategy']['matrix']['include']),7)
         with self.assertRaises(ValueError):COMPOSE.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654)
 
+    def test_workload_and_trusted_signer_share_one_immutable_uploader(self):
+        import runpy
+        signer=runpy.run_path(str(ROOT/'shared/bijux-gh/ci/render_signing.py'))
+        workflow=COMPOSE.compose()
+        uploaders={step['uses'] for job in workflow['jobs'].values() for step in job.get('steps',[])
+                   if step.get('uses','').startswith('actions/upload-artifact@')}
+        self.assertEqual(uploaders,{signer['UPLOAD']})
+
     def test_rendered_shell_and_embedded_python_are_executable_syntax(self):
         for job in COMPOSE.compose()['jobs'].values():
             for step in job['steps']:

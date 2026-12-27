@@ -9,6 +9,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Verify maintained attestations against immutable numeric identities, distinct executed-root/signer/tested-source contracts and the complete accepted reusable/action closure.
 - Evaluate complete current-head review evidence and explicit owner self-signoff separately from independent approval, retaining the accepted event-policy and main-verification exceptions.
 - Bootstrap independent hash-locked tool and system supply with native cold/warm and refusal controls; audit findings remain unresolved. Isolated qualifications do not activate foundation providers or qualify their live producer identities.
+- Use one immutable artifact uploader for the complete workload and trusted signing.
 
 ### [#393](https://github.com/bijux/bijux-std/pull/393) — Foundation authority candidates and publication identity
 

@@ -100,7 +100,7 @@
         {
           "name": "Retain exact current-attempt native-input-plan",
           "if": "${{ always() }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "native-input-plan-${{ github.run_id }}-${{ github.run_attempt }}",
             "path": "artifacts/ci/input-plan.json",
@@ -221,7 +221,7 @@
         {
           "name": "Retain actual complete partition cases",
           "if": "${{ always() && matrix.check == 'contracts' }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "contracts-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.partition }}",
             "path": "artifacts/ci/partition-${{ matrix.partition }}/unit-results.json",
@@ -330,7 +330,7 @@
         {
           "name": "Upload bijux checks report artifact",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "bijux-checks-report-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/checks\nartifacts/bijux-checks\nartifacts/bijux-docs/input-plan\nartifacts/bijux-docs/job-budget\n",
@@ -340,7 +340,7 @@
         {
           "name": "Retain exact current-attempt native-producer-report",
           "if": "${{ always() }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "native-producer-report-${{ github.run_id }}-${{ github.run_attempt }}",
             "path": "artifacts/ci/report",
@@ -445,7 +445,7 @@
         {
           "name": "Retain catalogue source runtime and test evidence",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-catalogue-${{ matrix.group }}-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/catalogue/interpreter/recipe.json\nartifacts/bijux-docs/catalogue/interpreter/python-path.txt\nartifacts/bijux-docs/catalogue/reports\nartifacts/catalogue-entrypoint-tests\nartifacts/catalogue-native-sources\n",
@@ -535,7 +535,7 @@
         {
           "name": "Retain command receipts and mutation witnesses",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-publication-commands-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/publication-commands",
@@ -639,7 +639,7 @@
         {
           "name": "Retain native unit events and physical runtime receipts",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-renderer-controls-${{ matrix.group }}-${{ github.sha }}-${{ github.run_attempt }}",
             "include-hidden-files": true,
@@ -733,7 +733,7 @@
         {
           "name": "Retain source-bound fixtures and canonical case inventory",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-navigation-fixtures-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/browser-fixtures.tar.gz\nartifacts/bijux-docs/browser-fixtures.sha256\nartifacts/bijux-docs/browser-packages.tar.gz\nartifacts/bijux-docs/browser-packages.json\nartifacts/bijux-docs/producer-envelope.json\nartifacts/bijux-docs/inventories\nartifacts/bijux-docs/renderer-source-observation.json\nartifacts/bijux-docs/generated/build-*.log\nartifacts/bijux-docs/contrast-generated/build-*.log\n",
@@ -869,7 +869,7 @@
         {
           "name": "Retain exact shard receipts and failure diagnostics",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-navigation-${{ matrix.batch }}-${{ matrix.engine }}-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/shards\nartifacts/bijux-docs/shards/*/runtime-transport.json\n",
@@ -882,7 +882,7 @@
         {
           "name": "Retain independent workflow input admission audit",
           "if": "${{ always() && github.run_attempt > 1 }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-workflow-input-audit-browser-${{ matrix.batch }}-${{ matrix.engine }}-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/collection",
@@ -978,7 +978,7 @@
         {
           "name": "Retain native cached reader evidence and failures",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-persisted-native-reader-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/persisted-reader",
@@ -991,7 +991,7 @@
         {
           "name": "Retain independent workflow input admission audit",
           "if": "${{ always() && github.run_attempt > 1 }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-workflow-input-audit-persisted-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/collection",
@@ -1097,7 +1097,7 @@
         {
           "name": "Retain intentional failure reports and clean controls",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-frontend-faults-browser-${{ matrix.engine }}-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/frontend-faults",
@@ -1110,7 +1110,7 @@
         {
           "name": "Retain independent workflow input admission audit",
           "if": "${{ always() && github.run_attempt > 1 }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-workflow-input-audit-fault-${{ matrix.engine }}-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/collection",
@@ -1189,7 +1189,7 @@
         {
           "name": "Retain real public fixture and mutated artifact receipts",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-frontend-faults-public-${{ github.sha }}-${{ github.run_attempt }}",
             "path": "artifacts/bijux-docs/frontend-faults/public",
@@ -1371,7 +1371,7 @@
         {
           "name": "Retain complete navigation qualification",
           "if": "always()",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "docs-navigation-complete-${{ github.sha }}-${{ github.run_attempt }}",
             "include-hidden-files": true,
@@ -1383,7 +1383,7 @@
         {
           "name": "Retain exact current-attempt frontend-coverage",
           "if": "${{ always() }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "frontend-coverage-${{ github.run_id }}-${{ github.run_attempt }}",
             "path": "artifacts/ci/frontend-coverage.json\nartifacts/ci/frontend-inputs.json",
@@ -1462,7 +1462,7 @@
         {
           "name": "Retain exact current-attempt contract-discovery",
           "if": "${{ always() }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "contract-discovery-${{ github.run_id }}-${{ github.run_attempt }}",
             "path": "artifacts/ci/discovery.json",
@@ -1535,7 +1535,7 @@
         {
           "name": "Retain exact current-attempt diagram-dependency",
           "if": "${{ always() }}",
-          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "diagram-dependency-${{ github.run_id }}-${{ github.run_attempt }}",
             "path": "artifacts/website-security/dependencies/browser-corpus.json",

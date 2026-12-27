@@ -16,7 +16,7 @@ from bijux_ci.reporting.family import native_owners
 from bijux_ci.runtime.toolchain import PLAYWRIGHT_BASE_IMAGE
 
 CHECKOUT='actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
-UPLOAD='actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+UPLOAD='actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f'
 CACHE_REVISION='55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
 TARGET=Path(__file__).with_name('standards.yml')
 
@@ -72,6 +72,7 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
         steps=[]
         for step in job['steps']:
             uses=step.get('uses','')
+            if uses.startswith('actions/upload-artifact@'):step['uses']=UPLOAD
             if uses.startswith(('actions/setup-node@','astral-sh/setup-uv@','ruby/setup-ruby@')):continue
             if step.get('name')=='Install the exact catalogue verification interpreter':continue
             if uses.startswith('actions/checkout@'):
