@@ -87,6 +87,38 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         return result
 
+    def assert_ignored_refresh_input_preserved(self, name, *, legacy=False, **values):
+        root = self.consumer / ("shared" if legacy else ".bijux/shared") / name
+        if legacy:
+            shutil.copytree(self.consumer / ".bijux/shared" / name, root)
+            self.git(self.consumer, "add", "--", "shared")
+            self.git(self.consumer, "commit", "-qm", "test(std): retain tracked legacy component")
+        (self.consumer / ".git/info/exclude").write_text("*.cache\n")
+        path = root / "local.cache"
+        path.write_bytes(b"preserve ignored component input\n")
+        self.assertEqual(self.git(self.consumer, "status", "--porcelain").stdout, "")
+        def tree(directory):
+            return {p.relative_to(directory).as_posix(): (p.lstat().st_mode, p.read_bytes() if p.is_file() else None)
+                    for p in directory.rglob("*") if p.relative_to(directory).parts[0] not in {".git", "artifacts"}}
+        before = tree(self.consumer), tree(self.source)
+        index = (self.consumer / ".git/index").read_bytes()
+        head = self.git(self.consumer, "rev-parse", "HEAD").stdout
+        result = self.refresh(**values)
+        self.assertNotEqual(result.returncode, 0, f"ignored input survived at original path: {path.exists()}; {result.stdout}")
+        self.assertEqual(path.read_bytes(), b"preserve ignored component input\n")
+        self.assertEqual((tree(self.consumer), tree(self.source)), before)
+        self.assertEqual((self.consumer / ".git/index").read_bytes(), index)
+        self.assertEqual(self.git(self.consumer, "rev-parse", "HEAD").stdout, head)
+
+    def test_ignored_selected_component_input_refuses_before_replacement(self):
+        self.assert_ignored_refresh_input_preserved("bijux-gh")
+
+    def test_ignored_removed_component_input_refuses_before_pruning(self):
+        self.assert_ignored_refresh_input_preserved("bijux-makes-rs", BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
+
+    def test_ignored_legacy_component_input_refuses_before_cleanup(self):
+        self.assert_ignored_refresh_input_preserved("bijux-gh", legacy=True)
+
     def test_additive_refresh_keeps_reader_and_language_bytes_and_rows(self):
         before = self.snapshot()
         result = self.refresh()

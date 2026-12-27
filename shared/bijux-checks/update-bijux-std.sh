@@ -282,8 +282,8 @@ assert_managed_pristine() {
   if [[ -d "${repo_root}/${managed_rel}" || -L "${repo_root}/${managed_rel}" ]]; then
     "${script_dir}/scripts/directory-tree-sha256.sh" --structure "${repo_root}/${managed_rel}" >/dev/null
   fi
-  if git -C "${repo_root}" rev-parse --verify HEAD >/dev/null 2>&1 && [[ -n "$(git -C "${repo_root}" ls-files --others --exclude-standard -- "${managed_rel}")" ]]; then
-    echo "ERROR: preserve untracked managed input before refresh: ${managed_rel}" >&2; exit 1
+  if git -C "${repo_root}" rev-parse --verify HEAD >/dev/null 2>&1 && [[ -n "$(git -C "${repo_root}" ls-files --others -- "${managed_rel}")" ]]; then
+    echo "ERROR: preserve untracked managed input before refresh; only tracked inputs may be replaced: ${managed_rel}" >&2; exit 1
   fi
   if ! git -C "${repo_root}" diff --quiet -- "${managed_rel}" || ! git -C "${repo_root}" diff --cached --quiet -- "${managed_rel}"; then
     echo "ERROR: preserve local managed changes before refresh: ${managed_rel}" >&2; exit 1
