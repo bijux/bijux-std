@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#408](https://github.com/bijux/bijux-std/pull/408) — Effective native gate membership
+
+- Derive optional gate plans and terminal reports from existing Make graphs, package catalogs and native nextest/pytest inventories, retaining exclusions and incomplete work.
+- Reconcile exact package/crate populations and command/logger outcomes without changing default gates, product prerequisites or release decisions.
+- Bind native nextest archive reuse to source bytes, locks, compiler, target, features, configuration, environment and archive identity before extraction.
+- Qualify native Rust and Python fixture membership and reporting cost on macOS ARM64; product deployment, coverage, scientific workloads and separate sharding protocols remain independently controlled.
+
 ### [#406](https://github.com/bijux/bijux-std/pull/406) — Typed and reproducible archive releases
 
 - Resolve typed archive publication matrices and preserve explicit per-package false precedence for the latest alias.
