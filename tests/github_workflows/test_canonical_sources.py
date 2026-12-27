@@ -9,6 +9,42 @@ from .policy_fixtures import MODULE, source_fixture, byte_tree
 
 
 class CanonicalSourceCaptureTests(unittest.TestCase):
+    def test_documentation_roster_uses_current_selected_source_after_package_load(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            root, owned = source_fixture(workspace)
+            path = root / '.github/scripts/workflow_execution/docs_routing.py'
+            original = path.read_text()
+            changed = original.replace('"bijux-core", "bijux-atlas",', '"bijux-core",', 1)
+            self.assertNotEqual(original, changed)
+            path.write_text(changed)
+            before = byte_tree(root)
+            with self.assertRaisesRegex(ValueError, 'roster'):
+                owned.capture_sources(root)
+            self.assertEqual(byte_tree(root), before)
+
+    def test_consistent_selected_rosters_are_captured_after_package_load(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            root, owned = source_fixture(workspace)
+            for relative in ('.github/scripts/build_repo_manifest.py', '.github/scripts/sync_github_standards.py'):
+                path = root / relative
+                original = path.read_text()
+                changed = original.replace('    "bijux-atlas",\n', '', 1)
+                self.assertNotEqual(original, changed)
+                path.write_text(changed)
+            path = root / '.github/scripts/workflow_execution/docs_routing.py'
+            path.write_text(path.read_text().replace('"bijux-core", "bijux-atlas",', '"bijux-core",', 1))
+            path = root / '.github/standards/repo-config.manifest.json'
+            value = json.loads(path.read_text())
+            value['repositories'] = [entry for entry in value['repositories'] if entry['name'] != 'bijux-atlas']
+            path.write_text(json.dumps(value))
+            before = byte_tree(root)
+            capture = owned.capture_sources(root)
+            record = json.loads(capture['.github/standards/workflow-sources/source-manifest.json'])
+            for name in ('generation', 'governance', 'synchronization', 'documentation'):
+                self.assertNotIn('bijux-atlas', record['repository_rosters'][name])
+            self.assertEqual(capture, owned.capture_sources(root))
+            self.assertEqual(byte_tree(root), before)
+
     def test_actual_finite_capture_repeats_without_writes(self):
         with tempfile.TemporaryDirectory() as workspace:
             root, owned = source_fixture(workspace)

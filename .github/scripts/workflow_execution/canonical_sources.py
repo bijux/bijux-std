@@ -10,7 +10,6 @@ from pathlib import Path, PurePosixPath
 
 from .schema import validate_inventory
 from .source_loading import MODULE_ORDER, load_script
-from .docs_routing import DOCUMENTATION_REPOSITORIES
 
 SNAPSHOT_DIRECTORY = ".github/standards/workflow-sources"
 BASE_WORKFLOWS = ("bijux-std", "automerge-pr")
@@ -64,11 +63,13 @@ def compare_repository_rosters(source_root: Path, sync, manifest: dict) -> dict:
                and any(isinstance(target, ast.Name) and target.id == "MANAGED_REPOSITORIES" for target in node.targets)]
     if len(rosters) != 1 or not isinstance(rosters[0], list) or not all(isinstance(name, str) for name in rosters[0]):
         raise ValueError("generation repository roster requires one literal named declaration")
+    selected_policy = sync.WORKFLOW_EXECUTION
+    exclusions_by_scope = selected_policy.canonical_sources.ROSTER_EXCLUSIONS
     declarations = {
         "generation": rosters[0],
         "synchronization": sync.DEFAULT_REPOS,
         "governance": [entry["name"] for entry in manifest["repositories"]],
-        "documentation": list(DOCUMENTATION_REPOSITORIES),
+        "documentation": list(selected_policy.docs_routing.DOCUMENTATION_REPOSITORIES),
     }
     for name, values in declarations.items():
         if not values or len(values) != len(set(values)):
@@ -76,11 +77,11 @@ def compare_repository_rosters(source_root: Path, sync, manifest: dict) -> dict:
     generated = set(declarations["generation"])
     if generated != set(declarations["governance"]):
         raise ValueError("generation and governance repository rosters differ")
-    for name, exclusions in ROSTER_EXCLUSIONS.items():
+    for name, exclusions in exclusions_by_scope.items():
         if not set(exclusions) <= generated or set(declarations[name]) != generated - set(exclusions):
             raise ValueError(f"repository roster differs from declared exclusions: {name}")
     return {**{name: sorted(values) for name, values in declarations.items()},
-            "intentional_exclusions": ROSTER_EXCLUSIONS}
+            "intentional_exclusions": exclusions_by_scope}
 
 
 def capture_sources(source_root: Path) -> dict[str, bytes]:
