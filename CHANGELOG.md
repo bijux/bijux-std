@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#401](https://github.com/bijux/bijux-std/pull/401) — Complete workflow inputs for action-pin validation
+
+- Require all declared source or consumer workflow inputs even when another valid workflow is present; derive selection from the existing inventory and repository profile.
+- Report required, optional, inspected and deliberately excluded inputs; allow an explicit workflow-free selection only for empty inputs outside managed profiles.
+- Keep remote GitHub job and step references pinned to full commit SHAs and report container images and local/composite internals outside that guarantee.
+- Preserve all other default workflow projections, authority profiles and gate obligations while regenerating owning projections and integrity manifests.
+
 ### [#399](https://github.com/bijux/bijux-std/pull/399) — Native CI producer source contracts
 
 - Own independent complete test discovery, strict partition coverage, provider-neutral commands and physical workload registries while preserving accepted GitLab interfaces and publication semantics.
