@@ -63,3 +63,9 @@ class TestedCheckoutContractTests(unittest.TestCase):
         root={'jobs':{'units':{'steps':[{'uses':'actions/checkout@'+'c'*40,'with':{'persist-credentials':False}}]}}}
         expected=dict(repository='bijux/bijux-std',revision='a'*40)
         self.assertEqual(CLOSURE.checkout_contract(root,expected,context_repository=expected['repository'],context_revision='a'*40)['revision'],'a'*40)
+
+
+    def test_pinned_subdirectory_action_can_resolve_a_repository_owned_sibling_entrypoint(self):
+        self.assertEqual(CLOSURE.implementation_path('restore/action.yml','../dist/restore-only/index.js'),'dist/restore-only/index.js')
+        for value in ('../../outside.js','/outside.js','../..','..\\outside.js'):
+            with self.subTest(value=value),self.assertRaises(ValueError):CLOSURE.implementation_path('restore/action.yml',value)

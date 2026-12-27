@@ -58,3 +58,15 @@ unsigned candidate report or saved verifier JSON grants none of that authority.
 
 The isolated source and runtime qualifications do not activate foundation
 Actions, waive unresolved audit findings or qualify foundation producer identities.
+
+Cold/warm full qualification uses only the public locked supply cache. Its key
+includes Linux amd64, the exact tested source revision and the SHA256 of the full
+supply lock, which itself binds every payload hash. Cold execution skips restore,
+verifies/downloads every archive, then saves that supply before candidate tests.
+Warm execution requires an exact cache hit with no prefix fallback and passes
+`--offline` to the same bootstrap; missing/poisoned bytes still refuse. Installed
+tools, virtual environments, cases, reports and signing state are never restored.
+Every one of the 84 validation owners executes fresh in both modes. Dispatch can
+select `runtime_cache: cold` or `warm`; a full PR rerun automatically selects warm
+on a later attempt. Both executions must share the actual branch/PR cache scope.
+A partial retry with projected prior jobs still cannot qualify the fresh family.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import copy
+import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -16,6 +17,7 @@ from bijux_ci.runtime.toolchain import PLAYWRIGHT_BASE_IMAGE
 
 CHECKOUT='actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
 UPLOAD='actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+CACHE_REVISION='55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
 TARGET=Path(__file__).with_name('standards.yml')
 
 
@@ -52,10 +54,12 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
     value=policy.parse_workflow((ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_bytes(),'accepted frontend source')
     value=copy.deepcopy(value);value['name']='bijux-std native qualification'
     value['on']={'workflow_dispatch':{'inputs':{'verification_mode':{
-        'description':'Complete fresh current-source verification','type':'choice','required':True,'default':'full','options':['full']}}},
+        'description':'Complete fresh current-source verification','type':'choice','required':True,'default':'full','options':['full']},
+        'runtime_cache':{'description':'Verified public supply only; every case still executes','type':'choice','required':True,'default':'cold','options':['cold','warm']}}},
         'pull_request':{},'merge_group':{}}
     value['defaults']={'run':{'shell':'bash'}}
-    value['env']={'PYTHONDONTWRITEBYTECODE':'1','VERIFICATION_MODE':'full','EXPECTED_FRONTEND':'true'}
+    value['env']={'PYTHONDONTWRITEBYTECODE':'1','VERIFICATION_MODE':'full','EXPECTED_FRONTEND':'true',
+        'RUNTIME_CACHE_MODE':"${{ github.event_name == 'workflow_dispatch' && inputs.runtime_cache || (github.run_attempt > 1 && 'warm' || 'cold') }}"}
     jobs=value['jobs']
     for name,job in jobs.items():
         job['runs-on']='ubuntu-24.04';job['container']={'image':PLAYWRIGHT_BASE_IMAGE,'options':'--ipc=host'}
@@ -171,6 +175,26 @@ python3 shared/bijux-docs/tooling/diagrams/verify_qualified.py
             'uses':signer_repository+'/.github/workflows/producer-signing.yml@'+signer_revision,
             'permissions':{'contents':'read','actions':'read','pull-requests':'read','id-token':'write','attestations':'write'},
             'with':{'role':'standards','tested-source-revision':source_revision or '${{ github.sha }}'}}
+    lock_sha256=hashlib.sha256((ROOT/'shared/bijux-ci/bijux_ci/runtime/supply.lock.json').read_bytes()).hexdigest()
+    cache_key='bijux-runtime-linux-amd64-source-'+(source_revision or '${{ github.sha }}')+'-lock-'+lock_sha256
+    for job in jobs.values():
+        steps=[]
+        for step in job.get('steps',[]):
+            if step.get('name')=='Bootstrap independently locked tool and system supply':
+                steps.append({'name':'Restore exact verified public runtime supply','if':"${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+                    'uses':'actions/cache/restore@'+CACHE_REVISION,'with':{'path':'artifacts/ci/runtime/supply','key':cache_key,'fail-on-cache-miss':True}})
+                step['run']=step['run'].replace('PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"',
+                    '''case \"$RUNTIME_CACHE_MODE\" in
+  cold) runtime_flags=() ;;
+  warm) runtime_flags=(--offline) ;;
+  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;
+esac
+PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"''')
+                steps.append(step)
+                steps.append({'name':'Retain only hash-verified public runtime supply','if':"${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+                    'uses':'actions/cache/save@'+CACHE_REVISION,'with':{'path':'artifacts/ci/runtime/supply','key':cache_key}})
+            else:steps.append(step)
+        if 'steps' in job:job['steps']=steps
     if source_revision is not None:
         for job in jobs.values():
             for step in job.get('steps',[]):

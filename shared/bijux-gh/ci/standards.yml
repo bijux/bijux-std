@@ -11,6 +11,16 @@
           "options": [
             "full"
           ]
+        },
+        "runtime_cache": {
+          "description": "Verified public supply only; every case still executes",
+          "type": "choice",
+          "required": true,
+          "default": "cold",
+          "options": [
+            "cold",
+            "warm"
+          ]
         }
       }
     },
@@ -48,8 +58,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Select fresh complete independently owned workload",
@@ -130,8 +159,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Prepare exact isolated contract dependencies",
@@ -202,8 +250,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Prepare exact independent report discovery dependencies",
@@ -277,8 +344,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Install exact isolated catalogue dependencies",
@@ -336,8 +422,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Install the exact command fixture renderer",
@@ -403,8 +508,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Install exact renderer control dependencies",
@@ -460,8 +584,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Build and identify strict browser fixtures once",
@@ -555,8 +698,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Download this run's immutable fixtures",
@@ -632,8 +794,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Download this run's immutable fixtures",
@@ -719,8 +900,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Download this run's immutable fixtures",
@@ -785,8 +985,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Install exact fixture renderer",
@@ -852,8 +1071,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Download canonical inventories",
@@ -995,8 +1233,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Prepare exact isolated discovery dependencies",
@@ -1041,8 +1298,27 @@
           }
         },
         {
+          "name": "Restore exact verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
+          "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
+            "fail-on-cache-miss": true
+          }
+        },
+        {
           "name": "Bootstrap independently locked tool and system supply",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+          "run": "set -euo pipefail\ncase \"$RUNTIME_CACHE_MODE\" in\n  cold) runtime_flags=() ;;\n  warm) runtime_flags=(--offline) ;;\n  *) echo \"Unsupported runtime cache mode\" >&2; exit 1 ;;\nesac\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GITHUB_WORKSPACE\" \"${runtime_flags[@]}\"\npython3 - <<'PY_RUNTIME'\nimport json,os\nfrom pathlib import Path\nrecord=json.loads(Path('artifacts/ci/runtime/installed.json').read_bytes())\nwith open(os.environ['GITHUB_PATH'],'a') as stream:\n    for name in ('node','uv','ruby'):stream.write(str(Path(record['tools'][name]['executable']).parent)+'\\n')\nwith open(os.environ['GITHUB_ENV'],'a') as stream:\n    for key,value in record['tools']['ruby']['environment'].items():stream.write(key+'='+value+'\\n')\nPY_RUNTIME\n"
+        },
+        {
+          "name": "Retain only hash-verified public runtime supply",
+          "if": "${{ env.RUNTIME_CACHE_MODE == 'cold' }}",
+          "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+          "with": {
+            "path": "artifacts/ci/runtime/supply",
+            "key": "bijux-runtime-linux-amd64-source-${{ github.sha }}-lock-673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e"
+          }
         },
         {
           "name": "Qualify the complete diagram dependency browser corpus",
@@ -1071,6 +1347,7 @@
   "env": {
     "PYTHONDONTWRITEBYTECODE": "1",
     "VERIFICATION_MODE": "full",
-    "EXPECTED_FRONTEND": "true"
+    "EXPECTED_FRONTEND": "true",
+    "RUNTIME_CACHE_MODE": "${{ github.event_name == 'workflow_dispatch' && inputs.runtime_cache || (github.run_attempt > 1 && 'warm' || 'cold') }}"
   }
 }

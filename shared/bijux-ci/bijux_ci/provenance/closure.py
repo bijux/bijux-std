@@ -47,6 +47,18 @@ def reference(value,parent,*,workflow):
     return identity(match[1],match[3],path)
 
 
+def implementation_path(action_path,entrypoint):
+    require(isinstance(entrypoint,str) and 0<len(entrypoint)<=4096 and not PurePosixPath(entrypoint).is_absolute()
+            and '\\' not in entrypoint,'Action implementation path is unavailable')
+    parts=[]
+    for part in (PurePosixPath(action_path).parent/PurePosixPath(entrypoint)).parts:
+        if part=='..':
+            require(parts,'Action implementation escaped its immutable repository');parts.pop()
+        elif part!='.':parts.append(part)
+    require(parts,'Action implementation path is empty')
+    return '/'.join(parts)
+
+
 def verify_closure(policy,*,root_revision,source_bytes,referenced_workflows,parser=yaml_document):
     require(isinstance(policy,dict) and isinstance(policy.get('nodes'),list)
             and 0<len(policy['nodes'])<=MAX_NODES and isinstance(policy.get('edges'),list)
@@ -99,7 +111,7 @@ def verify_closure(policy,*,root_revision,source_bytes,referenced_workflows,pars
                 declared={runs[name] for name in ('main','pre','post') if name in runs}
                 require(declared and declared<=set(files),'Action runtime entrypoint is absent from its accepted implementation inventory')
                 for path,digest in files.items():
-                    full=str(PurePosixPath(row['path']).parent/path)
+                    full=implementation_path(row['path'],path)
                     identity(row['repository'],row['revision'],full)
                     data=source_bytes(row['repository'],row['revision'],full)
                     require(isinstance(data,bytes) and 0<len(data)<=16*1024*1024

@@ -54,3 +54,17 @@ class NativeCompositionTests(unittest.TestCase):
         self.assertEqual(json.dumps(COMPOSE.compose()),json.dumps(COMPOSE.compose()))
         old=(ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_text()
         self.assertIn('job_budget.py',old)
+
+
+    def test_warm_supply_requires_exact_cache_and_offline_fresh_installation(self):
+        workflow=COMPOSE.compose();self.assertEqual(workflow['on']['workflow_dispatch']['inputs']['runtime_cache']['options'],['cold','warm'])
+        self.assertIn("github.run_attempt > 1",workflow['env']['RUNTIME_CACHE_MODE'])
+        for job in workflow['jobs'].values():
+            steps=job['steps'];bootstrap=next(index for index,row in enumerate(steps) if row['name']=='Bootstrap independently locked tool and system supply')
+            restore,install,save=steps[bootstrap-1:bootstrap+2]
+            self.assertIn('cache/restore@',restore['uses']);self.assertIn('cache/save@',save['uses'])
+            self.assertEqual(restore['with']['key'],save['with']['key'])
+            self.assertEqual(restore['with']['path'],'artifacts/ci/runtime/supply');self.assertTrue(restore['with']['fail-on-cache-miss'])
+            self.assertNotIn('restore-keys',restore['with']);self.assertIn('--offline',install['run'])
+            self.assertIn("env.RUNTIME_CACHE_MODE == 'warm'",restore['if']);self.assertIn("env.RUNTIME_CACHE_MODE == 'cold'",save['if'])
+            self.assertNotIn('unit-results',json.dumps(restore));self.assertNotIn('installed.json',json.dumps(restore))
