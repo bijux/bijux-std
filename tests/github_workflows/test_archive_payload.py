@@ -119,6 +119,19 @@ class ArchivePayloadTests(unittest.TestCase):
         with patch.object(PAYLOAD, "describe", side_effect=changing), self.assertRaisesRegex(ValueError, "changed"):
             PAYLOAD.create(stage, self.root / "changed.tar.gz")
 
+    def test_tar_members_and_payload_receipt_use_one_described_census(self):
+        stage = self.stage(self.root / "payload")
+        original = PAYLOAD.members
+        calls = 0
+        def changing(path):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                (stage / "added").write_bytes(b"new input between membership scans")
+            return original(path)
+        with patch.object(PAYLOAD, "members", side_effect=changing), self.assertRaisesRegex(ValueError, "changed"):
+            PAYLOAD.create(stage, self.root / "one-census.tar.gz")
+
     def test_native_linux_verified_oras_preserves_archive_media_or_host_refuses(self):
         if platform.system() != "Linux" or platform.machine() != "x86_64":
             with self.assertRaisesRegex(ValueError, "native Linux AMD64"):

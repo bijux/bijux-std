@@ -66,8 +66,8 @@ def create(root, destination):
     root, destination = Path(root).absolute(), Path(destination).absolute()
     require(not destination.is_relative_to(root), "Archive output must remain outside its payload")
     require(not any(path.is_symlink() for path in (destination, *destination.parents)), "Archive output must not follow links")
-    population = members(root)
     description = describe(root)
+    population = [(row["path"], root / row["path"], row["kind"] == "directory") for row in description]
     expected = {row["path"]: row for row in description}
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("xb") as raw:
