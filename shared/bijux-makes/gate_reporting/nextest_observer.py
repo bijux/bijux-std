@@ -77,6 +77,9 @@ def context(root, command, listed):
     require(Path(metadata["workspace_root"]).resolve() == root, "Native Cargo workspace differs from selected source")
     require(all(Path(row["manifest_path"]).resolve().is_relative_to(root) for row in metadata["packages"]),
             "External local Cargo packages need a separately bound source owner")
+    require(all(not dependency.get("path") or Path(dependency["path"]).resolve().is_relative_to(root)
+                for package in metadata["packages"] for dependency in package.get("dependencies", [])),
+            "External local Cargo dependencies need a separately bound source owner")
     target = listed["rust-build-meta"]["target-platforms"]
     require(len(target) == 1 and target[0].get("triple"), "An exact native Rust target is required")
     config, configured_targets = {}, []
@@ -111,8 +114,11 @@ def context(root, command, listed):
         effective_target = host.group(1)
     require(re.fullmatch(r"[A-Za-z0-9_-]+", effective_target) and target[0]["triple"] == effective_target,
             "Compiled Rust target differs from the independently selected compiler/configuration target")
+    # Hash values rather than retaining credentials or other private environment
+    # contents. Keep project build variables without maintaining a second roster.
     environment = {key: digest(value) for key, value in os.environ.items()
-                   if key.startswith(("CARGO_", "RUST", "CC", "CXX", "AR_", "LD_"))}
+                   if not key.startswith("BIJUX_GATE_")
+                   and key not in {"PWD", "OLDPWD", "SHLVL", "_", "PYTHONPYCACHEPREFIX", "PYTHONDONTWRITEBYTECODE"}}
     require(not any(os.environ.get(key) for key in ("RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER",
             "CARGO_BUILD_RUSTC", "CARGO_BUILD_RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER")),
             "Custom compiler wrappers need a compiler-bound artifact producer")

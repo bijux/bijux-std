@@ -153,6 +153,9 @@ class NativeNextestMembershipTests(unittest.TestCase):
                     ARCHIVE.reuse_command(self.root, command, receipt_path, self.root / "artifacts/never-extracted")
                 self.assertFalse((self.root / "artifacts/never-extracted").exists())
             receipt_path.write_text(json.dumps(receipt))
+            with patch.dict(os.environ, {"PROJECT_BUILD_INPUT": "different build configuration"}):
+                with self.assertRaisesRegex(ValueError, "configuration differ"):
+                    ARCHIVE.reuse_command(self.root, command, receipt_path, self.root / "artifacts/never-extracted")
             forged_target = copy.deepcopy(receipt)
             forged_target["inventory"]["rust-build-meta"]["target-platforms"][0]["triple"] = "different-native-target"
             forged_target["archive"]["context"]["target"] = "different-native-target"
