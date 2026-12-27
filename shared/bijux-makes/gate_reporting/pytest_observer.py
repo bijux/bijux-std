@@ -39,11 +39,23 @@ class Observer:
         require(len(names) == len(set(names)), "Duplicate native pytest selection")
         exclusions = [{"id": name, "required": True, "reason": "deselected by native pytest configuration or selectors"}
                       for name in self.deselected]
+        configured_roots = [Path(name).resolve() for name in os.environ.get("BIJUX_GATE_CONFIGURED_TEST_ROOTS", "").split()]
+        selected_roots = [(Path(self.config.invocation_params.dir) / name.split("::", 1)[0]).resolve()
+                          for name in self.config.args]
+        require(all(path.is_relative_to(self.root) for path in configured_roots + selected_roots),
+                "Pytest roots outside selected repository source need their own source binding")
+        for path in configured_roots:
+            if not any(path == selected or path.is_relative_to(selected) for selected in selected_roots):
+                exclusions.append({"id": str(path.relative_to(self.root)), "required": True,
+                                   "reason": "configured test root is outside the selected native pytest roots"})
         if not names:
             exclusions.append({"id": "pytest-tests", "required": True, "reason": "native pytest selected no tests"})
         self.selection = {"schema_version": 1, "source": self.before,
+                          "parent_selection_sha256": os.environ.get("BIJUX_GATE_SELECTION_SHA256"),
+                          "make_target": os.environ.get("BIJUX_GATE_TARGET"),
                           "scope": {"kind": "test-roots", "package": os.environ.get("BIJUX_GATE_PACKAGE", ""),
-                                    "roots": list(self.config.args), "rootdir": str(self.config.rootpath)},
+                                    "roots": list(self.config.args), "configured_roots": list(map(str, configured_roots)),
+                                    "rootdir": str(self.config.rootpath)},
                           "coverage": "complete-configured-scope", "obligations": [{"id": "pytest", "tests": names}],
                           "tools": [self.pytest_identity], "exclusions": exclusions,
                           "policy": {"maxfail": self.config.option.maxfail,

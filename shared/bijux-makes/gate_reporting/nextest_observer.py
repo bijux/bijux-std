@@ -153,6 +153,8 @@ def run(command, directory):
             exclusions.append({"id": "crate:" + package, "required": True,
                                "reason": "native nextest selected no tests for this required crate"})
     selection = {"schema_version": 1, "source": before, "scope": scope,
+                 "parent_selection_sha256": os.environ.get("BIJUX_GATE_SELECTION_SHA256"),
+                 "make_target": os.environ.get("BIJUX_GATE_TARGET"),
                  "coverage": "complete-configured-scope", "obligations": [{"id": "nextest", "tests": tests}],
                  "tools": tools, "exclusions": exclusions, "arguments": command,
                  "policy": {"native_arguments": [row for row in rows if row[0] in RUNTIME]}}

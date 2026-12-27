@@ -59,8 +59,10 @@ def closure(targets, goals):
     return selected
 
 
-def discover(root, makefile, goals, output, *, make="make", assignments=()):
+def discover(root, makefile, goals, output, *, make="make", assignments=(), directory=None):
     root, makefile, output = Path(root).resolve(), Path(makefile).resolve(), Path(output).absolute()
+    directory = root if directory is None else Path(directory).resolve()
+    require(directory.is_dir() and directory.is_relative_to(root), "Native Make directory must stay in the selected source")
     require(goals and all(isinstance(goal, str) and TARGET.fullmatch(goal) for goal in goals), "Explicit native Make goals are required")
     require(makefile.is_file() and makefile.is_relative_to(root), "Make entrypoint must be a repository source file")
     require(output.is_relative_to(root / "artifacts") and not any(p.is_symlink() for p in (output, *output.parents)),
@@ -77,29 +79,33 @@ def discover(root, makefile, goals, output, *, make="make", assignments=()):
     fields = {"shell": "$(SHELL)", "shell_flags": "$(.SHELLFLAGS)", "makefiles": "$(MAKEFILE_LIST)",
               "packages": "$(ALL_PACKAGES)", "package": "$(PACKAGE)", "package_records": "$(PACKAGE_RECORDS)",
               "project_slug": "$(PROJECT_SLUG)", "test_roots": "$(TEST_PATHS)", "rootdir": "$(PYTEST_ROOTDIR)"}
+    fields.update({"resolved_package": "$(call resolve_package,$(PACKAGE))", "pytest": "$(PYTEST)",
+                   "rust_test_targets": "$(BIJUX_TEST_TARGETS) $(BIJUX_TEST_SLOW_TARGETS) $(BIJUX_TEST_ALL_TARGETS)",
+                   "rust_gate": "$(RUST_GATE_BIN)", "package_profiles": "$(PACKAGE_PROFILE_MAPPINGS)"})
     fields.update({"selected_packages_" + goal: "$(ROOT_TARGET_PACKAGES_" + goal + ")" for goal in goals})
+    fields.update({"test_component_" + goal: "$(ROOT_TARGET_TEST_COMPONENT_" + goal + ")" for goal in goals})
     probe = output / "native-query.mk"
     probe.write_text("".join(f"$(file >{output / name},{value})\n" for name, value in fields.items())
                      + ".PHONY: __bijux_gate_query\n__bijux_gate_query:\n")
     environment = dict(os.environ, LANG="C", LC_ALL="C")
     command = [make, "--no-print-directory", "--print-data-base", "-f", str(makefile), "-f", str(probe),
                *assignments, "__bijux_gate_query"]
-    result = subprocess.run(command, cwd=root, env=environment, text=True, capture_output=True, timeout=60)
+    result = subprocess.run(command, cwd=directory, env=environment, text=True, capture_output=True, timeout=60)
     (output / "make-database.txt").write_text(result.stdout)
     (output / "make-diagnostics.txt").write_text(result.stderr)
     require(result.returncode == 0, "Native Make configuration evaluation failed")
     require(source(root) == before, "Source changed during native Make configuration evaluation")
     configuration = {name: (output / name).read_text().strip() for name in fields}
-    files = [(root / name).resolve() for name in configuration["makefiles"].split() if name != str(probe)]
+    files = [(directory / name).resolve() for name in configuration["makefiles"].split() if name != str(probe)]
     require(files and all(p.is_file() and p.is_relative_to(root) for p in files), "Make includes need bounded repository source files")
     targets = database(result.stdout)
     require(".SECONDEXPANSION" not in targets, "Deferred Make dependencies need a product-owned receipt adapter")
     selected = closure(targets, goals)
     for name, row in selected.items():
         if not row["phony"] and not row["recipes"] and not row["prerequisites"] and not row["order_only"]:
-            path = (root / name).resolve()
+            path = (directory / name).resolve()
             require(path.is_relative_to(root) and path.exists(), f"Required native Make input is unavailable: {name}")
-    return {"schema_version": 1, "root": str(root), "source": before, "entrypoint": str(makefile.relative_to(root)),
+    return {"schema_version": 1, "root": str(root), "directory": str(directory), "source": before, "entrypoint": str(makefile.relative_to(root)),
             "goals": goals, "make": identity, "assignments": list(assignments),
             "configuration": configuration, "makefiles": {str(p.relative_to(root)): file_digest(p) for p in files},
             "targets": selected, "one_shell": ".ONESHELL" in targets, "exclusions": [{"id": name, "required": False,

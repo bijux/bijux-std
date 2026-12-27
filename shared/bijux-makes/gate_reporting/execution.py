@@ -13,6 +13,7 @@ import uuid
 
 from .identity import digest, file_digest, require, source
 from .membership import aggregate
+from .native_reports import collect, expected as expected_native
 
 
 def write_json(path, value):
@@ -55,7 +56,8 @@ def shell(arguments):
                 pass
     started = time.monotonic()
     try:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, pass_fds=descriptors)
+        environment = dict(os.environ, BIJUX_GATE_TARGET=target)
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, pass_fds=descriptors, env=environment)
         while block := process.stdout.read(65536):
             if log:
                 try:
@@ -113,6 +115,7 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
                      for name, row in graph["targets"].items()], "exclusions": graph["exclusions"],
                  "tools": [graph["make"]], "native_configuration": graph["configuration"],
                  "entrypoint": graph["entrypoint"], "goals": graph["goals"],
+                 "native_required_population": expected_native(graph),
                  "policy": {"failure": policy, "jobs": jobs}}
     selection_hash = digest(selection)
     write_json(output / "selection.json", selection)
@@ -123,13 +126,15 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
     shell_flags = graph["configuration"]["shell_flags"]
     require(shell_flags and "$" not in shell_flags, "Dynamic shell flags need a product-owned receipt adapter")
     command = [graph["make"]["path"], "--no-print-directory", "-j", str(jobs),
-               *( ["-k"] if policy == "collect-all" else []), "-f", graph["entrypoint"],
+               *( ["-k"] if policy == "collect-all" else []), "-f", str(root / graph["entrypoint"]),
                *graph["assignments"], "SHELL=" + str(wrapper),
                ".SHELLFLAGS=--target=$@ --directory=$(CURDIR) -- " + shell_flags, *graph["goals"]]
-    environment = dict(os.environ, BIJUX_GATE_OBSERVER=str(observer), LANG="C", LC_ALL="C")
+    environment = dict(os.environ, BIJUX_GATE_OBSERVER=str(observer), LANG="C", LC_ALL="C",
+                       BIJUX_GATE_SOURCE_ROOT=str(root), BIJUX_GATE_REPORT_DIR=str(output / "native"),
+                       BIJUX_GATE_SELECTION_SHA256=selection_hash)
     started, cancelled = time.monotonic(), False
     with (output / "make.log").open("wb") as log:
-        process = subprocess.Popen(command, cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT,
+        process = subprocess.Popen(command, cwd=graph["directory"], env=environment, stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
         try:
             code = process.wait(timeout=timeout)
@@ -150,7 +155,7 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
                     "Required recipe log is missing or changed")
         rows.append(row)
     require(all(row["selection_sha256"] == selection_hash for row in rows), "Unbound native recipe observation")
-    unexpected = [row for row in rows if row["directory"] != str(root) or row["target"] not in graph["targets"]]
+    unexpected = [row for row in rows if row["directory"] != graph["directory"] or row["target"] not in graph["targets"]]
     receipts, by_target = [], {}
     for row in rows:
         if row not in unexpected:
@@ -162,6 +167,7 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
         dependencies = target["prerequisites"] + target["order_only"]
         dependency_failed = any(row["id"] in dependencies and row["status"] != "passed" for row in receipts)
         expected = recipe_count(target, graph.get("one_shell", False))
+        dynamic = any("$(" in recipe or "${" in recipe for recipe in target["recipes"])
         reason = "Native Make completed the selected recipe population"
         if failed:
             status = "failed"
@@ -169,7 +175,7 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
             status, reason = "cancelled", "Physical recipe started without a terminal receipt"
         elif dependency_failed:
             status, reason = "skipped-dependency", "A required native prerequisite did not pass"
-        elif expected and len(physical) != expected:
+        elif expected and (not physical or (not dynamic and len(physical) != expected)):
             status, reason = ("cancelled" if cancelled else "not-run-policy"), "Native Make did not execute every selected recipe"
         elif not expected and target["phony"] and not dependencies:
             status, reason = "disabled", "Native hook has no configured recipe or prerequisite"
@@ -180,6 +186,15 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
                          "logger_exit_code": max([row.get("logger_exit_code", 0) for row in physical], default=0),
                          "physical_recipes": physical, "expected_recipe_count": expected})
     result = aggregate(selection, receipts)
+    try:
+        native = collect(graph, output / "native", selection_hash)
+    except (OSError, ValueError) as error:
+        native = {"selected_tests_passed": False, "complete_native_tests": False, "admission_error": str(error)}
+    result["native_tests"] = native
+    if not native["selected_tests_passed"]:
+        result["selected_gate_passed"] = False
+    if not native["complete_native_tests"]:
+        result.update(complete_required_decision=False, complete_workspace=False)
     result.update(native_make_exit_code=code, cancelled=cancelled, elapsed_seconds=time.monotonic() - started,
                   unsupported_recursive_recipes=unexpected)
     if code != 0 or unexpected or source(root) != graph["source"]:
