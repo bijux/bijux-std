@@ -95,6 +95,7 @@ BASE_FILE_MAPPINGS: list[tuple[str, str]] = [
     (".github/scripts/workflow_execution/verification.py", ".github/scripts/workflow_execution/verification.py"),
     (".github/scripts/workflow_execution/masterclass.py", ".github/scripts/workflow_execution/masterclass.py"),
     (".github/scripts/workflow_execution/retired_package_workflows.py", ".github/scripts/workflow_execution/retired_package_workflows.py"),
+    (".github/scripts/workflow_execution/synchronization.py", ".github/scripts/workflow_execution/synchronization.py"),
     (".github/scripts/build_repo_manifest.py", ".github/scripts/build_repo_manifest.py"),
     (".github/scripts/check_pinned_actions.py", ".github/scripts/check_pinned_actions.py"),
     (".github/scripts/scientific_change_receipt.py", ".github/scripts/scientific_change_receipt.py"),
@@ -327,6 +328,15 @@ def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dic
         raise ValueError("Consumer synchronization cannot target canonical shared source")
     retirement = WORKFLOW_EXECUTION.retired_package_workflows.plan_retirement(repo_dir, target_repo)
     legacy_helper = qualified_legacy_policy_helper(repo_dir)
+    WORKFLOW_EXECUTION.synchronization.refuse_legacy_trees(repo_dir, target_repo)
+    owned = {destination for _, destination in BASE_FILE_MAPPINGS}
+    owned.update(source_snapshots)
+    owned.update(LEGACY_MANAGED_RUNTIME_PATHS | LEGACY_MANAGED_SHARED_PATHS)
+    owned.update(retirement)
+    owned.add(".github/scripts/workflow_execution.py")
+    for entry in inventory_entries(manifest):
+        owned.update({entry["consumer_runtime"], ".bijux/" + entry["source"]})
+    WORKFLOW_EXECUTION.synchronization.admit_paths(repo_dir, owned)
     for relative, content in source_snapshots.items():
         path = repo_dir / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -393,16 +403,6 @@ def copy_repo_files(target_repo: str, repo_config: dict[str, Any], manifest: dic
         if path.exists():
             path.unlink()
 
-    if target_repo != "bijux-std" and (repo_dir / ".bijux/shared").exists():
-        for legacy_name in ("bijux-docs", "bijux-makes-py", "bijux-checks", "bijux-gh"):
-            legacy_shared_path = repo_dir / "shared" / legacy_name
-            if legacy_shared_path.exists():
-                shutil.rmtree(legacy_shared_path)
-        legacy_shared_root = repo_dir / "shared"
-        if legacy_shared_root.exists() and not any(legacy_shared_root.iterdir()):
-            legacy_shared_root.rmdir()
-
-
 def sync_repo_files(target_repo: str, manifest: dict[str, Any]) -> None:
     repo_config = find_repo_config(manifest, target_repo)
     copy_repo_files(target_repo, repo_config, manifest)
@@ -419,13 +419,15 @@ def write_docs_pin(repo_name: str, std_sha: str) -> None:
     pin_file.write_text(f"{std_sha}\n", encoding="utf-8")
 
 
-def write_std_pin(repo_name: str, std_sha: str, *, preserve_docs: bool = True) -> None:
+def validate_pin_adoption(repo_name: str, std_sha: str, *, preserve_docs: bool = True) -> Path:
     if not isinstance(preserve_docs, bool):
         raise ValueError("preserve_docs must be boolean")
     repo_dir = resolve_repository_checkout(repo_name)
     if not re.fullmatch(r"[0-9a-f]{40}", std_sha):
         raise ValueError("component adoption requires a full lowercase runtime SHA")
     docs_pin = repo_dir / DOCS_PIN_PATH
+    selected = {PIN_PATH} | ({DOCS_PIN_PATH} if not preserve_docs else set())
+    WORKFLOW_EXECUTION.synchronization.admit_paths(repo_dir, selected)
     if preserve_docs and (docs_pin.exists() or docs_pin.is_symlink()):
         if docs_pin.is_symlink() or not docs_pin.is_file():
             raise ValueError("preserved documentation authority requires a regular source pin")
@@ -434,6 +436,11 @@ def write_std_pin(repo_name: str, std_sha: str, *, preserve_docs: bool = True) -
             raise ValueError("preserved documentation authority requires a full lowercase SHA")
         run(["git", "diff", "--quiet", "--", DOCS_PIN_PATH], cwd=repo_dir)
         run(["git", "diff", "--cached", "--quiet", "--", DOCS_PIN_PATH], cwd=repo_dir)
+    return repo_dir
+
+
+def write_std_pin(repo_name: str, std_sha: str, *, preserve_docs: bool = True) -> None:
+    repo_dir = validate_pin_adoption(repo_name, std_sha, preserve_docs=preserve_docs)
     pin_file = repo_dir / PIN_PATH
     pin_file.parent.mkdir(parents=True, exist_ok=True)
     pin_file.write_text(f"{std_sha}\n", encoding="utf-8")
@@ -444,15 +451,6 @@ def write_std_pin(repo_name: str, std_sha: str, *, preserve_docs: bool = True) -
 def has_changes(repo_name: str) -> bool:
     status = run(["git", "status", "--short"], cwd=resolve_repository_checkout(repo_name))
     return bool(status)
-
-
-def stage_managed_paths(repo_dir: Path) -> None:
-    paths: list[str] = [".github"]
-    if (repo_dir / ".bijux/shared").exists():
-        paths.append(".bijux/shared")
-    if (repo_dir / "shared").exists():
-        paths.append("shared")
-    run(["git", "add", *paths], cwd=repo_dir)
 
 
 def ensure_branch(repo_dir: Path, branch_name: str) -> None:
@@ -526,26 +524,76 @@ def main() -> None:
     args = parser.parse_args()
     if args.couple_docs_pin and not args.advance_std_sha:
         parser.error("--couple-docs-pin requires --advance-std-sha")
+    if args.open_pr and not args.create_branch:
+        parser.error("--open-pr requires --create-branch")
+    if args.track_merge_status and not args.open_pr:
+        parser.error("--track-merge-status requires --open-pr")
 
     repos = args.repo or DEFAULT_REPOS
     manifest = load_manifest()
     WORKFLOW_EXECUTION.validate_manifest(manifest, ["bijux-std", *repos])
-    for repo_name in ["bijux-std", *repos]:
-        prepare_runtime_workflows(find_repo_config(manifest, repo_name), manifest)
+    if len(set(repos)) != len(repos) or "bijux-std" in repos:
+        raise ValueError("targets must be distinct consumers; canonical source is not a target")
+    safety = WORKFLOW_EXECUTION.synchronization
+    source_identity = safety.admit_checkout(STD_REPO, "bijux-std")
+    identities = {}
+    physical = {STD_REPO.resolve()}
+    common = {source_identity["common"]}
+    for repo in repos:
+        repo_dir = resolve_repository_checkout(repo)
+        identity = safety.admit_checkout(repo_dir, repo)
+        if identity["root"] in physical or identity["common"] in common:
+            raise ValueError("targets must have distinct physical checkout and Git identities")
+        physical.add(identity["root"])
+        common.add(identity["common"])
+        branch_name = f"{args.branch_prefix}/{repo}"
+        run(["git", "check-ref-format", "--branch", args.base_branch], cwd=repo_dir)
+        run(["git", "check-ref-format", "--branch", branch_name], cwd=repo_dir)
+        intended = branch_name if args.create_branch and identity["branch"] == branch_name else args.base_branch
+        if identity["branch"] != intended:
+            raise ValueError(f"target branch must be {intended}: {repo}")
+        if args.create_branch and identity["branch"] != branch_name:
+            existing = run(["git", "branch", "--list", branch_name], cwd=repo_dir)
+            if existing and run(["git", "rev-parse", branch_name], cwd=repo_dir) != identity["head"]:
+                raise ValueError(f"existing intended branch diverges from the checked-out base: {repo}")
+        safety.refuse_legacy_trees(repo_dir, repo)
+        identities[repo] = identity
+    # Derive the complete generated path set without writing source or consumer files.
+    renderer = WORKFLOW_EXECUTION.source_loading.load_script(
+        STD_REPO / ".github/scripts/render_repo_configs.py", __name__ + ".renderer"
+    )
+    owned_paths = {}
+    for repo in repos:
+        prepare_runtime_workflows(find_repo_config(manifest, repo), manifest)
+        prepared, absent = WORKFLOW_EXECUTION.verification.expected_projection(STD_REPO, identities[repo]["root"], repo)
+        owned = set(prepared) | absent | {".github/bijux-std-shared.sha256", ".github/scripts/workflow_execution.py"}
+        if args.advance_std_sha:
+            owned.add(PIN_PATH)
+            if args.couple_docs_pin:
+                owned.add(DOCS_PIN_PATH)
+        safety.admit_paths(identities[repo]["root"], owned)
+        WORKFLOW_EXECUTION.retired_package_workflows.plan_retirement(identities[repo]["root"], repo)
+        qualified_legacy_policy_helper(identities[repo]["root"])
+        if args.advance_std_sha:
+            validate_pin_adoption(repo, source_identity["head"], preserve_docs=not args.couple_docs_pin)
+        owned_paths[repo] = owned
     std_sha = run(["git", "rev-parse", "HEAD"], cwd=STD_REPO)
-
-    render_script = STD_REPO / ".github/scripts/render_repo_configs.py"
-    subprocess.run(["python3", str(render_script), "--repo", "bijux-std"], check=True)
-    refresh_shared_checksums(STD_REPO)
-    verify_shared_checksums(STD_REPO)
+    WORKFLOW_EXECUTION.validate_source_snapshots(STD_REPO)
 
     pr_records: list[tuple[str, int, str]] = []
     changed_repos: list[str] = []
 
     for repo in repos:
         repo_dir = resolve_repository_checkout(repo)
+        if safety.admit_checkout(repo_dir, repo) != identities[repo]:
+            raise ValueError(f"target identity changed after fleet preflight: {repo}")
+        if safety.admit_checkout(STD_REPO, "bijux-std") != source_identity:
+            raise ValueError("canonical source changed after fleet preflight")
+        branch_name = f"{args.branch_prefix}/{repo}"
+        if args.create_branch:
+            ensure_branch(repo_dir, branch_name)
         sync_repo_files(repo, manifest)
-        subprocess.run(["python3", str(render_script), "--repo", repo], check=True)
+        renderer.render_repo(repo, manifest)
         refresh_shared_checksums(repo_dir)
 
         if args.advance_std_sha:
@@ -553,16 +601,9 @@ def main() -> None:
 
         verify_shared_checksums(repo_dir)
 
-        if not has_changes(repo):
+        if not safety.commit_paths(repo_dir, owned_paths[repo], args.commit_message):
             continue
-
         changed_repos.append(repo)
-        branch_name = f"{args.branch_prefix}/{repo}"
-        if args.create_branch:
-            ensure_branch(repo_dir, branch_name)
-
-        stage_managed_paths(repo_dir)
-        run(["git", "commit", "-m", args.commit_message], cwd=repo_dir)
 
         pr_info = create_pr(repo_dir, args, branch_name)
         if pr_info:

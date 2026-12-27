@@ -82,9 +82,13 @@ class SyncGithubStandardsTests(unittest.TestCase):
                 marker.parent.mkdir(parents=True)
                 marker.write_text('repository-owned source')
                 with mock.patch.object(MODULE,'resolve_repository_checkout',return_value=target):
-                    MODULE.copy_repo_files(name,MODULE.find_repo_config(manifest,name),manifest)
-                self.assertEqual(marker.exists(),preserved)
-                if preserved:self.assertEqual(marker.read_text(),'repository-owned source')
+                    if preserved:
+                        MODULE.copy_repo_files(name,MODULE.find_repo_config(manifest,name),manifest)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'mixed-ownership legacy tree'):
+                            MODULE.copy_repo_files(name,MODULE.find_repo_config(manifest,name),manifest)
+                self.assertTrue(marker.exists())
+                self.assertEqual(marker.read_text(),'repository-owned source')
 
     def test_source_capture_failure_refuses_before_any_managed_copy(self) -> None:
         manifest = copy.deepcopy(MODULE.load_manifest())
