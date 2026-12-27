@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 
 from .identity import file_digest, require, source, tool
@@ -59,7 +60,7 @@ def closure(targets, goals):
     return selected
 
 
-def discover(root, makefile, goals, output, *, make="make", assignments=(), directory=None):
+def discover(root, makefile, goals, output, *, make="make", assignments=(), directory=None, nested=False):
     root, makefile, output = Path(root).resolve(), Path(makefile).resolve(), Path(output).absolute()
     directory = root if directory is None else Path(directory).resolve()
     require(directory.is_dir() and directory.is_relative_to(root), "Native Make directory must stay in the selected source")
@@ -82,10 +83,18 @@ def discover(root, makefile, goals, output, *, make="make", assignments=(), dire
     fields.update({"resolved_package": "$(call resolve_package,$(PACKAGE))", "pytest": "$(PYTEST)",
                    "rust_test_targets": "$(BIJUX_TEST_TARGETS) $(BIJUX_TEST_SLOW_TARGETS) $(BIJUX_TEST_ALL_TARGETS)",
                    "rust_gate": "$(RUST_GATE_BIN)", "package_profiles": "$(PACKAGE_PROFILE_MAPPINGS)"})
+    fields.update({"package_dispatch": "$(BIJUX_PY_ROOT_DISPATCH)", "dispatch_targets": "$(ROOT_PACKAGE_TARGETS)",
+                   "cleanup_target": "$(ROOT_PACKAGE_CLEANUP_TARGET)", "shared_env_target": "$(ROOT_PACKAGE_SHARED_ENV_TARGET)",
+                   "shared_env_overrides": "$(ROOT_SHARED_CHECK_OVERRIDES)"})
     fields.update({"selected_packages_" + goal: "$(ROOT_TARGET_PACKAGES_" + goal + ")" for goal in goals})
     fields.update({"test_component_" + goal: "$(ROOT_TARGET_TEST_COMPONENT_" + goal + ")" for goal in goals})
     probe = output / "native-query.mk"
     probe.write_text("".join(f"$(file >{output / name},{value})\n" for name, value in fields.items())
+                     + "$(foreach goal,$(ROOT_PACKAGE_TARGETS),$(file >" + str(output)
+                     + "/dispatch-packages-$(goal),$(ROOT_TARGET_PACKAGES_$(goal)))$(file >" + str(output)
+                     + "/dispatch-env-$(goal),$(ROOT_TARGET_SHARED_ENV_$(goal))))\n"
+                     + "$(foreach package,$(ALL_PACKAGES),$(file >" + str(output)
+                     + "/child-context-$(package),$(call ROOT_PACKAGE_CONTEXT_OVERRIDES,$(package))))\n"
                      + ".PHONY: __bijux_gate_query\n__bijux_gate_query:\n")
     environment = dict(os.environ, LANG="C", LC_ALL="C")
     command = [make, "--no-print-directory", "--print-data-base", "-f", str(makefile), "-f", str(probe),
@@ -101,6 +110,35 @@ def discover(root, makefile, goals, output, *, make="make", assignments=(), dire
     targets = database(result.stdout)
     require(".SECONDEXPANSION" not in targets, "Deferred Make dependencies need a product-owned receipt adapter")
     selected = closure(targets, goals)
+    children, utility_counts = [], {}
+    if configuration["package_dispatch"] == "1":
+        require(not nested, "Nested package catalog dispatch needs a product-owned receipt adapter")
+        dispatch = sorted(set(configuration["dispatch_targets"].split()) & set(selected))
+        profiles = dict(item.split("=", 1) for item in configuration["package_profiles"].split())
+        used_packages = set()
+        for goal in dispatch:
+            members = (output / ("dispatch-packages-" + goal)).read_text().strip().split()
+            if configuration["package"]:
+                members = [configuration["resolved_package"]]
+            require(members and len(members) == len(set(members)), "Native package dispatcher selected no distinct members")
+            shared = (output / ("dispatch-env-" + goal)).read_text().strip() == "1"
+            utilities = [configuration["cleanup_target"]] + ([configuration["shared_env_target"]] if shared else [])
+            for utility in utilities:
+                require(TARGET.fullmatch(utility), "Native package helper target is unavailable")
+                utility_counts[utility] = utility_counts.get(utility, 0) + 1
+            for member in members:
+                require(member in profiles and member not in used_packages and TARGET.fullmatch(member),
+                        "Repeated package dispatch needs invocation-bound child receipts")
+                used_packages.add(member)
+                context = shlex.split((output / ("child-context-" + member)).read_text())
+                overrides = shlex.split(configuration["shared_env_overrides"]) if shared else []
+                child = discover(root, directory / profiles[member], [goal], output / "children" / (member + "-" + goal),
+                    make=make, assignments=[*assignments, "PROJECT_SLUG=" + member, *context, *overrides],
+                    directory=root / "packages" / member, nested=True)
+                require(child["source"] == before and all(child["configuration"][name] == configuration[name]
+                        for name in ("shell", "shell_flags")), "Child source or shell contract differs from its native parent")
+                children.append({"id": "package:" + member + ":" + goal, "package": member, "graph": child})
+        selected = closure(targets, [*goals, *utility_counts])
     for name, row in selected.items():
         if not row["phony"] and not row["recipes"] and not row["prerequisites"] and not row["order_only"]:
             path = (directory / name).resolve()
@@ -108,6 +146,7 @@ def discover(root, makefile, goals, output, *, make="make", assignments=(), dire
     return {"schema_version": 1, "root": str(root), "directory": str(directory), "source": before, "entrypoint": str(makefile.relative_to(root)),
             "goals": goals, "make": identity, "assignments": list(assignments),
             "configuration": configuration, "makefiles": {str(p.relative_to(root)): file_digest(p) for p in files},
+            "children": children, "utility_counts": utility_counts,
             "targets": selected, "one_shell": ".ONESHELL" in targets, "exclusions": [{"id": name, "required": False,
                 "reason": "not reachable from the selected native Make goals"} for name, row in targets.items()
                 if row["phony"] and name not in selected and name != "__bijux_gate_query"]}

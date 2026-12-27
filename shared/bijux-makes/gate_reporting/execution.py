@@ -109,10 +109,25 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
     events, logs = output / "events", output / "recipes"
     events.mkdir()
     logs.mkdir()
-    selection = {"schema_version": 1, "source": graph["source"], "scope": {"kind": "selected-targets"},
+    selected = {name: {**row, "directory": graph["directory"]} for name, row in graph["targets"].items()}
+    physical_ids = {(graph["directory"], name): name for name in graph["targets"]}
+    for child in graph["children"]:
+        for name, row in child["graph"]["targets"].items():
+            identifier = child["id"] + "/" + name
+            require((child["graph"]["directory"], name) not in physical_ids, "Ambiguous physical child Make membership")
+            physical_ids[(child["graph"]["directory"], name)] = identifier
+            selected[identifier] = {**row, "directory": child["graph"]["directory"],
+                "prerequisites": [child["id"] + "/" + value for value in row["prerequisites"]],
+                "order_only": [child["id"] + "/" + value for value in row["order_only"]]}
+    scope = {"kind": "selected-targets"}
+    if graph["children"]:
+        packages = sorted(child["package"] for child in graph["children"])
+        scope = {"kind": "workspace" if set(packages) == set(graph["configuration"]["packages"].split()) else "packages",
+                 "packages": packages, "targets": graph["goals"]}
+    selection = {"schema_version": 1, "source": graph["source"], "scope": scope,
                  "coverage": "complete-configured-scope", "obligations": [
                      {"id": name, "prerequisites": row["prerequisites"], "order_only": row["order_only"]}
-                     for name, row in graph["targets"].items()], "exclusions": graph["exclusions"],
+                     for name, row in selected.items()], "exclusions": graph["exclusions"],
                  "tools": [graph["make"]], "native_configuration": graph["configuration"],
                  "entrypoint": graph["entrypoint"], "goals": graph["goals"],
                  "native_required_population": expected_native(graph),
@@ -155,18 +170,19 @@ def run(graph, output, *, policy="fail-fast", jobs=1, timeout=None):
                     "Required recipe log is missing or changed")
         rows.append(row)
     require(all(row["selection_sha256"] == selection_hash for row in rows), "Unbound native recipe observation")
-    unexpected = [row for row in rows if row["directory"] != graph["directory"] or row["target"] not in graph["targets"]]
+    unexpected = [row for row in rows if (row["directory"], row["target"]) not in physical_ids]
     receipts, by_target = [], {}
     for row in rows:
         if row not in unexpected:
-            by_target.setdefault(row["target"], []).append(row)
-    for name, target in graph["targets"].items():
+            by_target.setdefault(physical_ids[(row["directory"], row["target"])], []).append(row)
+    for name, target in selected.items():
         physical = by_target.get(name, [])
         failed = any(row["status"] == "failed" for row in physical)
         running = any(row["status"] == "running" for row in physical)
         dependencies = target["prerequisites"] + target["order_only"]
         dependency_failed = any(row["id"] in dependencies and row["status"] != "passed" for row in receipts)
         expected = recipe_count(target, graph.get("one_shell", False))
+        expected *= graph["utility_counts"].get(name, 1)
         dynamic = any("$(" in recipe or "${" in recipe for recipe in target["recipes"])
         reason = "Native Make completed the selected recipe population"
         if failed:

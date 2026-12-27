@@ -19,6 +19,11 @@ def expected(graph):
             required.append({"id": "pytest:" + name, "component": "pytest", "target": name})
     catalog = configuration["packages"].split()
     require(len(catalog) == len(set(catalog)), "Native package catalog contains duplicate membership")
+    if graph.get("children"):
+        for child in graph["children"]:
+            for row in expected(child["graph"]):
+                required.append({**row, "id": child["id"] + "/" + row["id"], "package": child["package"]})
+        return required
     for goal in graph["goals"]:
         if configuration["test_component_" + goal] != "pytest":
             continue
