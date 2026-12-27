@@ -7,3 +7,12 @@ The aggregate validator requires a separately discovered population at the exact
 `shared/bijux-gitlab/contracts.py` retains the historical CLI/import entry point and archive union interface. Its historical verifier does not establish independent discovery; new producers must supply the neutral validator's required discovery argument. Existing GitLab runtime image admission, native ownership, publisher contracts and archive compatibility remain in their provider package until replacement qualification.
 
 These are source contracts. They do not activate GitHub Actions, establish signed root execution proof or qualify a production provider.
+
+`bijux_ci.execution.graph` derives all 84 existing physical owners from browser,
+catalogue and renderer registries. It preserves six unit partitions and the
+180-second frontend / 1,800-second unit hard limits. The provider adapter adds
+its own image and policy commands. `execution.commands` owns common commands;
+`execution.environment` constructs candidate environments from an explicit public
+allowlist, excluding signing transport, credentials and executable overrides.
+`runtime.toolchain` owns the unchanged exact tool versions and immutable browser
+base; the admitted GitLab image and its builder receipt remain provider-owned.
