@@ -90,7 +90,9 @@ class MaintainedVerifierBoundaryTests(unittest.TestCase):
         current=dict(run=data['run'],jobs=data['jobs'],checks=data['checks'])
         def metadata(name):
             return dict(full_name=name,id=policy['repository_id'] if name==policy['repository'] else policy['signer_repository_id'],owner=dict(id=222414480))
-        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts/native-ci-provenance') as directory:
+        storage=ROOT/'artifacts/native-ci-provenance'
+        storage.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=storage) as directory:
             directory=Path(directory);subject=directory/'subject.json';bundle=directory/'bundle.json';trust=directory/'trust.json'
             subject.write_bytes(b'public subject');bundle.write_bytes(b'public bundle');trust.write_bytes(b'accepted roots')
             policy['trusted_root_sha256']=hashlib.sha256(trust.read_bytes()).hexdigest()
