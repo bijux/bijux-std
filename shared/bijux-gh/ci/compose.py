@@ -58,7 +58,7 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
         'runtime_cache':{'description':'Verified public supply only; every case still executes','type':'choice','required':True,'default':'cold','options':['cold','warm']}}},
         'pull_request':{},'merge_group':{}}
     value['defaults']={'run':{'shell':'bash'}}
-    value['env']={'PYTHONDONTWRITEBYTECODE':'1','VERIFICATION_MODE':'full','EXPECTED_FRONTEND':'true',
+    value['env']={'BIJUX_STD_REPO':'${{ github.workspace }}','PYTHONDONTWRITEBYTECODE':'1','VERIFICATION_MODE':'full','EXPECTED_FRONTEND':'true',
         'RUNTIME_CACHE_MODE':"${{ github.event_name == 'workflow_dispatch' && inputs.runtime_cache || (github.run_attempt > 1 && 'warm' || 'cold') }}"}
     jobs=value['jobs']
     for name,job in jobs.items():

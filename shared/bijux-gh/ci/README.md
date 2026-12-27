@@ -82,3 +82,11 @@ directory must equal their validated physical paths. Only the worktree root and 
 container UID. A clean-home/global-and-system-disabled Git read must then succeed.
 Candidate tools and fixture subprocesses therefore retain ordinary ownership
 checks even when their HOME/config environments are independently isolated.
+
+After ownership succeeds, the root publishes an ordinary executor-owned
+`artifacts/ci/home` as HOME and the validated workspace as the supported
+`BIJUX_STD_REPO` selector for subsequent candidate commands. Independent unit,
+discovery and report children retain this explicit source selector when native
+provider variables are removed. The source may have an unrelated physical
+basename; its canonical origin and exact commit are still validated. Browser
+HOME ownership is preserved without sandbox flags, global trust or /root state.

@@ -19,6 +19,7 @@ def own(root,expected_source):
     root=Path(root).absolute();git=root/'.git'
     require(root!=Path('/') and root==root.resolve() and root==Path.cwd().resolve()
             and all(not path.is_symlink() for path in (root,*root.parents,git))
+            and not any(ord(char)<32 or ord(char)==127 for char in str(root))
             and root.is_dir() and git.is_dir(),'Exact ordinary hosted checkout and physical Git directory are required')
     require(isinstance(expected_source,str) and re.fullmatch(r'[a-f0-9]{40}',expected_source),
             'Expected immutable hosted checkout source is unavailable')
@@ -51,15 +52,23 @@ def own(root,expected_source):
         require(stat.S_ISDIR(path.lstat().st_mode),'Hosted ownership path changed type')
         if path.stat().st_uid!=os.getuid():os.chown(path,os.getuid(),os.getgid(),follow_symlinks=False)
     frame(['git'])
+    candidate_home=root/'artifacts/ci/home'
+    require(not any(path.is_symlink() for path in (candidate_home,*candidate_home.parents)),
+            'Candidate HOME must remain in ordinary checkout artifacts')
+    candidate_home.mkdir(parents=True,exist_ok=True)
+    require(candidate_home.stat().st_uid==os.getuid(),'Candidate HOME must belong to the actual container user')
     result=dict(schema_version=1,source_head=source,origin=origin[0],process_uid=os.getuid(),
-                previous_uids=before,ownership='exact-worktree-and-git-directories',global_trust_required=False)
+                previous_uids=before,home_path=str(candidate_home),ownership='exact-worktree-and-git-directories',global_trust_required=False)
     output=root/'artifacts/ci/runtime/checkout.json';output.parent.mkdir(parents=True,exist_ok=True)
     with output.open('x') as stream:stream.write(json.dumps(result,sort_keys=True)+'\n')
     return result
 
 
 def main():
-    own(os.environ['GITHUB_WORKSPACE'],os.environ['EXPECTED_TESTED_SOURCE'])
+    result=own(os.environ['GITHUB_WORKSPACE'],os.environ['EXPECTED_TESTED_SOURCE'])
+    with open(os.environ['GITHUB_ENV'],'a') as stream:
+        stream.write('HOME='+result['home_path']+'\n')
+        stream.write('BIJUX_STD_REPO='+str(Path(os.environ['GITHUB_WORKSPACE']).absolute())+'\n')
 
 
 if __name__=='__main__':main()

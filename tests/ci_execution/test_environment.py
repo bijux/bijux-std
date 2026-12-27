@@ -17,10 +17,12 @@ class CandidateEnvironmentTests(unittest.TestCase):
             'AWS_SECRET_ACCESS_KEY','TF_VAR_credential','UV_PYTHON_DOWNLOADS_JSON_URL',
             'BASH_ENV','PYTHONPATH','NODE_OPTIONS','UNRECOGNIZED_SECRET')}
         with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
-            original={**secrets,'PATH':'/usr/bin','GITHUB_RUN_ID':'123','HOME':directory}
+            original={**secrets,'PATH':'/usr/bin','GITHUB_RUN_ID':'123','HOME':directory,'BIJUX_STD_REPO':'/untrusted/source'}
             actual=environment.candidate_environment(Path(directory),original)
             self.assertEqual(actual['GITHUB_RUN_ID'],'123')
             self.assertEqual(actual['PATH'],'/usr/bin')
+            self.assertEqual(actual['BIJUX_STD_REPO'],str(Path(directory).resolve()))
+            self.assertEqual(actual['HOME'],str(Path(directory)/'artifacts/ci/home'))
             self.assertTrue(set(secrets).isdisjoint(actual))
             self.assertTrue(all(str(Path(directory)/'artifacts') in actual[key]
                                 for key in ('TMPDIR','PIP_CACHE_DIR','UV_CACHE_DIR','NPM_CONFIG_CACHE')))

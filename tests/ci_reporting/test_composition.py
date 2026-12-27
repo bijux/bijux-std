@@ -18,6 +18,7 @@ class NativeCompositionTests(unittest.TestCase):
     def test_exact_registry_population_and_isolated_admission(self):
         workflow=COMPOSE.compose()
         self.assertEqual(workflow['defaults']['run']['shell'],'bash')
+        self.assertEqual(workflow['env']['BIJUX_STD_REPO'],'${{ github.workspace }}')
         self.assertEqual(set(COMPOSE.physical_owners(workflow)),set(native_owners(ROOT)))
         self.assertEqual(len(COMPOSE.physical_owners(workflow)),84)
         declared=workflow['on']['workflow_dispatch']['inputs']

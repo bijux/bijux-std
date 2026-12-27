@@ -26,6 +26,8 @@ class HostedCheckoutTests(unittest.TestCase):
             root=Path(directory);source=self.fixture(root)
             with chdir(root):result=CHECKOUT.own(root,source)
             self.assertEqual(result['source_head'],source);self.assertFalse(result['global_trust_required'])
+            self.assertEqual(Path(result['home_path']).stat().st_uid,os.getuid())
+            self.assertTrue(Path(result['home_path']).is_relative_to(root/'artifacts'))
             config=(root/'.git/config').read_text();self.assertNotIn('safe.directory',config)
             self.assertFalse((root/'artifacts/ci/git-home/.gitconfig').exists())
 
@@ -62,3 +64,11 @@ class HostedCheckoutTests(unittest.TestCase):
             for key,value in {'GIT_DIR':str(other/'.git'),'GIT_WORK_TREE':str(other),'GIT_COMMON_DIR':str(other/'.git'),
                               'GIT_OBJECT_DIRECTORY':str(other/'.git/objects'),'GIT_INDEX_FILE':str(other/'.git/index')}.items():
                 with chdir(root),patch.dict(os.environ,{key:value}),self.subTest(key=key),self.assertRaises(ValueError):CHECKOUT.own(root,source)
+
+
+    def test_platform_environment_receives_owned_home_and_validated_source_selector(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            root=Path(directory);source=self.fixture(root);output=root/'environment.txt';output.touch()
+            with chdir(root),patch.dict(os.environ,GITHUB_WORKSPACE=str(root),EXPECTED_TESTED_SOURCE=source,GITHUB_ENV=str(output)):
+                CHECKOUT.main()
+            self.assertEqual(output.read_text().splitlines(),['HOME='+str(root/'artifacts/ci/home'),'BIJUX_STD_REPO='+str(root)])
