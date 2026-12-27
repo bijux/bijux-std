@@ -67,6 +67,8 @@ class ObservationTests(unittest.TestCase):
         module=runpy.run_path(str(ROOT/'shared/bijux-gh/policy/render_approval.py'))
         first=module['render']();self.assertEqual(first,module['render']())
         self.assertEqual(first,(ROOT/'shared/bijux-gh/ci/review-decision.yml').read_text())
+        self.assertNotIn('github.event_path',first)
+        self.assertIn("os.environ['GITHUB_EVENT_PATH']",first)
         self.assertNotIn('actions/checkout',first)
         self.assertNotIn('id-token:',first)
         self.assertIn('latest_state_by_user',(ROOT/'shared/bijux-gh/workflows/pr-approval-policy.yml').read_text())

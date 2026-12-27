@@ -34,3 +34,16 @@ class ReviewCompatibilityTests(unittest.TestCase):
         candidate=runpy.run_path(str(ROOT/'shared/bijux-gh/policy/reviews.py'))
         with self.assertRaises(ValueError):
             candidate['evaluate'](current,[],[],comments=[],events=[],expected_comments=[],expected_events=[])
+
+
+class NativeEventPathTests(unittest.TestCase):
+    def test_candidate_reads_native_event_file_when_legacy_context_is_empty(self):
+        policy=runpy.run_path(str(ROOT/'shared/bijux-gh/policy/reviews.py'))
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            event=Path(directory)/'event.json';event.write_text(json.dumps(dict(pull_request=pr())))
+            namespace=policy['main'].__globals__
+            with patch.dict(os.environ,GH_EVENT_NAME='pull_request_target',GH_EVENT_PATH='',
+                    GITHUB_EVENT_PATH=str(event),GITHUB_REPOSITORY_ID='100',GH_REPOSITORY='bijux/fixture',
+                    GH_TOKEN='fixture-read-only'),patch.dict(namespace,API=lambda *args:None,
+                    observe=lambda *args:dict(head_sha='a'*40)),contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(policy['main'](),0)

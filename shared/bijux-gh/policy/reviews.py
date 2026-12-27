@@ -270,7 +270,7 @@ def observe(api,number,repository_id):
 def main():
     try:
         require(os.environ.get('GH_EVENT_NAME') in {'pull_request_target','pull_request_review'},'Unsupported review event role')
-        event=json.loads(Path(os.environ['GH_EVENT_PATH']).read_bytes())
+        event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
         pr=event.get('pull_request')
         require(isinstance(pr,dict) and positive(pr.get('number')),'Current pull request event payload is unavailable')
         identity=os.environ.get('GITHUB_REPOSITORY_ID','')
