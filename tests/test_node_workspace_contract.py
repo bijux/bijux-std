@@ -16,7 +16,7 @@ class NodeWorkspaceContractTests(unittest.TestCase):
                                  '--select', str(ROOT/'shared/bijux-checks/bijux-std-checks.yml'), 'node'],
                                 text=True, capture_output=True, check=True)
         self.assertEqual(set(result.stdout.splitlines()), {
-            'shared/bijux-makes', 'shared/bijux-makes-node', 'shared/bijux-checks', 'shared/bijux-gh'})
+            'shared/bijux-ci', 'shared/bijux-makes', 'shared/bijux-makes-node', 'shared/bijux-checks', 'shared/bijux-gh'})
 
     def test_targets_delegate_without_publication_and_keep_owned_artifacts(self):
         (ROOT/'artifacts/tests').mkdir(parents=True, exist_ok=True)

@@ -110,13 +110,17 @@ class ContractPartitionTests(unittest.TestCase):
             loads[owner]+=row[1]
 
     def test_invalid_or_missing_layout_is_refused(self):
+        from unittest.mock import patch
+        runner=module()
         with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
-            root=Path(directory); runner=root/'contracts.py'; runner.write_bytes(RUNNER.read_bytes())
-            spec=importlib.util.spec_from_file_location('isolated_contract_layout',runner)
-            isolated=importlib.util.module_from_spec(spec);spec.loader.exec_module(isolated)
-            with self.assertRaises(ValueError): isolated.measured_layout()
-            (root/'contract-partition-layout.json').write_text('{"schema_version":1,"partition_count":6,"assignments":{"case":6}}')
-            with self.assertRaises(ValueError): isolated.measured_layout()
+            path=Path(directory)/'partitioning.py';path.write_text('owned source')
+            function=runner.measured_layout
+            with patch.dict(function.__wrapped__.__globals__, __file__=str(path)):
+                function.cache_clear()
+                with self.assertRaises(ValueError): function()
+                path.with_name('layout.json').write_text('{"schema_version":1,"partition_count":6,"assignments":{"case":6}}')
+                with self.assertRaises(ValueError): function()
+            function.cache_clear()
 
     def test_failed_or_skipped_case_cannot_qualify(self):
         for statement in ('self.fail("actual failure")','self.skipTest("actual skip")'):

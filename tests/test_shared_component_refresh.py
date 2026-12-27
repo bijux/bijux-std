@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "shared/bijux-checks"
-DIRECTORIES = ["bijux-docs", "bijux-makes", "bijux-makes-py", "bijux-makes-rs", "bijux-makes-node", "bijux-checks", "bijux-gh"]
+DIRECTORIES = ["bijux-ci", "bijux-docs", "bijux-makes", "bijux-makes-py", "bijux-makes-rs", "bijux-makes-node", "bijux-checks", "bijux-gh"]
 
 
 class SharedComponentRefreshTests(unittest.TestCase):
@@ -68,6 +68,7 @@ class SharedComponentRefreshTests(unittest.TestCase):
         return subprocess.check_output([str(SHARED / "scripts/directory-tree-sha256.sh"), str(tree)], text=True).strip()
 
     def write_manifest(self):
+        (self.source / "shared/bijux-checks/bijux-std-checks.yml").write_bytes((SHARED / "bijux-std-checks.yml").read_bytes())
         rows = [f"{self.digest(self.source / 'shared' / name)} shared/{name}\n" for name in DIRECTORIES]
         (self.source / "shared/shared-dir-sha256.txt").write_text("".join(rows))
 
@@ -223,7 +224,7 @@ class SharedComponentRefreshTests(unittest.TestCase):
         result = self.refresh(BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="0")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.consumer / ".bijux/shared/bijux-docs").exists())
-        self.assertEqual(len((self.consumer / ".bijux/shared/shared-dir-sha256.txt").read_text().splitlines()), 3)
+        self.assertEqual(len((self.consumer / ".bijux/shared/shared-dir-sha256.txt").read_text().splitlines()), 4)
 
     def test_additive_dry_run_keeps_all_inputs_and_never_plans_reader_removal(self):
         before = self.snapshot()
@@ -236,7 +237,7 @@ class SharedComponentRefreshTests(unittest.TestCase):
         (self.consumer / ".bijux/shared/bijux-docs/contract.txt").write_text("laundered reader\n")
         manifest = self.consumer / ".bijux/shared/shared-dir-sha256.txt"
         rows = manifest.read_text().splitlines()
-        rows[0] = f"{self.digest(self.consumer / '.bijux/shared/bijux-docs')} shared/bijux-docs"
+        rows = [f"{self.digest(self.consumer / '.bijux/shared/bijux-docs')} shared/bijux-docs" if row.endswith(" shared/bijux-docs") else row for row in rows]
         manifest.write_text("\n".join(rows) + "\n")
         self.commit_consumer()
         result = self.assert_refusal_preserves_inputs()
@@ -378,7 +379,7 @@ class SharedComponentRefreshTests(unittest.TestCase):
         (tree / "reader-contract-fixture.txt").write_text("unaccepted reader change\n")
         manifest = self.consumer / ".bijux/shared/shared-dir-sha256.txt"
         rows = manifest.read_text().splitlines()
-        rows[0] = f"{self.digest(tree)} shared/bijux-docs"
+        rows = [f"{self.digest(tree)} shared/bijux-docs" if row.endswith(" shared/bijux-docs") else row for row in rows]
         manifest.write_text("\n".join(rows) + "\n")
         result = self.check_components()
         self.assertNotEqual(result.returncode, 0)

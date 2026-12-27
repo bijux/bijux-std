@@ -32,6 +32,7 @@ def contract_fixture(root):
     (root / '.gitignore').write_text('artifacts/\n__pycache__/\n')
     runner = root / 'shared/bijux-gitlab/contracts.py'
     runner.parent.mkdir(parents=True)
+    shutil.copytree(ROOT / 'shared/bijux-ci', root / 'shared/bijux-ci')
     shutil.copyfile(ROOT / 'shared/bijux-gitlab/contracts.py', runner)
     shutil.copyfile(ROOT / 'shared/bijux-gitlab/contract-partition-layout.json', runner.with_name('contract-partition-layout.json'))
     diagrams = root / 'shared/bijux-docs/tooling/diagrams/Makefile'

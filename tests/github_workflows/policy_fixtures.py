@@ -36,6 +36,11 @@ def source_fixture(directory, *, selected=False):
     root = (Path(directory) / "owning-standard").resolve()
     shutil.copytree(ROOT / ".github", root / ".github", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "shared/bijux-gh", root / "shared/bijux-gh")
+    shutil.copytree(ROOT / "shared/bijux-ci", root / "shared/bijux-ci")
+    for name in ('bijux-std-checks.yml', 'update-bijux-std.sh'):
+        target=root / 'shared/bijux-checks' / name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(ROOT / 'shared/bijux-checks' / name,target)
     guard = "shared/bijux-checks/scripts/verify-accepted-source.sh"
     (root / guard).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / guard, root / guard)

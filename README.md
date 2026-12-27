@@ -194,6 +194,7 @@ The managed inventory is declared in
 
 | Package | Stable responsibility |
 | --- | --- |
+| [`shared/bijux-ci`](shared/bijux-ci) | Provider-neutral discovery, allocation, execution outcomes, and coverage contracts |
 | [`shared/bijux-makes`](shared/bijux-makes) | Language-neutral Make entry points, artifact containment, documentation execution, help, and gate composition |
 | [`shared/bijux-makes-py`](shared/bijux-makes-py) | Python-specific formatting, linting, testing, packaging, and environment targets |
 | [`shared/bijux-makes-rs`](shared/bijux-makes-rs) | Rust and Cargo gates, nextest lanes, slow-test selection, and pinned-source full-suite execution |
@@ -215,7 +216,7 @@ language-neutral Make behavior form the baseline contract.
 
 | Capability | Managed content |
 | --- | --- |
-| `common` | `bijux-makes`, `bijux-checks`, and `bijux-gh` |
+| `common` | `bijux-ci`, `bijux-makes`, `bijux-checks`, and `bijux-gh` |
 | `docs` | `bijux-docs` |
 | `python` | `bijux-makes-py` |
 | `rust` | `bijux-makes-rs` |
@@ -246,6 +247,7 @@ Managed packages are vendored into `.bijux/shared/` in each consumer:
 .bijux/
 ├── checks.consumer.json
 └── shared/
+    ├── bijux-ci/
     ├── bijux-checks/
     ├── bijux-gh/
     ├── bijux-makes/
