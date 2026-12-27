@@ -40,7 +40,11 @@ def expected(graph):
 def collect(graph, directory, parent_hash):
     directory = Path(directory)
     obligations = expected(graph)
-    sessions, observed, refusals = [], set(), sorted(str(path) for path in directory.glob("*-refusal-*.json"))
+    sessions, observed = [], set()
+    refusals = [json.loads(path.read_text()) for path in sorted(directory.glob("*-refusal-*.json"))]
+    tools = [json.loads(path.read_text()) for path in sorted(directory.glob("tool-*.json"))]
+    require(all(value.get("parent_selection_sha256") == parent_hash for value in tools), "Unbound required tool observation")
+    unavailable = [value for value in tools if value.get("status") != "available"]
     for path in sorted(directory.glob("*/selection.json")):
         selection = json.loads(path.read_text())
         require(selection.get("source") == graph["source"] and selection.get("parent_selection_sha256") == parent_hash,
@@ -60,6 +64,6 @@ def collect(graph, directory, parent_hash):
         sessions.append({"id": identifier, "selection": selection, "receipt": receipt, "decision": decision})
     missing = sorted({row["id"] for row in obligations} - observed)
     return {"required_population": obligations, "has_required_native_tests": bool(obligations),
-            "sessions": sessions, "missing": missing, "refusals": refusals,
-            "selected_tests_passed": not missing and not refusals and all(row["decision"]["selected_gate_passed"] for row in sessions),
-            "complete_native_tests": not missing and not refusals and all(row["decision"]["complete_required_decision"] for row in sessions)}
+            "sessions": sessions, "missing": missing, "refusals": refusals, "tools": tools, "unavailable_tools": unavailable,
+            "selected_tests_passed": not missing and not refusals and not unavailable and all(row["decision"]["selected_gate_passed"] for row in sessions),
+            "complete_native_tests": not missing and not refusals and not unavailable and all(row["decision"]["complete_required_decision"] for row in sessions)}

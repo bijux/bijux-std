@@ -11,6 +11,9 @@ case "${command_name}" in
 esac
 
 require_tool() {
+  if [[ -n "${BIJUX_GATE_REPORT_DIR:-}" ]]; then
+    python3 "${BIJUX_GATE_TOOL_SCRIPT}" "$1" || return $?
+  fi
   if ! command -v "$1" >/dev/null 2>&1; then
     echo "required tool is unavailable: $1" >&2
     exit 1

@@ -78,3 +78,18 @@ class GateNativeReportTests(unittest.TestCase):
         (path / "receipt.json").unlink()
         with self.assertRaises(ValueError):
             REPORTS.collect(self.graph, self.output, "c" * 64)
+
+    def test_required_tool_absence_is_machine_readable_and_unbound_tool_refuses(self):
+        for name in ("alpha", "beta", "gamma"):
+            self.session(name)
+        path = self.output / "tool-native.json"
+        value = {"parent_selection_sha256": "c" * 64, "command": ["required-native-tool"],
+                 "status": "unavailable", "reason": "executable not found"}
+        path.write_text(json.dumps(value))
+        result = REPORTS.collect(self.graph, self.output, "c" * 64)
+        self.assertFalse(result["selected_tests_passed"])
+        self.assertEqual(result["unavailable_tools"][0]["command"], ["required-native-tool"])
+        value["parent_selection_sha256"] = "other"
+        path.write_text(json.dumps(value))
+        with self.assertRaises(ValueError):
+            REPORTS.collect(self.graph, self.output, "c" * 64)
