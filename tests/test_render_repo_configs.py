@@ -788,9 +788,9 @@ class RenderRepoConfigsTests(unittest.TestCase):
         self.assertLess(steps.index(verify), steps.index(audit))
         self.assertNotIn("continue-on-error", install)
         for deny, audit_version, exit_status, expected in [
-            ("0.18.3", "0.22.0", 0, 0), ("0.18.4", "0.22.0", 0, 1),
-            ("0.18.3", "0.22.1", 0, 1), ("0.18.3", "missing", 0, 127),
-            ("0.18.3", "0.22.0", 3, 3),
+            ("0.18.9", "0.22.0", 0, 0), ("0.18.3", "0.22.0", 0, 1),
+            ("0.18.9", "0.22.1", 0, 1), ("0.18.9", "missing", 0, 127),
+            ("0.18.9", "0.22.0", 3, 3), ("0.18.10", "0.22.0", 0, 1),
         ]:
             with self.subTest(deny=deny, audit=audit_version), tempfile.TemporaryDirectory(dir=MANIFEST_PATH.parents[2] / "artifacts") as directory:
                 root = Path(directory)
@@ -799,7 +799,7 @@ class RenderRepoConfigsTests(unittest.TestCase):
                 if audit_version != "missing":
                     (root / "cargo-audit").write_text(f"#!/bin/sh\nprintf 'cargo-audit {audit_version}\\n'\nexit {exit_status}\n")
                     (root / "cargo-audit").chmod(0o755)
-                env = dict(os.environ, PATH=directory, CARGO_DENY_VERSION="0.18.3", CARGO_AUDIT_VERSION="0.22.0")
+                env = dict(os.environ, PATH=directory, CARGO_DENY_VERSION=wrapper["env"]["CARGO_DENY_VERSION"], CARGO_AUDIT_VERSION="0.22.0")
                 result = subprocess.run(["/bin/bash", "-c", verify["run"]], env=env, text=True, capture_output=True)
                 self.assertEqual(result.returncode, expected, result.stderr)
 
