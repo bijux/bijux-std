@@ -173,7 +173,7 @@ class FoundationAuthorityTests(unittest.TestCase):
         self.assertEqual(set(native), {'bijux-std'})
         self.assertEqual(set(native['bijux-std']), {'.github/workflows/bijux-std.yml', '.github/workflows/review-decision.yml',
                                                   '.github/workflows/pr-approval-policy.yml', '.github/rulesets/main-branch-protection.json',
-                                                  '.github/required-status-checks.md'})
+                                                  '.github/required-status-checks.md', '.github/workflows/github-policy.yml'})
         self.assertEqual(set(archives), {name for name, entry in self.repositories.items()
                                          if 'release-ghcr' in entry['workflow_allowlist']})
         self.assertTrue(all(set(paths) == {'.github/workflows/release-ghcr.yml'} for paths in archives.values()))

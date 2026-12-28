@@ -168,6 +168,11 @@ source-ref meaning without claiming those jobs have qualified.
 Std owns the complete native standard and review roots and the checkout-free
 `producer-signing.yml` callee. Both roots pin an earlier immutable Std commit
 containing that callee; they do not depend on a temporary qualification repository.
+The owning standard family includes `policy / github` among its 85 validation
+owners, followed by its separate origin signer. The report and authenticated
+whole-family census require that policy job; Std has no duplicate standalone
+policy runtime. Shared and isolated defaults retain their historical 84-owner
+family. Historical 84-owner proofs cannot qualify the owning 85-owner family.
 The prospective Std policy requires the four policy/standard/report contexts plus
 `std / origin / execution origin` and `policy / origin / execution origin`.
 The prospective IaC policy requires its existing seven contexts plus

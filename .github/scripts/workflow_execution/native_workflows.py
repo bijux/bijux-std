@@ -10,6 +10,7 @@ STANDARD = '.github/workflows/bijux-std.yml'
 REVIEW = '.github/workflows/review-decision.yml'
 SIGNER = '.github/workflows/producer-signing.yml'
 LEGACY_REVIEW = '.github/workflows/pr-approval-policy.yml'
+LEGACY_POLICY = '.github/workflows/github-policy.yml'
 
 
 def validate(repository: dict) -> dict | None:
@@ -26,8 +27,8 @@ def validate(repository: dict) -> dict | None:
     if (not isinstance(owned, list) or not all(isinstance(path, str) for path in owned)
             or len(owned) != len(set(owned)) or not {SIGNER, REVIEW}.issubset(owned)):
         raise ValueError('Std native roots require their explicit owned signer and review sources')
-    if 'pr-approval-policy' in repository.get('workflow_allowlist', []):
-        raise ValueError('Std native review replaces the legacy approval runtime')
+    if {'pr-approval-policy','github-policy'} & set(repository.get('workflow_allowlist', [])):
+        raise ValueError('Std native family replaces both standalone legacy policy runtimes')
     authority = repository.get('foundation_authority', {})
     if authority.get('schema') != 2:
         raise ValueError('Std native roots require the versioned native authority contract')
@@ -49,7 +50,7 @@ def prepare(source_root: Path, repository: dict, policy: dict) -> dict[str, byte
     composer = load_script(source_root / 'shared/bijux-gh/ci/compose.py', 'bijux_owned_native_composer')
     review = load_script(source_root / 'shared/bijux-gh/policy/render_approval.py', 'bijux_owned_review_renderer')
     arguments = {'signer_repository': 'bijux/bijux-std', 'signer_revision': configuration['signer_revision']}
-    documents = {STANDARD: composer.compose(**arguments),
+    documents = {STANDARD: composer.compose(**arguments,include_github_policy=True),
                  REVIEW: parse_workflow(review.render(**arguments).encode(), REVIEW)}
     result = {}
     for path, document in documents.items():

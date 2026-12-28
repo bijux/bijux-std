@@ -4,7 +4,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 
 ### [#412](https://github.com/bijux/bijux-std/pull/412) — Native foundation producer ownership
 
-- Own the checkout-free Std signer and pin its immutable source from complete native standard and review roots.
+- Own the checkout-free Std signer and pin its immutable source from complete native standard and review roots; include repository policy in the authenticated 85-owner standard family and remove its duplicate standalone runtime.
 - Declare prospective App-bound six-context Std and ten-context IaC policies, preserving historical authority inputs and adding a separate read-only state with zero writers.
 - Govern native projections through source-owned generators, complete source snapshots, explicit default payload deltas and both checksum owners.
 - Keep GitLab contributor and writer authority until protected production qualification and an independently accepted operator transition; this source contribution does not activate providers or complete the handover.

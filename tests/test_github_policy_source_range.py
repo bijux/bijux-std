@@ -13,7 +13,7 @@ import unittest
 from github_workflows.policy_fixtures import MODULE
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOWS = ('.github/workflows/github-policy.yml', 'shared/bijux-gh/workflows/github-policy.yml')
+WORKFLOWS = ('.github/workflows/bijux-std.yml', 'shared/bijux-gh/workflows/github-policy.yml')
 
 
 class PullRequestSourceRangeTests(unittest.TestCase):
@@ -71,7 +71,7 @@ class PullRequestSourceRangeTests(unittest.TestCase):
     @staticmethod
     def gather_script(workflow):
         document = MODULE.parse_workflow((ROOT / workflow).read_bytes(), workflow)
-        steps = document['jobs']['policy']['steps']
+        steps = document['jobs']['github-policy' if workflow==WORKFLOWS[0] else 'policy']['steps']
         selected = [step for step in steps if step.get('name') == 'Gather changed files']
         if len(selected) != 1 or not isinstance(selected[0].get('run'), str):
             raise ValueError('Actual workflow requires one source range command')
@@ -81,7 +81,7 @@ class PullRequestSourceRangeTests(unittest.TestCase):
     def gather(self, workflow, base=None, head=None):
         output = self.proof / (Path(workflow).parts[0].replace('.', '') + '-changed-files.txt')
         output.unlink(missing_ok=True)
-        script = self.gather_script(workflow).replace('/tmp/changed-files.txt', str(output))
+        script = self.gather_script(workflow).replace('/tmp/changed-files.txt', str(output)).replace('artifacts/ci/policy/changed-files.txt',str(output))
         env = dict(os.environ, PR_BASE_SHA=self.base if base is None else base,
                    PR_HEAD_SHA=self.head if head is None else head, GITHUB_SHA=self.preview)
         result = subprocess.run(['bash', '-c', script], cwd=self.clone, env=env, capture_output=True, text=True)
@@ -122,7 +122,7 @@ class PullRequestSourceRangeTests(unittest.TestCase):
     def test_full_history_policy_checkout_filters_historical_blobs(self):
         for workflow in WORKFLOWS:
             document = MODULE.parse_workflow((ROOT / workflow).read_bytes(), workflow)
-            checkout = next(step for step in document['jobs']['policy']['steps']
+            checkout = next(step for step in document['jobs']['github-policy' if workflow==WORKFLOWS[0] else 'policy']['steps']
                             if step.get('uses', '').startswith('actions/checkout@'))
             self.assertEqual(checkout['with']['fetch-depth'], 0)
             self.assertEqual(checkout['with']['filter'], 'blob:none')
@@ -130,10 +130,10 @@ class PullRequestSourceRangeTests(unittest.TestCase):
             self.assertIn('requires complete checkout history', gather)
             self.assertIn('${PR_BASE_SHA}...${PR_HEAD_SHA}', gather)
         legacy = {'input-plan', 'checks', 'report', 'navigation'}
-        native = legacy | {'contract-discovery', 'diagram-dependency'}
+        native = legacy | {'contract-discovery', 'diagram-dependency', 'github-policy'}
         for workflow, owners, filtered in (
                 ('.github/standards/workflow-sources/bijux-std.yml', legacy, legacy),
-                ('.github/workflows/bijux-std.yml', native, {'input-plan', 'report', 'navigation'})):
+                ('.github/workflows/bijux-std.yml', native, {'input-plan', 'report', 'navigation', 'github-policy'})):
             document = MODULE.parse_workflow((ROOT / workflow).read_bytes(), workflow)
             complete = [(name, step) for name, job in document['jobs'].items()
                         for step in job.get('steps', [])

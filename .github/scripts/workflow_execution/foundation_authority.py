@@ -97,7 +97,7 @@ def contract_schema(name: str, schema: int = 2) -> dict:
         declarations = {
             'standard': ('bijux/bijux-std', '.github/workflows/bijux-std.yml',
                          ['workflow_dispatch', 'pull_request', 'merge_group'],
-                         ['std / standard', 'std / report', 'std / origin / execution origin'],
+                         ['policy / github', 'std / standard', 'std / report', 'std / origin / execution origin'],
                          'shared/bijux-gh/ci/compose.py', 'exact-accepted-std-sha'),
             'approval': ('bijux/bijux-std', '.github/workflows/review-decision.yml',
                          ['pull_request_target', 'pull_request_review'],
@@ -110,7 +110,7 @@ def contract_schema(name: str, schema: int = 2) -> dict:
             'review': ('.github/workflows/review-decision.yml', '.github/workflows/producer-signing.yml',
                        'policy / origin / execution origin', 'qualified-accepted-std-signer-sha'),
         }
-        workflows = {'policy': copy.deepcopy(contract['workflows']['policy'])}
+        workflows = {}
     else:
         native += ['iac / contracts', 'iac / plan', 'iac / governance',
                    'iac / origin / execution origin', 'common / origin / execution origin',

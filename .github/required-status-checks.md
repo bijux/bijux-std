@@ -5,10 +5,10 @@
 
 Required branch-protection checks for `main`:
 
-- `policy / github` (from workflow `repository policy`)
+- `policy / github` (from workflow `bijux-std native verification`)
 - `policy / pr approval` (from workflow `pull request approval`)
-- `std / standard` (from workflow `bijux-std`)
-- `std / report` (from workflow `bijux-std`)
+- `std / standard` (from workflow `bijux-std native verification`)
+- `std / report` (from workflow `bijux-std native verification`)
 
 Repository-specific required checks:
 

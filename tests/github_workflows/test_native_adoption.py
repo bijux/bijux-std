@@ -34,12 +34,18 @@ class NativeAdoptionTests(unittest.TestCase):
         workflow = MODULE.parse_workflow(expected[MODULE.native_workflows.STANDARD], 'standard')
         sys.path.insert(0, str(ROOT / 'shared/bijux-ci'))
         from bijux_ci.reporting.family import native_owners
-        self.assertEqual(len(native_owners(ROOT)), 84)
+        self.assertEqual(len(native_owners(ROOT,include_github_policy=True)), 85)
         contracts = [row for row in workflow['jobs']['checks']['strategy']['matrix']['include']
                      if row['check'] == 'contracts']
         self.assertEqual([row['partition'] for row in contracts], list(range(6)))
         self.assertFalse((ROOT / MODULE.native_workflows.LEGACY_REVIEW).exists())
+        self.assertFalse((ROOT / MODULE.native_workflows.LEGACY_POLICY).exists())
         self.assertTrue((ROOT / 'shared/bijux-gh/workflows/pr-approval-policy.yml').exists())
+        self.assertIn('github-policy',workflow['jobs']['report']['needs'])
+        self.assertEqual(workflow['jobs']['github-policy']['name'],
+                         MODULE.dependency_prs.UNVERIFIED_JOB_PREFIX + 'policy / github')
+        self.assertIn(MODULE.dependency_prs.DEPENDENCY_PR_EXCLUSION,
+                      workflow['jobs']['github-policy']['if'])
 
     def test_native_policy_has_exact_app_bound_six_and_ten_contexts(self):
         for name, count in [('bijux-std', 6), ('bijux-iac', 10)]:
@@ -49,6 +55,9 @@ class NativeAdoptionTests(unittest.TestCase):
             self.assertEqual(contract['producer_bindings']['app_id'], 15368)
             self.assertFalse(contract['producer_bindings']['writer_grants'])
             self.assertEqual(contract['producer_bindings']['qualification'], 'unverified')
+            if name=='bijux-std':
+                self.assertNotIn('policy',contract['workflows'])
+                self.assertIn('policy / github',contract['workflows']['standard']['contexts'])
             for binding in contract['producer_bindings']['roles'].values():
                 self.assertIn(binding['signer_context'], contexts)
                 self.assertEqual(binding['callee_repository'], 'bijux/' + name)
@@ -56,6 +65,9 @@ class NativeAdoptionTests(unittest.TestCase):
         required = next(row for row in rules['rules'] if row['type'] == 'required_status_checks')['parameters']['required_status_checks']
         self.assertEqual({row['context'] for row in required}, set(self.repositories['bijux-std']['foundation_authority']['profiles']['github-owned']['required_contexts']))
         self.assertTrue(all(row['integration_id'] == 15368 for row in required))
+        reference = (ROOT / '.github/required-status-checks.md').read_text()
+        self.assertIn('`policy / github` (from workflow `bijux-std native verification`)', reference)
+        self.assertIn('`std / report` (from workflow `bijux-std native verification`)', reference)
 
     def test_read_only_enabled_validation_has_no_writer_or_activation_claim(self):
         for name in ('bijux-std', 'bijux-iac'):

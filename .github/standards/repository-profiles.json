@@ -457,21 +457,6 @@
           }
         },
         "workflows": {
-          "policy": {
-            "owner": "bijux/bijux-std",
-            "path": ".github/workflows/github-policy.yml",
-            "events": [
-              "pull_request",
-              "merge_group"
-            ],
-            "app_id": 15368,
-            "source_path": "shared/bijux-gh/workflows/github-policy.yml",
-            "source_ref": "exact-accepted-std-sha",
-            "contexts": [
-              "policy / github"
-            ],
-            "qualification": "unverified"
-          },
           "standard": {
             "owner": "bijux/bijux-std",
             "path": ".github/workflows/bijux-std.yml",
@@ -484,6 +469,7 @@
             "source_path": "shared/bijux-gh/ci/compose.py",
             "source_ref": "exact-accepted-std-sha",
             "contexts": [
+              "policy / github",
               "std / standard",
               "std / report",
               "std / origin / execution origin"
@@ -583,13 +569,12 @@
       ],
       "native_workflows": {
         "schema": 1,
-        "signer_revision": "af41692b217f169ba41b8252d1703373d7803550",
-        "signer_sha256": "07be2ad3a19a070e50df5d1154403020b77b7fab90c1d4fc538ba492634e6a5e"
+        "signer_revision": "ee3531900240e7e9d9e7ef73351d2ae646f27399",
+        "signer_sha256": "8cb22837ce2b6b9fdad844ebe57604300a1b7546bed09a5969006929c34ee410"
       },
       "workflow_allowlist": [
         "dependency-notice",
-        "deploy-docs",
-        "github-policy"
+        "deploy-docs"
       ],
       "additional_required_status_checks": [
         {
