@@ -40,6 +40,8 @@ if '--version' in sys.argv:
  print(kind+' controlled tool');raise SystemExit(0)
 with (root/'invocations.jsonl').open('a') as stream:stream.write(json.dumps({'tool':kind,'mode':mode})+'\\n')
 if mode.get('interrupt'):
+ print(mode.get('stdout',''),end='',flush=True)
+ print(mode.get('stderr',''),file=sys.stderr,end='',flush=True)
  (root/'ready').write_text(kind)
  time.sleep(20)
 print(mode.get('stdout', %r if kind=='interrogate' else ''),end='')

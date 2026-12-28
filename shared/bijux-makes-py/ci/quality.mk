@@ -22,6 +22,7 @@ QUALITY_DEPTRY_VERSION_COMMAND ?= $(DEPTRY) --version
 QUALITY_INTERROGATE_FLAGS      ?=
 QUALITY_SELF_MAKE              ?= $(SELF_MAKE)
 QUALITY_MARKER_HELPER          := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/quality/marker.py
+QUALITY_COMMAND_HELPER         := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/quality/commands.py
 
 PYTHON      ?= $(shell command -v python3 || command -v python)
 VULTURE     ?= $(VENV_PYTHON) -m vulture
@@ -44,19 +45,7 @@ else
 endif
 
 define run_interrogate_report
-	echo "→ Generating docstring coverage report (<100%)"; \
-	mkdir -p "$(QUALITY_ARTIFACTS_DIR)"; \
-	set +e; \
-	  OUT="$$( $(QUALITY_ENV) $(INTERROGATE) $(QUALITY_INTERROGATE_FLAGS) --verbose $(INTERROGATE_PATHS) )"; \
-	  rc=$$?; \
-	  printf '%s\n' "$$OUT" >"$(QUALITY_ARTIFACTS_DIR)/interrogate.full.txt"; \
-	  OFF="$$(printf '%s\n' "$$OUT" | awk -F'|' 'NR>3 && $$0 ~ /^\|/ { \
-	    name=$$2; cov=$$6; gsub(/^[ \t]+|[ \t]+$$/, "", name); gsub(/^[ \t]+|[ \t]+$$/, "", cov); \
-	    if (name !~ /^-+$$/ && cov != "100%") printf("  - %s (%s)\n", name, cov); \
-	  }')"; \
-	  printf '%s\n' "$$OFF" >"$(QUALITY_ARTIFACTS_DIR)/interrogate.offenders.txt"; \
-	  if [ -n "$$OFF" ]; then printf '%s\n' "$$OFF"; else echo "✔ All files 100% documented"; fi; \
-	  exit $$rc
+	$(QUALITY_ENV) $(PYTHON) "$(QUALITY_COMMAND_HELPER)" interrogate --directory "$(QUALITY_ARTIFACTS_DIR)" -- $(INTERROGATE) $(QUALITY_INTERROGATE_FLAGS) --verbose $(INTERROGATE_PATHS)
 endef
 
 .PHONY: quality interrogate-report docs-links quality-clean
@@ -69,9 +58,7 @@ quality:
 	@echo "   - Dead code analysis (Vulture)"
 	@set -eu; \
 	  { $(VULTURE) --version 2>/dev/null || echo vulture; } >"$(QUALITY_ARTIFACTS_DIR)/vulture.log"; \
-	  OUT="$$( $(VULTURE) $(QUALITY_PATHS) --min-confidence $(QUALITY_VULTURE_MIN_CONFIDENCE) 2>&1 || true )"; \
-	  printf '%s\n' "$$OUT" >>"$(QUALITY_ARTIFACTS_DIR)/vulture.log"; \
-	  if [ -z "$$OUT" ]; then echo "✔ Vulture: no dead code found." >>"$(QUALITY_ARTIFACTS_DIR)/vulture.log"; fi
+	  $(PYTHON) "$(QUALITY_COMMAND_HELPER)" vulture --directory "$(QUALITY_ARTIFACTS_DIR)" -- $(VULTURE) $(QUALITY_PATHS) --min-confidence $(QUALITY_VULTURE_MIN_CONFIDENCE)
 	@echo "   - Dependency hygiene (Deptry)"
 	@if [ "$(SKIP_DEPTRY)" = "1" ]; then \
 	  echo "✖ Deptry must remain enabled for $(PROJECT_SLUG)" | tee "$(QUALITY_ARTIFACTS_DIR)/deptry.log"; \

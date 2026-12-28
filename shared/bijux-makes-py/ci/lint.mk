@@ -35,6 +35,7 @@ MYPY_EXTENDED_FLAGS    ?=
 MYPY_EXTENDED_TARGETS  ?=
 PYDOCSTYLE_ARGS        ?= --convention=google
 RADON_COMPLEXITY_MAX   ?=
+RADON_EVIDENCE_HELPER  := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/quality/commands.py
 
 ENABLE_MYPY            ?= 1
 ENABLE_CODESPELL       ?= 1
@@ -87,10 +88,10 @@ lint-artifacts: | $(VENV_PYTHON)
 	else \
 	  echo "→ Skipping codespell" | tee "$(LINT_ARTIFACTS_DIR)/codespell.log"; \
 	fi
-	@if [ "$(ENABLE_RADON)" = "1" ]; then \
+	@set -euo pipefail; if [ "$(ENABLE_RADON)" = "1" ]; then \
 	  $(LINT_PYCACHE_ENV) $(RADON) cc -s -a $(RADON_TARGETS) 2>&1 | tee "$(LINT_ARTIFACTS_DIR)/radon.log"; test $${PIPESTATUS[0]} -eq 0; \
 	  if [ -n "$(RADON_COMPLEXITY_MAX)" ]; then \
-	    $(LINT_PYCACHE_ENV) $(RADON) cc -j $(RADON_TARGETS) | $(LINT_PYCACHE_ENV) $(VENV_PYTHON) -c 'import json, sys; payload=json.load(sys.stdin); max_score=int(sys.argv[1]); violations=[]; [violations.append((path, item.get("name"), item.get("complexity", 0))) for path, items in payload.items() for item in items if item.get("type") in {"function", "method"} and item.get("complexity", 0) > max_score]; print(f"Radon complexity threshold exceeded (>{max_score})") if violations else None; [print(f"{path}: {name} ({complexity})") for path, name, complexity in violations]; sys.exit(1 if violations else 0)' "$(RADON_COMPLEXITY_MAX)"; \
+	    $(LINT_PYCACHE_ENV) $(VENV_PYTHON) "$(RADON_EVIDENCE_HELPER)" complexity --directory "$(LINT_ARTIFACTS_DIR)" --maximum "$(RADON_COMPLEXITY_MAX)" -- $(RADON) cc -j $(RADON_TARGETS); \
 	  fi; \
 	else \
 	  echo "→ Skipping radon" | tee "$(LINT_ARTIFACTS_DIR)/radon.log"; \
