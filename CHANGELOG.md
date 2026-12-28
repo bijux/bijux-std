@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#425](https://github.com/bijux/bijux-std/pull/425) — native gate evidence identity
+
+- Require distinct nonempty native test identities and preserve normalized physical artifact populations without collapsing valid files.
+- Reconcile parenthesized and braced pytest recipe references, comments, explicit Make assignments and missing native sessions.
+- Veto cancelled decisions, reuse one terminal source snapshot, retain each child shell mode and group physical observations by identity.
+- Qualify real Make, pytest and nextest controls while preserving explicit incomplete and release boundaries.
+
 ### [#423](https://github.com/bijux/bijux-std/pull/423) — current Python quality evidence
 
 - Invalidate prior success before quality and lint hooks, then atomically publish a fresh compatible marker after all required duties complete.
