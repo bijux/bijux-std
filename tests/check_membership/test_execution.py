@@ -68,6 +68,29 @@ class GateReportExecutionTests(unittest.TestCase):
         self.assertFalse(decision["complete_required_decision"])
         self.assertEqual(decision["native_tests"]["missing"], ["pytest:test"])
 
+    def test_braced_pytest_requires_the_same_native_session(self):
+        self.repository("echo '${PYTEST} was disabled'")
+        result = self.invoke("run")
+        decision = json.loads((self.root / "artifacts/report/execution/decision.json").read_text())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(decision["native_tests"]["missing"], ["pytest:test"])
+
+    def test_shell_comment_does_not_invent_a_native_session(self):
+        self.repository("true # $(PYTEST) is only a shell comment")
+        result = self.invoke("run")
+        decision = json.loads((self.root / "artifacts/report/execution/decision.json").read_text())
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertTrue(decision["complete_required_decision"])
+        self.assertEqual(decision["native_tests"]["required_population"], [])
+
+    def test_braced_pytest_executes_the_native_positive(self):
+        self.repository("${PYTEST} -q -o cache_dir=artifacts/pytest-cache")
+        result = self.invoke("run")
+        decision = json.loads((self.root / "artifacts/report/execution/decision.json").read_text())
+        self.assertEqual(result.returncode, 0 if self.available else 2, result.stderr + result.stdout)
+        self.assertEqual(decision["complete_required_decision"], self.available)
+        self.assertEqual(decision["native_tests"]["required_population"][0]["id"], "pytest:test")
+
     def test_public_native_make_interface_preserves_selection_and_executes(self):
         import shutil
         self.repository("$(PYTEST) -q -o cache_dir=artifacts/pytest-cache")

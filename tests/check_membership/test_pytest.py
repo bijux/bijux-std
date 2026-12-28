@@ -2,15 +2,40 @@
 from __future__ import annotations
 
 import json
+import importlib
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 WRAPPER = ROOT / "shared/bijux-makes/scripts/gate_pytest.py"
+sys.path.insert(0, str(ROOT / "shared/bijux-makes"))
+OBSERVER = importlib.import_module("gate_reporting.pytest_observer")
+
+
+class PytestTerminalEvidenceTests(unittest.TestCase):
+    def test_one_terminal_snapshot_binds_both_verdict_and_receipt(self):
+        before = {"commit": "a" * 40, "snapshot_sha256": "b" * 64}
+        changed = {**before, "snapshot_sha256": "c" * 64}
+        for terminal in (before, changed):
+            observer = OBSERVER.Observer(ROOT / "artifacts/gate-membership/terminal-pytest")
+            observer.root, observer.before = ROOT, before
+            observer.selection = {"schema_version": 1, "source": before,
+                "scope": {"kind": "test-roots"}, "coverage": "complete-configured-scope",
+                "obligations": [{"id": "pytest", "tests": ["test_file.py::test_case"]}],
+                "tools": [], "exclusions": []}
+            observer.reports = [{"id": "test_file.py::test_case", "when": "call", "outcome": "passed"}]
+            records = {}
+            with self.subTest(terminal=terminal), patch.object(OBSERVER, "source", side_effect=[terminal, changed if terminal == before else before]) as read, \
+                    patch.object(OBSERVER, "write_json", side_effect=lambda path, value: records.update({path.name: value})):
+                observer.pytest_sessionfinish(None, 0)
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(records["receipt.json"]["source_unchanged"], terminal == before)
+            self.assertEqual(records["decision.json"]["selected_gate_passed"], terminal == before)
 
 
 class NativePytestMembershipTests(unittest.TestCase):
