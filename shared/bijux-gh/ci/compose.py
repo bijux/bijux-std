@@ -261,8 +261,11 @@ environment=dict(os.environ,PATH=str(root/'artifacts/ci/contracts/python/bin')+o
 subprocess.run(['python3','-B','-m','bijux_ci.runtime.compatibility','--root',str(root)],env=environment,check=True)
 PY_COMPATIBILITY
 """})
+        checks['steps'].append({'name':'Observe cross-repository artifact read using the job token',
+            'if':"${{ matrix.check == 'standard' }}",'env':{'GH_TOKEN':'${{ github.token }}'},
+            'run':'PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.artifact_access --root "$GITHUB_WORKSPACE"'})
         receipt=upload('provider-independent-bootstrap',
-            'artifacts/ci/runtime/gitlab-unavailable.json\nartifacts/ci/runtime/installed.json\nartifacts/ci/runtime/package-inventories.json\nartifacts/ci/runtime/contracts.json\nartifacts/ci/consumer-compatibility/*.log\nartifacts/ci/consumer-compatibility/receipt.json')
+            'artifacts/ci/runtime/gitlab-unavailable.json\nartifacts/ci/runtime/installed.json\nartifacts/ci/runtime/package-inventories.json\nartifacts/ci/runtime/contracts.json\nartifacts/ci/runtime/cross-repository-artifact-read.json\nartifacts/ci/consumer-compatibility/*.log\nartifacts/ci/consumer-compatibility/receipt.json')
         receipt['if']="${{ always() && matrix.check == 'standard' }}"
         checks['steps'].append(receipt)
     if source_revision is not None:

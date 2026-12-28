@@ -142,3 +142,35 @@ failed tag enumeration and incomplete graph reads remain unavailable facts.
 The claim hash is the owning controller's compact sorted JSON SHA256 without a
 newline, distinct from the physical signed claim file SHA256 in its verified
 origin. Candidate evidence retains its separately declared newline-canonical hash.
+
+
+## Source-owned workflow execution
+
+The seven-job manual root runs native AMD64 and ARM64 candidate builds once and
+assembles their tested leaf bytes without rebuilding. Candidate jobs have no
+package or release write permission. Both foundation projections explicitly select
+manual-only IaC admission; other repositories cannot select this capability.
+Promotion and mapping commands repeat the exact closed guard inputs rather than
+inheriting a previous step's environment. Whole-package concurrency is
+non-cancelling and covers the final signature/mapping work.
+
+An unavailable first namespace is never treated as empty. Under the current
+verified package claim, the publisher can upload only the tested content by digest,
+without assigning a version. A fresh authenticated complete tag catalogue must
+then positively establish absence before assigning the version. Conflicting ORAS
+or executable bytes refuse, and uncertainty remains held with no automatic retry.
+
+The independent release job uses a fresh credential-free pull of the final digest,
+verifies the complete two-platform graph and runs native AMD64 source parity. This
+subset is explicitly partial; native ARM64 candidate execution is separate evidence.
+An image restricted to authenticated access cannot qualify public fork CI.
+The mapping and each attempt-specific signature are uploaded without replacement;
+no mutable latest alias or product Git tag is changed. A new recovery attempt needs
+a fresh protected claim and independently verified previous promotion, not reuse of
+an expired or earlier run-bound claim.
+
+The default publication flag and absent accepted controller pin keep writes held.
+Source controls, local images and a successful source PR do not establish a new
+hosted candidate signature, registry visibility, anonymous pull or cross-repository
+artifact download access. Those actual results remain required for release
+acceptance after the accepted IaC admission capability is installed.
