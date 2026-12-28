@@ -71,6 +71,12 @@ def execute(arguments) -> tuple[dict, int]:
         result = {'schema': 1, 'status': 'discovered', 'declaration': value,
                   'supported_capabilities': list(declaration.CAPABILITIES),
                   'source_status': 'unavailable', 'network_requests': 0}
+        if value['schema'] == 3:
+            available = any((parent / '.git').exists() for parent in (root, *root.parents))
+            result['consumer_context'] = {
+                'git_metadata': 'available' if available else 'unavailable',
+                'diagnostic': 'Git staging checks use retained real metadata' if available else
+                              'source archive has no Git metadata; ownership checks remain active, staged-index checks are unavailable'}
         if checkout.exists() or checkout.is_symlink():
             files, effective = project(root, checkout, value)
             result.update(source_status='verified', **{effective_key: effective}, owned_paths=sorted(files))
@@ -111,12 +117,11 @@ def component_argument(text: str) -> dict:
     return {'id': match[1], 'version': int(match[2])}
 
 
-def main(argv=None) -> int:
+def main(argv=None, *, embedded_source=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path.cwd(), help='explicit consumer root; product manifests and repository names are not required')
     parser.add_argument('--engine', default='docker', help='explicit Docker-compatible local engine; no automatic fallback')
     parser.add_argument('--candidate-catalogue', type=Path, help='separately reviewed local candidate metadata; no release claim')
-    parser.add_argument('--embedded-source', type=Path, help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('version', help='report the installed interface without fetching or writing')
     declare = commands.add_parser('declare', help='explicitly create the consumer-owned declaration')
@@ -138,6 +143,7 @@ def main(argv=None) -> int:
     update.add_argument('--plan-sha256', help='required for a changing update; copy the digest from reviewed plan output')
     commands.add_parser('recover', help='explicitly restore an interrupted update; refuse independently changed work')
     arguments = parser.parse_args(argv)
+    arguments.embedded_source = embedded_source
     arguments.interface_commands = tuple(commands.choices)
     try:
         result, status = execute(arguments)

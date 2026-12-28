@@ -8,7 +8,8 @@ standards declarations are refused so there is one configuration authority.
 
 ## Declaration and trust
 
-The [version-1 schema](declaration.schema.json) requires:
+The [declaration schema](declaration.schema.json) retains capability and component
+SHA selections and adds an explicit image mode. Schema 1 requires:
 
 ```json
 {
@@ -137,7 +138,7 @@ and do not acquire a writer lock or create transaction storage.
 
 Exit codes: `0` for valid discovery/materialization/plan, matched check, successful
 update/recovery; `1` for check drift; `2` for unavailable/invalid inputs, conflicts
-or unsafe operations. Operational stdout is schema-1 JSON. Argument syntax errors
+or unsafe operations. Operational stdout is versioned JSON. Argument syntax errors
 use ordinary stderr and exit 2.
 
 ## Ownership, interruption and rollback
@@ -172,6 +173,98 @@ review the plan and update. Keep the old cache. Rollback repeats this process
 using the prior declaration/source; modified files still refuse.
 
 ## Compatibility and evidence boundary
+
+### Explicit immutable image mode
+
+`version` reports the installed interface, source fingerprint, supported schemas
+and actual host commands without reading a consumer declaration or creating a
+cache. Keep this bootstrap at a separately reviewed source SHA. Changing an image
+pin never downloads and executes a replacement bootstrap.
+
+Schema 3 wraps an existing schema-1 or schema-2 selection without changing its
+meaning. `runtimes.standards` is an exact runtime reference with these fields:
+
+| Field | Required value |
+| --- | --- |
+| `schema_version`, `interface` | integer `1` |
+| `profile` | `standards` |
+| `image` | `ghcr.io/bijux/bijux-std@sha256:` followed by 64 lowercase hex characters |
+| `platform` | `linux/amd64` or `linux/arm64` |
+| `source_revision` | the selection's exact 40-character source SHA |
+
+The declaration has exactly `schema`, `selection` and `runtimes`. The selection
+contains the complete old declaration. An optional
+`runtimes.governance-read-only` reference uses the fixed
+`ghcr.io/bijux/bijux-iac` package and its own independent IaC source SHA. It may
+resolve only `version`, `validate` or `compare`; this interface does not run an
+IaC authority writer or substitute the Std pin for the IaC source.
+
+Use the same resolver locally and in CI:
+
+```sh
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . version
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . resolve --operation check
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . materialize
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . check
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . plan
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . update --plan-sha256 REVIEWED_PLAN_SHA256
+```
+
+The source-owned [release catalogue](runtime/releases.json) is deliberately empty
+until an actual release is independently qualified and recorded. No image tag or
+registry availability is inferred. Resolution reads that reviewed catalogue
+before any engine invocation. It binds repository/owner IDs, accepted-source
+claim, producer workflow/run/App, executable interface, platform, index digest,
+platform manifest, configuration digest and retained evidence digests. The
+publisher must verify the accepted-source claim and index/platform relationship;
+these fields cannot authenticate themselves. `resolve` never authorizes execution
+and never writes. Missing metadata, mutable tags, partial digests, unknown
+capabilities and a disagreeing compatibility pin refuse without a fallback.
+
+A reviewed local candidate catalogue may be selected explicitly with the global
+`--candidate-catalogue FILE` option. It must identify a `local-source-build`,
+exact context and platform/configuration digests; it cannot invent hosted run
+identities or become release evidence. Review this file independently of the
+consumer declaration. The ordinary released path never accepts a local candidate.
+
+The executable-image interface is narrower than the host bootstrap: `declare`,
+`materialize` and `resolve` are host operations. The image provides version,
+discovery, check, plan and separate-output update staging. Host `materialize`
+may pull only the already admitted immutable image and imports its Git object
+pack into a new cache using host-created Git configuration. It copies no image
+hooks, credentials or Git configuration. `--offline` requires that image locally;
+checks, plans and updates use `--pull=never` and no network after materialization.
+
+The supported engine is an explicitly selected Docker-compatible local engine
+(`--engine`, default `docker`) on Linux or macOS. Images execute Linux userspace;
+platform admission does not establish native execution or performance on both
+architectures. Before execution, physical configuration/source labels, platform,
+entrypoint and non-root UID must match the reviewed metadata. Each invocation
+creates an inert container, retains its exact ID, attaches, and removes only that
+ID on success, refusal or interruption. Unconfirmed creation/cleanup returns a
+blocked result with its retained identity; investigate rather than retry blindly.
+
+Consumer inputs, real Git worktree metadata and image root are read-only. The
+runtime runs as UID 65532 without network, added capabilities, ambient credentials
+or a Docker socket, with bounded memory/CPU/processes and a small writable tmpfs.
+Linked worktrees retain their real metadata paths. Source archives need no fake
+Git directory: discovery explicitly reports unavailable Git metadata and staged
+index checks, while source identity and file ownership checks remain active.
+
+Image updates write a fresh proposal under a separate output mount. The host
+retains the plan, owned path/hash census and proposed bytes below
+`artifacts/bijux-std/stages/`, checks every path and byte against its independently
+verified Git source, then uses the existing reviewed transaction and writer lock.
+The image cannot authorize additional ownership or write the checkout. Missing,
+modified, aliased or unowned output refuses before application. Recovery remains
+available through the reviewed host CLI without an engine or a valid declaration.
+Keep prior verified source caches and image digests for an explicit rollback.
+
+Runtime selection does not rewrite independent documentation or exceptional
+policy pins. Selecting a documentation component still requires an explicit
+matching documentation pin. Product manifests, provider-visible workflows and
+policy files remain consumer-owned. Image mode is optional; SHA mode and its
+existing synchronization readers remain supported.
 
 Registered synchronization, broad capabilities and SHA-pin interfaces remain
 supported and unchanged. Runtime pins must agree with the new declaration;

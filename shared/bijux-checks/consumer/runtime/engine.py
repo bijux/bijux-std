@@ -117,6 +117,9 @@ def mount(path: Path) -> str:
         path = declaration.physical(path.parent) / path.name
     if any(char in str(path) for char in ',\n\r\0'):
         raise ConsumerError('container bind paths cannot contain delimiter or control aliases')
+    for reserved in (Path('/opt/bijux-std'), Path('/output'), Path('/proc'), Path('/sys'), Path('/dev'), Path('/tmp')):
+        if path == reserved or path in reserved.parents or (reserved != Path('/tmp') and reserved in path.parents):
+            raise ConsumerError('consumer bind would replace a reserved runtime boundary: ' + str(path))
     return 'type=bind,src=' + str(path) + ',dst=' + str(path) + ',readonly'
 
 

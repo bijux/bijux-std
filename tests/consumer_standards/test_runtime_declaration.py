@@ -38,6 +38,41 @@ class RuntimeDeclarationTests(ConsumerFixture):
         self.assertEqual({p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}, before)
         self.assertFalse((self.root / 'artifacts').exists())
 
+    def test_schema_runtime_contract_is_source_derived_and_repeated_generation_is_stable(self):
+        from consumer.runtime import schema
+        from .fixtures import ROOT
+        path = ROOT / 'shared/bijux-checks/consumer/declaration.schema.json'
+        body = path.read_bytes()
+        value = json.loads(body)
+        self.assertEqual(schema.render(value), body)
+        runtime = value['oneOf'][2]['properties']['runtimes']
+        self.assertEqual(runtime['required'], ['standards'])
+        self.assertEqual(set(runtime['properties']), {'standards', 'governance-read-only'})
+        for profile, reference_schema in runtime['properties'].items():
+            self.assertEqual(set(reference_schema['required']), set(self.row['reference']))
+            self.assertEqual(reference_schema['properties']['profile']['const'], profile)
+
+    def test_public_cli_cannot_switch_image_mode_to_an_embedded_host_source(self):
+        import os
+        import subprocess
+        import sys
+        from .fixtures import ROOT
+        self.write_declaration(self.image_value)
+        result = subprocess.run([sys.executable, '-B', str(ROOT / 'shared/bijux-checks/bijux-std.py'),
+                                 '--root', str(self.root), '--embedded-source', str(self.source), 'check'],
+                                env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'error:', result.stderr)
+        self.assertFalse((self.root / 'artifacts').exists())
+
+    def test_bind_roots_cannot_hide_runtime_identity_or_inject_mount_options(self):
+        with self.assertRaisesRegex(ConsumerError, 'reserved runtime'):
+            engine.mount(Path('/'))
+        ambiguous = self.base / 'consumer,readonly=false'
+        ambiguous.mkdir()
+        with self.assertRaisesRegex(ConsumerError, 'delimiter'):
+            engine.mount(ambiguous)
+
     def test_independent_governance_revision_is_read_only_and_never_compared_to_std_pin(self):
         row = release('governance-read-only', state='local-candidate')
         value = copy.deepcopy(self.image_value)
