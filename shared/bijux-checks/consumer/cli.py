@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import ConsumerError, declaration, ownership, source, transaction
+from . import ConsumerError, declaration, interface, ownership, source, transaction
 
 
 def project(root: Path, checkout: Path, value: dict):
@@ -23,6 +23,8 @@ def prepare(root: Path):
 
 
 def execute(arguments) -> tuple[dict, int]:
+    if arguments.command == 'version':
+        return interface.describe(arguments.interface_commands), 0
     root = declaration.physical(arguments.root)
     declaration.runtime()
     if arguments.command == 'recover':
@@ -79,6 +81,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path.cwd(), help='explicit consumer root; product manifests and repository names are not required')
     commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('version', help='report the installed interface without fetching or writing')
     declare = commands.add_parser('declare', help='explicitly create the consumer-owned declaration')
     declare.add_argument('--revision', required=True)
     selection = declare.add_mutually_exclusive_group(required=True)
@@ -93,6 +96,7 @@ def main(argv=None) -> int:
     update.add_argument('--plan-sha256', help='required for a changing update; copy the digest from reviewed plan output')
     commands.add_parser('recover', help='explicitly restore an interrupted update; refuse independently changed work')
     arguments = parser.parse_args(argv)
+    arguments.interface_commands = tuple(commands.choices)
     try:
         result, status = execute(arguments)
     except (ConsumerError, OSError, UnicodeError) as error:

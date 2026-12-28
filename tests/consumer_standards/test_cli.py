@@ -11,6 +11,18 @@ ENTRYPOINT = ROOT / 'shared/bijux-checks/bijux-std.py'
 
 
 class CliTests(ConsumerFixture):
+    def test_version_discovers_actual_commands_without_consumer_or_cache_writes(self):
+        before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        status, result = self.call('version')
+        self.assertEqual(status, 0)
+        self.assertEqual(result['version'], '0.1.0')
+        self.assertEqual(result['interface']['consumer_schemas'], [1, 2])
+        self.assertIn('version', result['interface']['commands'])
+        self.assertIn('update', result['interface']['commands'])
+        self.assertEqual(len(result['content_sha256']), 64)
+        self.assertEqual({p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}, before)
+        self.assertFalse((self.root / 'artifacts').exists())
+
     def call(self, *arguments):
         environment = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
         # No user-specific token, inventory service or upstream registration is supplied.

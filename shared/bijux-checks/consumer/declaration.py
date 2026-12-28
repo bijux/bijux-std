@@ -12,6 +12,7 @@ import tomllib
 from . import ConsumerError
 
 DECLARATION = 'bijux-std.json'
+SCHEMAS = (1, 2)
 SOURCE_URL = 'https://github.com/bijux/bijux-std.git'
 CAPABILITIES = ('common', 'docs', 'python', 'rust', 'node', 'gitlab')
 PIN = '.github/standards/bijux-std.sha'
@@ -65,7 +66,7 @@ def runtime():
 
 def validate(value) -> dict:
     runtime()
-    if not isinstance(value, dict) or type(value.get('schema')) is not int or value['schema'] not in (1, 2):
+    if not isinstance(value, dict) or type(value.get('schema')) is not int or value['schema'] not in SCHEMAS:
         raise ConsumerError('unsupported consumer schema; supported schemas are 1 (capabilities) and 2 (components)')
     selected_key = 'capabilities' if value['schema'] == 1 else 'components'
     if set(value) != {'schema', 'source', selected_key}:
