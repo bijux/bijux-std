@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#427](https://github.com/bijux/bijux-std/pull/427) — bounded discovery and retained evidence
+
+- Bind partition assignments, workflow fan-out and collection to one physical layout snapshot and reconcile independent coverage in one pass.
+- Bound lazy discovery and escaped case populations, preserve legacy receipts and admit explicit compact receipts against independent discovery.
+- Atomically publish complete exclusive receipts and reject oversized, changed or invalid input members while retaining interrupted evidence.
+- Mark producer control assertions explicitly, regenerate both owned signer closures and pin their reviewed immutable source without changing provider authority.
+
 ### [#425](https://github.com/bijux/bijux-std/pull/425) — native gate evidence identity
 
 - Require distinct nonempty native test identities and preserve normalized physical artifact populations without collapsing valid files.
