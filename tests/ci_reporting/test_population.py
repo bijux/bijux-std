@@ -52,6 +52,23 @@ class NativePopulationTests(unittest.TestCase):
             else:native['checks']['total_count']+=1
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):FAMILY.population(expected,native)
 
+    def test_conflicting_physical_check_urls_refuse_in_either_input_order(self):
+        for conflict_first in (True, False):
+            expected,native=self.fixture()
+            conflict=copy.deepcopy(native['checks']['check_runs'][0])
+            conflict.update(id=1000,name='historical check',check_suite=dict(id=999))
+            checks=native['checks']['check_runs']
+            native['checks']['check_runs']=([conflict]+checks if conflict_first else checks+[conflict])
+            native['checks']['total_count']+=1
+            with self.subTest(conflict_first=conflict_first),self.assertRaises(ValueError):
+                FAMILY.population(expected,native)
+        expected,native=self.fixture()
+        historical=copy.deepcopy(native['checks']['check_runs'][0])
+        historical.update(id=1000,name='historical check',check_suite=dict(id=999),
+            url='https://api.github.com/repos/owner/repository/check-runs/1000')
+        native['checks']['check_runs'].append(historical);native['checks']['total_count']+=1
+        self.assertEqual(len(FAMILY.population(expected,native)),len(expected))
+
     def test_failed_cancelled_skipped_and_hard_limit_exhaustion_refuse(self):
         for result in ('failure','cancelled','skipped','timed_out'):
             expected,native=self.fixture();native['jobs']['jobs'][0]['conclusion']=result

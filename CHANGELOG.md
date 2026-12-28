@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#419](https://github.com/bijux/bijux-std/pull/419) — browser and native check evidence identity
+
+- Require unique browser scope, project, case and physical JUnit members, typed results and consistent child/root outcomes.
+- Share validation between the local aggregate CLI and signed collectors; refuse aliased shard files while accepting distinct identical members.
+- Reject conflicting native check URLs in either order and pin regenerated collectors from an immutable owning source.
+- Preserve historical family populations, provider authority and unqualified production proof boundaries.
+
 ### [#412](https://github.com/bijux/bijux-std/pull/412) — Native foundation producer ownership
 
 - Own the checkout-free Std signer and pin its immutable source from complete native standard and review roots; include repository policy in the authenticated 85-owner standard family and remove its duplicate standalone runtime.

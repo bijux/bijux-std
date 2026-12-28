@@ -173,6 +173,17 @@ owners, followed by its separate origin signer. The report and authenticated
 whole-family census require that policy job; Std has no duplicate standalone
 policy runtime. Shared and isolated defaults retain their historical 84-owner
 family. Historical 84-owner proofs cannot qualify the owning 85-owner family.
+
+Browser qualification requires unique scope, project, case and physical JUnit
+member identities. Distinct members may contain identical bytes; one member
+cannot represent separate shards. Root JUnit test and outcome totals are
+mandatory. Child suites may omit outcome totals; present totals must agree
+with the complete passing testcase population and root. Result retries, errors,
+annotations and engine versions must have the supported types before any case
+is credited. Both the local aggregate CLI and signed-family collector use this
+same verifier. Independent native check collection rejects conflicting physical
+check URLs before joining jobs to checks, including across historical suites.
+
 The prospective Std policy requires the four policy/standard/report contexts plus
 `std / origin / execution origin` and `policy / origin / execution origin`.
 The prospective IaC policy requires its existing seven contexts plus
