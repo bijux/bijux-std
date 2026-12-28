@@ -42,7 +42,7 @@ def declared_layout(count):
 
 
 class PartitionProjectionTests(unittest.TestCase):
-    def fixture(self,count,*,controls='passed',verification='producer-asserted-unverified'):
+    def fixture(self,count,*,controls='passed',verification='producer-asserted-unverified',compact=False):
         with patch.object(partitioning,'__file__',PARTITION_MODULE):
             native,artifacts,config=SUPPORT.TrustedCollectorTests().fixture()
         original=contents(artifacts['native-producer-report-12-1'])['inputs.json']
@@ -63,7 +63,9 @@ class PartitionProjectionTests(unittest.TestCase):
             ids=[name for name in universe if coverage.assigned_partition(name,count)==index]
             row=copy.deepcopy(original['partitions'][0]);row.update(partition_index=index,partition_count=count,
                 layout_sha256=discovery['layout_sha256'],expected_ids=ids,executed_ids=ids,
-                case_results=[dict(id=name,status='passed',duration_ns=1) for name in ids]);partitions.append(row)
+                case_results=[dict(id=name,status='passed',duration_ns=1) for name in ids])
+            if compact:row.update(schema_version=2,universe_count=len(universe));row.pop('universe_ids')
+            partitions.append(row)
         frontend=copy.deepcopy(original['frontend']);frontend['owned_controls']={'status':controls,'_verification':verification}
         values={'contract-discovery-12-1':{'discovery.json':discovery},
                 **{'contracts-12-1-'+str(index):{'unit-results.json':value} for index,value in enumerate(partitions)},
@@ -115,6 +117,15 @@ class PartitionProjectionTests(unittest.TestCase):
                 artifacts.pop('contracts-12-1-'+str(count-1))
                 with self.assertRaises(ValueError):TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
                 with self.assertRaises(ValueError):self.collect(fixture)
+
+    def test_compact_partitions_reach_both_independent_collectors(self):
+        for count in (5,7):
+            with self.subTest(count=count),declared_layout(count):
+                fixture=self.fixture(count,compact=True);native,artifacts,config,_,_=fixture
+                trusted=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+                candidate=self.collect(fixture)
+                self.assertEqual(trusted['unit_coverage']['executed_cases'],24)
+                self.assertEqual(candidate['unit_coverage']['executed_cases'],24)
 
     def test_control_only_changes_remain_explicit_unverified_in_both_collectors(self):
         with declared_layout(6):

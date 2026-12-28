@@ -10,6 +10,7 @@ from bijux_ci.contracts.discovery import MAX_CASES, require, source_head, flatte
 from bijux_ci.contracts.partitioning import PARTITION_COUNT, configured_partitions, partition_number, measured_layout, assigned_partition, universe_digest
 from bijux_ci.contracts.execution import CaseResult, run_partition
 from bijux_ci.contracts.cli import artifact_output
+from bijux_ci.contracts.receipts import publish_receipt,read_receipt
 from bijux_ci.contracts.coverage import verify_coverage as independent_coverage
 import re
 import argparse
@@ -82,13 +83,13 @@ def main():
         if args.operation=='run':
             receipt=run_partition(args.root,partition_index=args.partition_index,partition_count=args.partition_count)
         else:
-            receipt=verify_coverage([json.loads(path.read_bytes()) for path in args.receipt],args.source,args.partition_count)
+            receipt=verify_coverage([read_receipt(path) for path in args.receipt],args.source,args.partition_count)
     except (ValueError,OSError,subprocess.SubprocessError) as error:
         receipt={'schema_version':1,'status':'failed','error':str(error)}
     artifact_output(output,owner)
     output.parent.mkdir(parents=True,exist_ok=True)
     artifact_output(output,owner)
-    with output.open('x') as stream:stream.write(json.dumps(receipt,indent=2)+'\n')
+    publish_receipt(output,receipt)
     return 0 if receipt['status']=='passed' else 1
 
 

@@ -60,7 +60,9 @@ def main(argv=None):
     repeated=output/'discovery.json'
     environment={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}
     environment['PYTHONPATH']=str(root/'shared/bijux-ci')
-    subprocess.run(['python3','-B','-m','bijux_ci.contracts.cli','discover','--root',str(root),'--output',str(repeated)],env=environment,check=True)
+    subprocess.run(['python3','-B','-m','bijux_ci.contracts.cli','discover','--root',str(root),
+                    *(['--compact'] if all(row.get('schema_version')==2 for row in partitions) else []),
+                    '--output',str(repeated)],env=environment,check=True)
     after=api.snapshot(run_id)
     keys=('id','run_attempt','head_sha','event','path','workflow_id','check_suite_id')
     require(all(after['run'].get(key)==before['run'].get(key) for key in keys)

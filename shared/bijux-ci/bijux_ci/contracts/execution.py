@@ -7,7 +7,16 @@ import unittest
 import time
 from .coverage import layout_digest
 from .discovery import MAX_CASES, require, source_head, flatten
+from .population import cases as bounded_cases
 from .partitioning import PARTITION_COUNT, partition_number, assigned_partition, universe_digest, layout_snapshot
+
+
+def partition_receipt(receipt,compact):
+    require(type(compact) is bool,'Explicit contract receipt representation required')
+    if not compact:return receipt
+    value={key:item for key,item in receipt.items() if key!='universe_ids'}
+    value.update(schema_version=2,universe_count=len(receipt['universe_ids']))
+    return value
 
 
 class CaseResult(unittest.TextTestResult):
@@ -55,7 +64,7 @@ class CaseResult(unittest.TextTestResult):
         super().addSubTest(test,subtest,error)
 
 
-def run_partition(root,*,partition_index,partition_count=None,stream=None):
+def run_partition(root,*,partition_index,partition_count=None,stream=None,compact=False):
     layout=layout_snapshot()
     partition_count=layout['partition_count'] if partition_count is None else partition_count
     partition_number(partition_index,partition_count)
@@ -71,10 +80,11 @@ def run_partition(root,*,partition_index,partition_count=None,stream=None):
         sys.path[:0]=[str(root),str(root/'tests')]
         loader=unittest.TestLoader()
         try:
-            cases=list(flatten(loader.discover(start_dir=str(root/'tests'),pattern='test_*.py')))
+            cases=bounded_cases(flatten(loader.discover(start_dir=str(root/'tests'),pattern='test_*.py')),
+                                partition_count,maximum=MAX_CASES,compact=compact)
         except (Exception,SystemExit) as error:
             receipt['discovery_errors']=[type(error).__name__+': '+str(error)]
-            return receipt
+            return partition_receipt(receipt,compact)
         identifiers=[case.id() for case in cases]
         receipt['universe_ids']=identifiers;receipt['universe_sha256']=universe_digest(identifiers)
         receipt['discovery_errors']=list(loader.errors)
@@ -82,7 +92,7 @@ def run_partition(root,*,partition_index,partition_count=None,stream=None):
             receipt['discovery_errors'].append('Complete bounded nonempty unittest universe is required')
         if len(set(identifiers))!=len(identifiers):
             receipt['discovery_errors'].append('Duplicate unittest case identifiers in complete discovery')
-        if receipt['discovery_errors']:return receipt
+        if receipt['discovery_errors']:return partition_receipt(receipt,compact)
         selected=[case for case in cases if assigned_partition(case.id(),partition_count,layout=layout)==partition_index]
         receipt['expected_ids']=[case.id() for case in selected]
         # Keeping discovery order preserves unittest's module/class fixture lifecycle.
@@ -101,4 +111,4 @@ def run_partition(root,*,partition_index,partition_count=None,stream=None):
         require(source_head(root)==head,'Contract source changed during partition execution')
     finally:
         sys.path[:]=previous_path;os.chdir(previous_directory)
-    return receipt
+    return partition_receipt(receipt,compact)

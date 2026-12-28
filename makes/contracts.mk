@@ -3,6 +3,7 @@ CONTRACT_TMPDIR ?= $(CONTRACT_ARTIFACT_ROOT)/process
 CONTRACT_PYCACHE_DIR ?= $(CONTRACT_ARTIFACT_ROOT)/pycache
 CONTRACT_UNIT_PARTITION ?=
 CONTRACT_UNIT_PARTITION_COUNT ?=
+CONTRACT_UNIT_COMPACT ?=
 CONTRACT_UNIT_FLAGS ?=
 
 include shared/bijux-docs/tooling/diagrams/Makefile
@@ -17,10 +18,12 @@ contract-unit-tests: diagrams-install ## Run bijux-std unit contracts with the a
 	@mkdir -p "$(CONTRACT_TMPDIR)" "$(CONTRACT_PYCACHE_DIR)"
 ifneq ($(strip $(CONTRACT_UNIT_PARTITION)),)
 	@test -z "$(CONTRACT_UNIT_FLAGS)" || { echo "Partitioned contracts do not accept unit filters" >&2; exit 1; }
+	@case "$(CONTRACT_UNIT_COMPACT)" in ""|0|1) ;; *) echo "CONTRACT_UNIT_COMPACT must be empty, 0, or 1" >&2; exit 2 ;; esac
 	@TMPDIR="$(abspath $(CONTRACT_TMPDIR))" \
 		PYTHONPYCACHEPREFIX="$(abspath $(CONTRACT_PYCACHE_DIR))" \
 		BIJUX_DIAGRAM_DEPENDENCIES="$(abspath $(DIAGRAM_DEPENDENCIES))" \
 		PYTHONPATH="$(abspath shared/bijux-ci)" python3 -m bijux_ci.contracts.cli run \
+			$(if $(filter 1,$(CONTRACT_UNIT_COMPACT)),--compact,) \
 			--partition-index "$(CONTRACT_UNIT_PARTITION)" \
 			$(if $(strip $(CONTRACT_UNIT_PARTITION_COUNT)),--partition-count "$(CONTRACT_UNIT_PARTITION_COUNT)",) \
 			--output "$(CONTRACT_ARTIFACT_ROOT)/unit-results.json"
