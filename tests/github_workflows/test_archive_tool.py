@@ -142,3 +142,17 @@ class ArchiveToolTests(unittest.TestCase):
             TOOL.read_lock(path,data=b'{"schema_version":1,"schema_version":1}')
         for invalid in (b'',b' '*(1024*1024+1),'not-bytes'):
             with self.assertRaises(ValueError):TOOL.read_lock(path,data=invalid)
+
+    def test_bounded_executor_remains_after_exact_executable_and_lock_admission(self):
+        from types import SimpleNamespace
+        data,lock=self.archive();binary=self.root/'oras';binary.write_bytes(self.binary);binary.chmod(0o755)
+        observed=[]
+        def execute(argv,**kwargs):
+            observed.append((argv,kwargs));return SimpleNamespace(returncode=0,stdout='Version: 1.2.3\n')
+        with patch.object(TOOL,'native_platform'):
+            result=TOOL.qualify(binary,lock_bytes=json.dumps(lock).encode(),execute=execute)
+            self.assertEqual(result['version'],'1.2.3');self.assertEqual(observed[0][1]['timeout'],15)
+            self.assertEqual(observed[0][0],[str(binary),'version'])
+            binary.write_bytes(b'changed')
+            with self.assertRaises(ValueError):TOOL.qualify(binary,lock_bytes=json.dumps(lock).encode(),execute=execute)
+            self.assertEqual(len(observed),1)

@@ -109,11 +109,12 @@ def load_api(shared_root, *, expected_source_files):
         registry = execute(prefix + '.registry', 'bijux-gh/scripts/foundation_image/registry.py', importer=local_import)
         oras = execute(prefix + '.oras_tool', 'bijux-gh/scripts/archive_release/tool.py')
         lock_bytes = sources['bijux-gh/scripts/archive_release/oras.lock.json']
-        def install_tool(cache):
-            return oras.install(cache, lock_bytes=lock_bytes)
-        def open_registry(request, executable, home, *, token=None, actor=None, run_command=None):
+        def install_tool(cache, *, fetch=None):
+            options = {} if fetch is None else {"fetch": fetch}
+            return oras.install(cache, lock_bytes=lock_bytes, **options)
+        def open_registry(request, executable, home, *, token=None, actor=None, run_command=None, execute=None):
             instance = registry.Registry(request, executable, home, token=token, actor=actor, run_command=run_command,
-                qualify_tool=lambda path: oras.qualify(path, lock_bytes=lock_bytes))
+                qualify_tool=lambda path: oras.qualify(path, lock_bytes=lock_bytes, execute=execute))
             return SimpleNamespace(read=instance.read, public_pull=instance.public_pull)
         registry_reader = SimpleNamespace(install_tool=install_tool, open=open_registry)
         for relative, expected in states.items():

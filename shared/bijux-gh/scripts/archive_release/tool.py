@@ -128,13 +128,17 @@ def install(cache, *, version="1.2.3", lock_path=LOCK, fetch=download, lock_byte
     return executable_path
 
 
-def qualify(executable, *, lock_path=LOCK, lock_bytes=None):
+def qualify(executable, *, lock_path=LOCK, lock_bytes=None, execute=None):
     native_platform()
     lock = read_lock(lock_path) if lock_bytes is None else read_lock(lock_path, data=lock_bytes)
     executable = ordinary(executable)
     verified(executable.read_bytes(), lock, "executable")
-    result = subprocess.run([str(executable), "version"], check=True, text=True, capture_output=True,
+    run = subprocess.run if execute is None else execute
+    require(callable(run), "Bounded approved ORAS execution capability is unavailable")
+    result = run([str(executable), "version"], check=True, text=True, capture_output=True,
                             env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}, timeout=15)
+    require(type(getattr(result, "returncode", None)) is int and result.returncode == 0
+            and isinstance(result.stdout, str), "Approved ORAS version execution failed")
     require(re.search(r"^Version:\s+1\.2\.3\s*$", result.stdout, re.MULTILINE), "ORAS runtime version differs")
     return {"version": lock["version"], "platform": lock["platform"],
             "archive_sha256": lock["archive_sha256"], "executable_sha256": lock["executable_sha256"],
