@@ -2,7 +2,7 @@ CONTRACT_ARTIFACT_ROOT ?= artifacts/contracts
 CONTRACT_TMPDIR ?= $(CONTRACT_ARTIFACT_ROOT)/process
 CONTRACT_PYCACHE_DIR ?= $(CONTRACT_ARTIFACT_ROOT)/pycache
 CONTRACT_UNIT_PARTITION ?=
-CONTRACT_UNIT_PARTITION_COUNT ?= 6
+CONTRACT_UNIT_PARTITION_COUNT ?=
 CONTRACT_UNIT_FLAGS ?=
 
 include shared/bijux-docs/tooling/diagrams/Makefile
@@ -22,7 +22,7 @@ ifneq ($(strip $(CONTRACT_UNIT_PARTITION)),)
 		BIJUX_DIAGRAM_DEPENDENCIES="$(abspath $(DIAGRAM_DEPENDENCIES))" \
 		PYTHONPATH="$(abspath shared/bijux-ci)" python3 -m bijux_ci.contracts.cli run \
 			--partition-index "$(CONTRACT_UNIT_PARTITION)" \
-			--partition-count "$(CONTRACT_UNIT_PARTITION_COUNT)" \
+			$(if $(strip $(CONTRACT_UNIT_PARTITION_COUNT)),--partition-count "$(CONTRACT_UNIT_PARTITION_COUNT)",) \
 			--output "$(CONTRACT_ARTIFACT_ROOT)/unit-results.json"
 else
 	@TMPDIR="$(abspath $(CONTRACT_TMPDIR))" \

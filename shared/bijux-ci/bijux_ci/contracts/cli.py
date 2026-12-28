@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from .discovery import require, discover
-from .partitioning import PARTITION_COUNT
+from .partitioning import configured_partitions
 from .execution import run_partition
 from .coverage import verify_coverage
 import argparse
@@ -29,7 +29,7 @@ def main():
     run=subparsers.add_parser('run')
     run.add_argument('--root',type=Path,default=ROOT)
     run.add_argument('--partition-index',type=int,required=True)
-    run.add_argument('--partition-count',type=int,default=PARTITION_COUNT)
+    run.add_argument('--partition-count',type=int,default=configured_partitions())
     run.add_argument('--output',type=Path,required=True)
     discovery=subparsers.add_parser('discover')
     discovery.add_argument('--root',type=Path,default=ROOT)
@@ -38,7 +38,7 @@ def main():
     verify.add_argument('--discovery',type=Path,required=True)
     verify.add_argument('--source',required=True)
     verify.add_argument('--receipt',type=Path,action='append',required=True)
-    verify.add_argument('--partition-count',type=int,default=PARTITION_COUNT)
+    verify.add_argument('--partition-count',type=int,default=configured_partitions())
     verify.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
     owner=args.root if args.operation in {'run','discover'} else ROOT

@@ -7,7 +7,7 @@ import unittest
 import time
 from .coverage import layout_digest
 from .discovery import MAX_CASES, require, source_head, flatten
-from .partitioning import PARTITION_COUNT, partition_number, assigned_partition, universe_digest
+from .partitioning import PARTITION_COUNT, partition_number, assigned_partition, universe_digest, layout_snapshot
 
 
 class CaseResult(unittest.TextTestResult):
@@ -55,11 +55,13 @@ class CaseResult(unittest.TextTestResult):
         super().addSubTest(test,subtest,error)
 
 
-def run_partition(root,*,partition_index,partition_count=PARTITION_COUNT,stream=None):
+def run_partition(root,*,partition_index,partition_count=None,stream=None):
+    layout=layout_snapshot()
+    partition_count=layout['partition_count'] if partition_count is None else partition_count
     partition_number(partition_index,partition_count)
     root=Path(root).resolve();head=source_head(root)
     receipt={'schema_version':1,'status':'failed','source_head':head,'partition_count':partition_count,
-        'layout_sha256':layout_digest(),'partition_index':partition_index,'universe_ids':[],'universe_sha256':universe_digest([]),
+        'layout_sha256':layout_digest(layout=layout),'partition_index':partition_index,'universe_ids':[],'universe_sha256':universe_digest([]),
         'expected_ids':[],'executed_ids':[],'case_results':[],'failures':[],'errors':[],'skips':[],
         'expected_failures':[],'unexpected_successes':[],'discovery_errors':[],
         'limits':['Provider job, artifact and runtime provenance belong to the containing native job.']}
@@ -81,7 +83,7 @@ def run_partition(root,*,partition_index,partition_count=PARTITION_COUNT,stream=
         if len(set(identifiers))!=len(identifiers):
             receipt['discovery_errors'].append('Duplicate unittest case identifiers in complete discovery')
         if receipt['discovery_errors']:return receipt
-        selected=[case for case in cases if assigned_partition(case.id(),partition_count)==partition_index]
+        selected=[case for case in cases if assigned_partition(case.id(),partition_count,layout=layout)==partition_index]
         receipt['expected_ids']=[case.id() for case in selected]
         # Keeping discovery order preserves unittest's module/class fixture lifecycle.
         result=unittest.TextTestRunner(stream=stream or sys.stderr,verbosity=2,failfast=True,resultclass=CaseResult).run(unittest.TestSuite(selected))

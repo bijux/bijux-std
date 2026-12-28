@@ -115,12 +115,10 @@ class ContractPartitionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
             path=Path(directory)/'partitioning.py';path.write_text('owned source')
             function=runner.measured_layout
-            with patch.dict(function.__wrapped__.__globals__, __file__=str(path)):
-                function.cache_clear()
+            with patch.dict(function.__globals__, __file__=str(path)):
                 with self.assertRaises(ValueError): function()
                 path.with_name('layout.json').write_text('{"schema_version":1,"partition_count":6,"assignments":{"case":6}}')
                 with self.assertRaises(ValueError): function()
-            function.cache_clear()
 
     def test_failed_or_skipped_case_cannot_qualify(self):
         for statement in ('self.fail("actual failure")','self.skipTest("actual skip")'):
