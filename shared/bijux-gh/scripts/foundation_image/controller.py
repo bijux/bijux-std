@@ -53,7 +53,13 @@ def request(environment):
     require(re.fullmatch(r'[1-9][0-9]*',identifier) and re.fullmatch(r'[1-9][0-9]*',owner),
             'native foundation numeric identity is unavailable')
     owned=contracts.profile(repository,int(identifier),int(owner))
-    normalized=contracts.inputs(evidence.decode(raw),repository,repository_id=owned['repository_id'])
+    observed=evidence.decode(raw)
+    # GitHub omits optional empty strings from its native inputs context. Only
+    # candidate-only empty promotion fields receive defaults at this boundary;
+    # the shared eight-field contract and all supplied values stay strict.
+    if observed.get('operation')=='candidate':
+        observed={**{name:'' for name in contracts.PROMOTION_FIELDS},**observed}
+    normalized=contracts.inputs(observed,repository,repository_id=owned['repository_id'])
     require(environment.get('GITHUB_EVENT_NAME')=='workflow_dispatch'
             and environment.get('GITHUB_REF')=='refs/heads/main'
             and environment.get('GITHUB_SHA')==normalized['source_revision'],

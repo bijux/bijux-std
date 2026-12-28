@@ -71,6 +71,14 @@ class ImageContextTests(ConsumerFixture):
         for name, digest in result['files'].items():
             self.assertEqual(hashlib.sha256((self.output / name).read_bytes()).hexdigest(), digest)
 
+    def test_native_checkout_origin_without_suffix_exports_canonical_sparse_source(self):
+        self.git('remote','set-url','origin','https://github.com/bijux/bijux-std')
+        before=self.git('config','--get','remote.origin.url')
+        result=self.build()
+        self.assertEqual(result['source_revision'],self.revision)
+        self.module.verify_source(self.output/'source',self.revision)
+        self.assertEqual(self.git('config','--get','remote.origin.url'),before)
+
     def test_short_revision_foreign_origin_and_missing_recipe_refuse(self):
         for revision in ('HEAD', self.revision[:12]):
             with self.subTest(revision=revision), self.assertRaises(ValueError):

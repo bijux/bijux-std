@@ -94,7 +94,8 @@ def source_files(root, revision):
     root = physical(root)
     require(git(root, 'rev-parse', '--show-toplevel').decode().strip() == str(root), 'Source must be the actual repository root')
     require(git(root, 'config', '--null', '--get-all', 'remote.origin.url') in {
-        (SOURCE_URL + '\0').encode(), b'git@github.com:bijux/bijux-std.git\0'}, 'Source repository must have one canonical Std origin')
+        (SOURCE_URL + '\0').encode(), (SOURCE_URL.removesuffix('.git') + '\0').encode(),
+        b'git@github.com:bijux/bijux-std.git\0'}, 'Source repository must have one canonical Std origin')
     require(git(root, 'rev-parse', '--verify', '--end-of-options', revision + '^{commit}').decode().strip() == revision,
             'Requested revision is not the exact commit object')
     selected = {}; objects = {revision, git(root, 'rev-parse', revision + '^{tree}').decode().strip()}

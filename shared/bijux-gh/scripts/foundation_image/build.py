@@ -70,7 +70,8 @@ def admit_source(root, request):
     require(git_source.git(root, 'rev-parse', '--show-toplevel').decode().strip() == str(root),
             'image source must be the exact physical repository root')
     origins = git_source.git(root, 'config', '--null', '--get-all', 'remote.origin.url')
-    require(origins in ((('https://github.com/' + request['repository'] + '.git') + '\0').encode(),
+    require(origins in ((('https://github.com/' + request['repository']) + '\0').encode(),
+                        (('https://github.com/' + request['repository'] + '.git') + '\0').encode(),
                         (('git@github.com:' + request['repository'] + '.git') + '\0').encode()),
             'image source requires one exact canonical owning origin')
     require(not git_source.git(root, 'status', '--porcelain', '--untracked-files=no'),
