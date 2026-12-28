@@ -21,6 +21,7 @@ QUALITY_DEPTRY_COMMAND         ?= $(DEPTRY) --config "$(DEPTRY_CONFIG)" "$(QUALI
 QUALITY_DEPTRY_VERSION_COMMAND ?= $(DEPTRY) --version
 QUALITY_INTERROGATE_FLAGS      ?=
 QUALITY_SELF_MAKE              ?= $(SELF_MAKE)
+QUALITY_MARKER_HELPER          := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/quality/marker.py
 
 PYTHON      ?= $(shell command -v python3 || command -v python)
 VULTURE     ?= $(VENV_PYTHON) -m vulture
@@ -61,6 +62,7 @@ endef
 .PHONY: quality interrogate-report docs-links quality-clean
 
 quality:
+	@$(PYTHON) "$(QUALITY_MARKER_HELPER)" begin "$(QUALITY_OK_MARKER)"
 	@echo "→ Running quality checks..."
 	@mkdir -p "$(QUALITY_ARTIFACTS_DIR)" "$(QUALITY_MYPY_CACHE_DIR)"
 	$(call run_make_targets,$(QUALITY_PRE_TARGETS),$(QUALITY_SELF_MAKE))
@@ -105,8 +107,8 @@ quality:
 	  mkdir -p "$(QUALITY_MKDOCS_SITE_DIR)" "$(QUALITY_MKDOCS_CACHE_DIR)"; \
 	  XDG_CACHE_HOME="$(QUALITY_MKDOCS_CACHE_DIR)" PYTHONPYCACHEPREFIX="$(QUALITY_MKDOCS_PYCACHE_DIR)" "$(QUALITY_MKDOCS_PYTHON)" -m mkdocs build $(QUALITY_MKDOCS_BUILD_FLAGS); \
 	fi
+	@$(PYTHON) "$(QUALITY_MARKER_HELPER)" complete "$(QUALITY_OK_MARKER)"
 	@echo "✔ Quality checks passed"
-	@printf "OK\n" >"$(QUALITY_OK_MARKER)"
 
 interrogate-report:
 	$(call run_interrogate_report)
