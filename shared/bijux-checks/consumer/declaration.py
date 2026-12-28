@@ -12,7 +12,7 @@ import tomllib
 from . import ConsumerError
 
 DECLARATION = 'bijux-std.json'
-SCHEMAS = (1, 2)
+SCHEMAS = (1, 2, 3)
 SOURCE_URL = 'https://github.com/bijux/bijux-std.git'
 CAPABILITIES = ('common', 'docs', 'python', 'rust', 'node', 'gitlab')
 PIN = '.github/standards/bijux-std.sha'
@@ -67,7 +67,25 @@ def runtime():
 def validate(value) -> dict:
     runtime()
     if not isinstance(value, dict) or type(value.get('schema')) is not int or value['schema'] not in SCHEMAS:
-        raise ConsumerError('unsupported consumer schema; supported schemas are 1 (capabilities) and 2 (components)')
+        raise ConsumerError('unsupported consumer schema; supported schemas are 1 (capabilities), 2 (components) and 3 (explicit runtime)')
+    if value['schema'] == 3:
+        if set(value) != {'schema', 'selection', 'runtimes'}:
+            raise ConsumerError('runtime declaration requires exactly schema, selection and runtimes')
+        selected = value['selection']
+        if not isinstance(selected, dict) or selected.get('schema') not in (1, 2):
+            raise ConsumerError('runtime selection requires a capability or component declaration')
+        validate(selected)
+        from .runtime.contracts import reference
+        runtimes = value['runtimes']
+        if (not isinstance(runtimes, dict) or 'standards' not in runtimes
+                or not set(runtimes) <= {'standards', 'governance-read-only'}):
+            raise ConsumerError('runtime declaration requires standards and permits only governance-read-only additionally')
+        for profile, runtime_reference in runtimes.items():
+            if reference(runtime_reference)['profile'] != profile:
+                raise ConsumerError('runtime mapping and profile disagree')
+        if runtimes['standards']['source_revision'] != selected['source']['revision']:
+            raise ConsumerError('runtime image and standards source pin disagree')
+        return value
     selected_key = 'capabilities' if value['schema'] == 1 else 'components'
     if set(value) != {'schema', 'source', selected_key}:
         raise ConsumerError('bijux-std.json requires exactly schema, source and ' + selected_key)
@@ -89,7 +107,12 @@ def validate(value) -> dict:
     return value
 
 
+def selection(value: dict) -> dict:
+    return value['selection'] if value['schema'] == 3 else value
+
+
 def conflicts(root: Path, value: dict, *, effective_components=()):
+    value = selection(value)
     for other in ('bijux-std.toml', '.bijux/standards.json'):
         if (root / other).exists() or (root / other).is_symlink():
             raise ConsumerError(f'conflicting declaration: {other}; use only {DECLARATION}')

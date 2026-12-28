@@ -12,14 +12,14 @@ from . import ConsumerError
 from .declaration import CAPABILITIES, SOURCE_URL, physical, regular
 
 
-def git(root: Path, *arguments: str) -> bytes:
+def git(root: Path, *arguments: str, input=None) -> bytes:
     environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
     environment.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
                        GIT_TERMINAL_PROMPT='0', GIT_NO_REPLACE_OBJECTS='1', GIT_OPTIONAL_LOCKS='0')
-    command = ['git', '-c', 'core.hooksPath=' + os.devnull, '-c', 'core.fsmonitor=false',
+    command = ['git', '-c', 'safe.directory=' + str(root), '-c', 'core.hooksPath=' + os.devnull, '-c', 'core.fsmonitor=false',
                '-c', 'protocol.ext.allow=never', '-c', 'protocol.file.allow=never', '-C', str(root), *arguments]
     try:
-        result = subprocess.run(command, env=environment, capture_output=True, timeout=180)
+        result = subprocess.run(command, env=environment, input=input, capture_output=True, timeout=180)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ConsumerError('Git is unavailable or exceeded the source operation deadline') from error
     if result.returncode:
@@ -30,6 +30,43 @@ def git(root: Path, *arguments: str) -> bytes:
 
 def cache_path(root: Path, revision: str) -> Path:
     return root / 'artifacts/bijux-std/sources' / revision
+
+
+def lookup(root: Path, revision: str, embedded: Path | None = None) -> Path:
+    if embedded is not None and git(embedded, 'rev-parse', 'HEAD').decode().strip() == revision:
+        verify_identity(embedded, revision)
+        return embedded
+    return cache_path(root, revision)
+
+
+def install_pack(root: Path, revision: str, body: bytes) -> Path:
+    """Import Git objects, never image-supplied hooks, configuration or filesystem paths."""
+    target = cache_path(root, revision)
+    if target.exists() or target.is_symlink():
+        verify_identity(target, revision)
+        return target
+    parent = target.parent
+    for member in (parent, *parent.parents):
+        if member == root.parent:
+            break
+        if member.is_symlink() or (member.exists() and not member.is_dir()):
+            raise ConsumerError('source cache path must contain only regular directories')
+    parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix='source-', dir=parent))
+    try:
+        git(stage, 'init', '--quiet', '--object-format=sha1')
+        git(stage, 'remote', 'add', 'origin', SOURCE_URL)
+        git(stage, 'index-pack', '--stdin', input=body)
+        (stage / '.git/shallow').write_text(revision + '\n')
+        git(stage, 'update-ref', 'HEAD', revision)
+        git(stage, 'reset', '--quiet', '--hard', revision)
+        git(stage, 'sparse-checkout', 'set', '--no-cone', '/shared/', '/LICENSE', '/NOTICE')
+        verify_identity(stage, revision)
+        stage.rename(target)
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage)
+    return target
 
 
 def verify_identity(source: Path, revision: str):
@@ -173,6 +210,8 @@ def package_payload(source: Path, revision: str, directories: list[str], *, expe
 
 def project(checkout: Path, value: dict) -> tuple[dict, list]:
     """Retain broad capability semantics; component mode has no implicit common bundle."""
+    from .declaration import selection
+    value = selection(value)
     revision = value['source']['revision']
     if value['schema'] == 1:
         return payload(checkout, revision, value['capabilities'])

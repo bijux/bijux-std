@@ -16,7 +16,7 @@ class CliTests(ConsumerFixture):
         status, result = self.call('version')
         self.assertEqual(status, 0)
         self.assertEqual(result['version'], '0.1.0')
-        self.assertEqual(result['interface']['consumer_schemas'], [1, 2])
+        self.assertEqual(result['interface']['consumer_schemas'], [1, 2, 3])
         self.assertIn('version', result['interface']['commands'])
         self.assertIn('update', result['interface']['commands'])
         self.assertEqual(len(result['content_sha256']), 64)

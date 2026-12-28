@@ -50,12 +50,12 @@ def observe(root: Path, relative: str) -> dict | None:
 
 
 def receipt(value: dict, files: dict, effective: list) -> dict:
-    effective_key = 'effective_capabilities' if value['schema'] == 1 else 'effective_components'
+    effective_key = 'effective_capabilities' if declaration.selection(value)['schema'] == 1 else 'effective_components'
     return {'schema': value['schema'], 'declaration': value, effective_key: effective,
             'files': {path: describe(*data) for path, data in sorted(files.items())}}
 
 
-def previous(root: Path) -> dict | None:
+def previous(root: Path, *, embedded=None) -> dict | None:
     path = target(root, LEDGER)
     if not path.exists():
         return None
@@ -66,11 +66,11 @@ def previous(root: Path) -> dict | None:
         value = declaration.validate(record['declaration'])
     except ConsumerError as error:
         raise ConsumerError('managed receipt has an invalid prior consumer declaration') from error
-    effective_key = 'effective_capabilities' if value['schema'] == 1 else 'effective_components'
+    effective_key = 'effective_capabilities' if declaration.selection(value)['schema'] == 1 else 'effective_components'
     if (set(record) != {'schema', 'declaration', effective_key, 'files'}
             or type(record['schema']) is not int or record['schema'] != value['schema']):
         raise ConsumerError('unsupported managed receipt; no existing ownership was inferred')
-    old_source = source.cache_path(root, value['source']['revision'])
+    old_source = source.lookup(root, declaration.selection(value)['source']['revision'], embedded)
     if not old_source.is_dir():
         raise ConsumerError('prior verified source is required to establish ownership and rollback; retain its cache')
     files, effective = source.project(old_source, value)
@@ -86,11 +86,11 @@ def staged(root: Path) -> set[str]:
     return {row.decode() for row in rows.split(b'\0') if row}
 
 
-def plan(root: Path, value: dict, files: dict, effective: list) -> tuple[dict, dict]:
+def plan(root: Path, value: dict, files: dict, effective: list, *, embedded=None) -> tuple[dict, dict]:
     journal = root / 'artifacts/bijux-std/transactions/active'
     if journal.exists() or journal.is_symlink():
         raise ConsumerError('an interrupted update requires explicit recover before checking or planning')
-    old = previous(root)
+    old = previous(root, embedded=embedded)
     owned = old['files'] if old else {}
     desired = receipt(value, files, effective)
     payload = {**files, LEDGER: (canonical(desired), False)}
@@ -120,10 +120,13 @@ def plan(root: Path, value: dict, files: dict, effective: list) -> tuple[dict, d
                             'before': actual, 'after': expected_new})
     if staged(root) & {change['path'] for change in changes}:
         conflicts.append({'path': '.bijux', 'reason': 'planned changes overlap staged work; preserve or commit it before updating'})
-    selected_key = 'capabilities' if value['schema'] == 1 else 'components'
-    effective_key = 'effective_capabilities' if value['schema'] == 1 else 'effective_components'
-    record = {'schema': value['schema'], 'source': value['source'], selected_key: value[selected_key],
+    selected = declaration.selection(value)
+    selected_key = 'capabilities' if selected['schema'] == 1 else 'components'
+    effective_key = 'effective_capabilities' if selected['schema'] == 1 else 'effective_components'
+    record = {'schema': value['schema'], 'source': selected['source'], selected_key: selected[selected_key],
               effective_key: effective, 'owned_paths': sorted(files),
               'changes': changes, 'conflicts': conflicts, 'status': 'blocked' if conflicts else 'drift' if changes else 'matched'}
+    if value['schema'] == 3:
+        record['runtimes'] = value['runtimes']
     record['plan_sha256'] = digest(canonical(record))
     return record, payload

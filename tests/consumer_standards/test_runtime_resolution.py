@@ -118,5 +118,5 @@ class RuntimeResolutionTests(unittest.TestCase):
 
     def test_source_catalogue_does_not_claim_any_existing_release(self):
         import json
-        value = json.loads((ROOT / 'images/standards/releases.json').read_text())
+        value = json.loads((ROOT / 'shared/bijux-checks/consumer/runtime/releases.json').read_text())
         self.assertEqual(contracts.catalogue(value), {'schema_version': 1, 'releases': []})

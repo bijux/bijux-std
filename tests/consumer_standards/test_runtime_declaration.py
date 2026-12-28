@@ -1,0 +1,123 @@
+"""The image selection and the old SHA contract have one reviewed ownership plan."""
+import copy
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+from .fixtures import ConsumerFixture
+from . import test_cli
+from .test_runtime_resolution import release
+from consumer import ConsumerError, cli, declaration, ownership, source
+from consumer.runtime import engine, resolver
+
+
+class RuntimeDeclarationTests(ConsumerFixture):
+    call = test_cli.CliTests.call
+
+    def setUp(self):
+        super().setUp()
+        self.row = release(state='local-candidate')
+        self.row['reference']['source_revision'] = self.revision
+        self.row['producer']['source_revision'] = self.revision
+        self.catalogue = self.base / 'candidate.json'
+        self.catalogue.write_text(json.dumps({'schema_version': 1, 'releases': [self.row]}))
+        self.image_value = {'schema': 3, 'selection': self.value,
+                            'runtimes': {'standards': self.row['reference']}}
+
+    def test_one_declaration_resolves_from_all_product_roots_without_writes_or_engine(self):
+        self.write_declaration(self.image_value)
+        for filename, body in [('pyproject.toml', '[project]\nname="arbitrary"\n'),
+                               ('Cargo.toml', '[workspace]\nmembers=[]\n'),
+                               ('package.json', '{"name":"arbitrary"}')]:
+            (self.root / filename).write_text(body)
+        before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        status, result = self.call('resolve', '--candidate-catalogue', str(self.catalogue))
+        self.assertEqual(status, 0)
+        self.assertFalse(result['execution_authorized'])
+        self.assertEqual(result['reference']['source_revision'], self.revision)
+        self.assertEqual({p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}, before)
+        self.assertFalse((self.root / 'artifacts').exists())
+
+    def test_independent_governance_revision_is_read_only_and_never_compared_to_std_pin(self):
+        row = release('governance-read-only', state='local-candidate')
+        value = copy.deepcopy(self.image_value)
+        value['runtimes']['governance-read-only'] = row['reference']
+        self.write_declaration(value)
+        self.catalogue.write_text(json.dumps({'schema_version': 1, 'releases': [self.row, row]}))
+        self.assertEqual(self.call('resolve', '--profile', 'governance-read-only', '--operation', 'compare',
+                                   '--candidate-catalogue', str(self.catalogue))[0], 0)
+        self.assertEqual(self.call('resolve', '--profile', 'governance-read-only', '--operation', 'update',
+                                   '--candidate-catalogue', str(self.catalogue))[0], 2)
+
+    def test_mismatched_image_and_compatibility_pin_refuse_before_any_engine_or_mutation(self):
+        value = copy.deepcopy(self.image_value)
+        value['runtimes']['standards']['source_revision'] = '0' * 40
+        with self.assertRaisesRegex(ConsumerError, 'pin disagree'):
+            declaration.validate(value)
+        self.write_declaration(self.image_value)
+        path = self.root / declaration.PIN; path.parent.mkdir(parents=True)
+        path.write_text('0' * 40 + '\n')
+        self.assertEqual(self.call('resolve', '--candidate-catalogue', str(self.catalogue))[0], 2)
+        self.assertFalse((self.root / 'artifacts').exists())
+
+    def test_unavailable_engine_never_falls_back_to_materialized_host_source(self):
+        self.write_declaration(self.image_value)
+        cache = source.cache_path(self.root, self.revision); cache.parent.mkdir(parents=True)
+        self.source.rename(cache)
+        for command in ('check', 'plan', 'discover'):
+            status, result = self.call('--candidate-catalogue', str(self.catalogue),
+                                       '--engine', '/nonexistent/bijux-container-engine', command)
+            self.assertEqual(status, 2)
+            self.assertIn('engine is unavailable', result['error'])
+        self.assertFalse((self.root / '.bijux').exists())
+
+    def test_runtime_only_change_invalidates_reviewed_plan_and_prior_receipt_is_reconstructible(self):
+        self.write_declaration(self.image_value)
+        before, files = cli.prepare(self.root, embedded=self.source)
+        desired = ownership.receipt(self.image_value, *source.project(self.source, self.image_value))
+        self.assertEqual(desired['schema'], 3)
+        changed = copy.deepcopy(self.image_value)
+        changed['runtimes']['standards']['image'] = 'ghcr.io/bijux/bijux-std@sha256:' + '2' * 64
+        self.write_declaration(changed)
+        after = cli.prepare(self.root, embedded=self.source)[0]
+        self.assertNotEqual(before['plan_sha256'], after['plan_sha256'])
+        self.assertEqual(before['owned_paths'], after['owned_paths'])
+
+    def test_genuine_source_pack_import_uses_host_configuration_and_offline_identity(self):
+        objects = source.git(self.source, 'rev-list', '--objects', '--no-object-names', self.revision + '^{tree}')
+        body = source.git(self.source, 'pack-objects', '--stdout', input=objects + (self.revision + '\n').encode())
+        cache = source.install_pack(self.root, self.revision, body)
+        source.verify_identity(cache, self.revision)
+        self.assertEqual(source.project(cache, self.value), source.project(self.source, self.value))
+        self.assertEqual(source.install_pack(self.root, self.revision, body), cache)
+        self.assertFalse((cache / '.git/hooks').is_symlink())
+
+    def test_physical_platform_config_entrypoint_and_source_are_checked_before_run(self):
+        resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
+                                    command='check', allow_candidate=True)
+        image = {'Id': resolved['configuration_digest'], 'Os': 'linux', 'Architecture': 'amd64',
+                 'Config': {'User': '65532:65532', 'Entrypoint': engine.ENTRYPOINT,
+                            'Labels': {'org.opencontainers.image.revision': self.revision,
+                                       'org.opencontainers.image.version': '0.1.0', 'io.bijux.interface': '1'}}}
+        for corrupt in (lambda row: row.update(Architecture='arm64'),
+                        lambda row: row['Config'].update(User='0'),
+                        lambda row: row['Config'].update(Entrypoint=['sh']),
+                        lambda row: row['Config']['Labels'].update({'org.opencontainers.image.revision': '0' * 40})):
+            wrong = copy.deepcopy(image); corrupt(wrong)
+            with patch.object(engine, 'invoke', return_value=(json.dumps([wrong]).encode(), 0)) as invoke:
+                with self.assertRaisesRegex(ConsumerError, 'physical image'):
+                    engine.run('docker', self.root, resolved, 'check')
+                self.assertEqual(invoke.call_count, 1)
+
+    def test_actual_run_transport_has_no_container_writes_network_or_credentials(self):
+        resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
+                                    command='check', allow_candidate=True)
+        with patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
+                patch.object(engine, 'invoke', return_value=(b'{"status":"matched"}', 0)) as invoke:
+            self.assertEqual(engine.run('docker', self.root, resolved, 'check')[1], 0)
+            arguments = invoke.call_args.args[1]
+            for flag in ('--network=none', '--read-only', '--cap-drop=ALL', '--pull=never', '--user=65532:65532'):
+                self.assertIn(flag, arguments)
+            self.assertTrue(all('readonly' in arguments[index + 1] for index, flag in enumerate(arguments) if flag == '--mount'))
+            self.assertNotIn('--env', arguments)
+            self.assertNotIn('update', arguments)
