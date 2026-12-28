@@ -2,6 +2,14 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#434](https://github.com/bijux/bijux-std/pull/434) — immutable offline consumer images
+
+- Add an explicit image declaration and shared local/CI resolver that verify reviewed producer, source, platform and complete OCI identities before execution; retain SHA consumers and independent documentation/policy pins.
+- Package a committed-source Python/Git CLI with locked offline runtime inputs, unprivileged read-only execution and genuine sparse Git source; keep browser/test installations and publication authority separate.
+- Verify isolated owned-file proposals before the existing reviewed host transaction, writer exclusion and interruption recovery; preserve edits, collisions and prior versions.
+- Qualify real local candidate roots, linked worktrees, source archives, previous-version migration and container cleanup, with native ARM64 and explicitly emulated AMD64 evidence and bounded cost observations.
+- Keep image mode optional and the release catalogue empty; local candidate scans and functional checks do not establish registry publication, native AMD64, deployment or a zero-CVE guarantee.
+
 ### [#432](https://github.com/bijux/bijux-std/pull/432) — GitHub-only validation bootstrap
 
 - Disable active GitLab CI includes and require exact, explicit historical source replay while preserving archived projects, runtime locks and archive adapters.
