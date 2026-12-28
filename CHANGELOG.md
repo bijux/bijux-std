@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#410](https://github.com/bijux/bijux-std/pull/410) — Registration-free standards consumers
+
+- Add one versioned consumer declaration and public exact-source bootstrap for Rust, Python, Node and manifest-less roots without an upstream roster entry.
+- Provide read-only discovery, check and plan commands plus reviewed updates, verified offline caches and explicit interrupted-update recovery.
+- Preserve registered SHA interfaces and independent pins; refuse ownership collisions, edited managed files, aliases and stale plans without staging or committing consumer work.
+- Qualify arbitrary local Rust and manifest-less fixtures on macOS ARM64; standalone public outside-owner acceptance remains unverified and does not follow from these fixtures.
+
 ### [#408](https://github.com/bijux/bijux-std/pull/408) — Effective native gate membership
 
 - Derive optional gate plans and terminal reports from existing Make graphs, package catalogs and native nextest/pytest inventories, retaining exclusions and incomplete work.
