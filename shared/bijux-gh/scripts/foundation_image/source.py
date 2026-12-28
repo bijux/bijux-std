@@ -36,7 +36,7 @@ def captured(path):
     return body, identity(after)
 
 
-def load_api(shared_root):
+def load_api(shared_root, *, expected_source_files):
     """The caller first verifies this shared root against its accepted Std pin.
 
     This factory records byte identity; it does not infer accepted-main membership,
@@ -52,6 +52,9 @@ def load_api(shared_root):
             body, state = captured(root / relative)
             sources[relative] = body;states[relative] = state
     hashes = {name: hashlib.sha256(body).hexdigest() for name, body in sorted(sources.items())}
+    require(isinstance(expected_source_files, dict) and expected_source_files == hashes
+            and all(isinstance(key, str) and isinstance(value, str) for key, value in expected_source_files.items()),
+            'captured image API source differs from independently accepted source files')
     fingerprint = hashlib.sha256(''.join(digest + '  ' + name + '\n' for name, digest in hashes.items()).encode()).hexdigest()
     prefix = 'bijux_foundation_' + fingerprint[:16] + '_' + uuid.uuid4().hex
     registered = []

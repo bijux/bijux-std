@@ -1,4 +1,5 @@
 """Accepted-source loading does not depend on caller Python module state."""
+import hashlib
 import importlib.util
 import shutil
 import sys
@@ -14,11 +15,17 @@ spec=importlib.util.spec_from_file_location('image_source_factory',PATH)
 SOURCE=importlib.util.module_from_spec(spec);spec.loader.exec_module(SOURCE)
 
 
+def expected(root):
+    return {folder+'/'+name:hashlib.sha256((root/folder/name).read_bytes()).hexdigest()
+            for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py'))]
+            for name in members}
+
+
 class ImageSourceTests(unittest.TestCase):
     def test_explicit_source_api_preserves_path_and_ambient_consumer_modules(self):
         before=list(sys.path);sentinel=ModuleType('consumer');sentinel.invalid=True
         with patch.dict(sys.modules,{'consumer':sentinel,'consumer.runtime':sentinel,'consumer.runtime.contracts':sentinel}):
-            first=SOURCE.load_api(ROOT/'shared');second=SOURCE.load_api(ROOT/'shared')
+            first=SOURCE.load_api(ROOT/'shared',expected_source_files=expected(ROOT/'shared'));second=SOURCE.load_api(ROOT/'shared',expected_source_files=expected(ROOT/'shared'))
             self.assertEqual(first.contracts.profile('bijux/bijux-std')['repository_id'],1212849789)
             self.assertEqual(second.contracts.profile('bijux/bijux-iac')['repository_id'],1223469411)
             self.assertIs(sys.modules['consumer'],sentinel)
@@ -34,10 +41,10 @@ class ImageSourceTests(unittest.TestCase):
             for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py'))]:
                 for file in members:
                     target=root/folder/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/folder/file,target)
-            first=SOURCE.load_api(root)
+            first=SOURCE.load_api(root,expected_source_files=expected(root))
             path=root/'bijux-gh/scripts/foundation_image/contracts.py'
             path.write_text(path.read_text()+'\nSOURCE_MARKER="distinct owned fixture"\n')
-            second=SOURCE.load_api(root)
+            second=SOURCE.load_api(root,expected_source_files=expected(root))
             self.assertFalse(hasattr(first.contracts,'SOURCE_MARKER'))
             self.assertEqual(second.contracts.SOURCE_MARKER,'distinct owned fixture')
             self.assertNotEqual(first.source_sha256,second.source_sha256)
@@ -48,7 +55,7 @@ class ImageSourceTests(unittest.TestCase):
         owner=ROOT/'artifacts/tests/foundation-image-source';owner.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=owner) as name:
             root=Path(name)
-            with self.assertRaises(OSError):SOURCE.load_api(root)
+            with self.assertRaises(OSError):SOURCE.load_api(root,expected_source_files=expected(root))
             path=root/'body.py';path.write_text('ordinary=1\n');other=root/'linked.py';other.hardlink_to(path)
             with self.assertRaisesRegex(ValueError,'single-link'):SOURCE.captured(path)
 
@@ -61,5 +68,16 @@ class ImageSourceTests(unittest.TestCase):
                 return body,(*state[:-1],state[-1]+1)
             return body,state
         with patch.object(SOURCE,'captured',side_effect=changed),self.assertRaisesRegex(ValueError,'changed before closure'):
-            SOURCE.load_api(ROOT/'shared')
+            SOURCE.load_api(ROOT/'shared',expected_source_files=expected(ROOT/'shared'))
+        self.assertFalse(any(x.startswith('bijux_foundation_') for x in set(sys.modules)-before))
+
+    def test_changed_source_after_independent_check_refuses_before_any_module_execution(self):
+        original=SOURCE.captured;wanted=expected(ROOT/'shared');before=set(sys.modules)
+        def changed(path):
+            body,state=original(path)
+            if str(path).endswith('/foundation_image/__init__.py'):
+                body+=b'\nraise AssertionError("unverified module must not execute")\n'
+            return body,state
+        with patch.object(SOURCE,'captured',side_effect=changed),self.assertRaisesRegex(ValueError,'independently accepted'):
+            SOURCE.load_api(ROOT/'shared',expected_source_files=wanted)
         self.assertFalse(any(x.startswith('bijux_foundation_') for x in set(sys.modules)-before))

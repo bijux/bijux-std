@@ -36,12 +36,15 @@ shared_root = Path(VERIFIED_SHARED_ROOT)
 loader = shared_root / "bijux-gh/scripts/foundation_image/source.py"
 namespace = {"__file__": str(loader), "__name__": "bijux_foundation_source"}
 exec(compile(loader.read_bytes(), str(loader), "exec"), namespace)
-api = namespace["load_api"](shared_root)
+api = namespace["load_api"](shared_root, expected_source_files=VERIFIED_SOURCE_FILE_HASHES)
 normalized = api.contracts.inputs(dispatch_inputs, repository, repository_id=repository_id)
 ```
 
 `load_api` returns API schema 1, `contracts`, `oci`, a captured-byte SHA256 and a
-per-file source hash census. The captured-byte SHA256 is not a Git commit or
+per-file source hash census. The mandatory `expected_source_files` is the exact
+finite relative-path/SHA256 map independently derived from accepted Git objects;
+the factory compares it before executing any captured module. A post-return hash
+comparison alone cannot authorize execution. The captured-byte SHA256 is not a Git commit or
 provider approval. Consumer dependencies are a finite four-module closure loaded
 under a private source namespace, preserving caller module/path state and other
 loaded source versions. The factory refuses aliases, multiple links, oversized or
