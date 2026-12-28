@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#429](https://github.com/bijux/bijux-std/pull/429) — independent standards component selection
+
+- Select versioned components and explicit dependencies through the existing consumer-owned declaration, with exact source and ownership verification.
+- Preserve reviewed plans, collision and staged-work refusal, durable interruption recovery and reversible broad-capability compatibility.
+- Qualify real isolated Rust Make formatting and inert GitHub library selection without changing registered consumers, workflows or provider authority.
+
 ### [#427](https://github.com/bijux/bijux-std/pull/427) — bounded discovery and retained evidence
 
 - Bind partition assignments, workflow fan-out and collection to one physical layout snapshot and reconcile independent coverage in one pass.
