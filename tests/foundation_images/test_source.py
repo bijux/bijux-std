@@ -17,7 +17,7 @@ SOURCE=importlib.util.module_from_spec(spec);spec.loader.exec_module(SOURCE)
 
 def expected(root):
     return {folder+'/'+name:hashlib.sha256((root/folder/name).read_bytes()).hexdigest()
-            for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py'))]
+            for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES))]
             for name in members}
 
 
@@ -32,13 +32,13 @@ class ImageSourceTests(unittest.TestCase):
         self.assertEqual(sys.path,before);self.assertEqual(first.source_files,second.source_files)
         self.assertEqual(first.source_sha256,second.source_sha256)
         self.assertNotEqual(first.module_prefix,second.module_prefix)
-        self.assertEqual(set(first.source_files),{'bijux-checks/consumer/'+p for p in SOURCE.CONSUMER_MODULES}|{'bijux-gh/scripts/foundation_image/'+p for p in (*SOURCE.API_MODULES,'source.py')})
+        self.assertEqual(set(first.source_files),{'bijux-checks/consumer/'+p for p in SOURCE.CONSUMER_MODULES}|{'bijux-gh/scripts/foundation_image/'+p for p in (*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES)})
 
     def test_captured_byte_definitions_are_independent_of_another_loaded_source(self):
         owner=ROOT/'artifacts/tests/foundation-image-source';owner.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=owner) as name:
             root=Path(name)
-            for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py'))]:
+            for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES))]:
                 for file in members:
                     target=root/folder/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/folder/file,target)
             first=SOURCE.load_api(root,expected_source_files=expected(root))

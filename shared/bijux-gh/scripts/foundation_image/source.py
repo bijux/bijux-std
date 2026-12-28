@@ -11,7 +11,8 @@ from types import ModuleType, SimpleNamespace
 import uuid
 
 CONSUMER_MODULES = ('__init__.py', 'declaration.py', 'runtime/__init__.py', 'runtime/contracts.py')
-API_MODULES = ('__init__.py', 'oci.py', 'contracts.py', 'evidence.py', 'mapping.py')
+API_MODULES = ('__init__.py', 'oci.py', 'contracts.py', 'evidence.py', 'mapping.py', 'trust.py')
+RESOURCE_FILES = ('trust/root.jsonl',)
 MAX_SOURCE_BYTES = 1024 * 1024
 
 
@@ -46,7 +47,7 @@ def load_api(shared_root, *, expected_source_files):
     require(root.is_dir(), 'accepted shared source root is unavailable')
     sources = {};states = {}
     for folder, members in (('bijux-checks/consumer', CONSUMER_MODULES),
-                            ('bijux-gh/scripts/foundation_image', (*API_MODULES, 'source.py'))):
+                            ('bijux-gh/scripts/foundation_image', (*API_MODULES, 'source.py', *RESOURCE_FILES))):
         for name in members:
             relative = folder + '/' + name
             body, state = captured(root / relative)
@@ -95,10 +96,11 @@ def load_api(shared_root, *, expected_source_files):
         contracts = execute(prefix + '.contracts', 'bijux-gh/scripts/foundation_image/contracts.py', importer=local_import)
         evidence = execute(prefix + '.evidence', 'bijux-gh/scripts/foundation_image/evidence.py', importer=local_import)
         mapping = execute(prefix + '.mapping', 'bijux-gh/scripts/foundation_image/mapping.py', importer=local_import)
+        trust = execute(prefix + '.trust', 'bijux-gh/scripts/foundation_image/trust.py', importer=local_import)
         for relative, expected in states.items():
             _, observed = captured(root / relative)
             require(observed == expected, 'image API source changed before closure completion')
-        return SimpleNamespace(api_schema_version=1, contracts=contracts, oci=oci, evidence=evidence, mapping=mapping, source_sha256=fingerprint,
+        return SimpleNamespace(api_schema_version=1, contracts=contracts, oci=oci, evidence=evidence, mapping=mapping, trust=trust, source_sha256=fingerprint,
                                source_files=dict(hashes), module_prefix=prefix)
     except BaseException:
         for name in reversed(registered):
