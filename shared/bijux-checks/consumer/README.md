@@ -129,7 +129,11 @@ Update never fetches, stages, commits or changes branches. It re-observes source
 declaration and managed files before applying. Stale plans, conflicts, staged
 paths that would change, modified files, unowned collisions and aliases refuse.
 Unrelated staged, unstaged and untracked work remains intact. An already installed
-desired state returns `unchanged`, including with its original reviewed digest.
+desired state returns `unchanged`, including with its original reviewed digest,
+only after acquiring the writer lock, refusing an active transaction and
+re-observing the installed state. A concurrent writer or unfinished journal
+cannot be reported as a settled no-op. Clean check and plan remain read-only
+and do not acquire a writer lock or create transaction storage.
 
 Exit codes: `0` for valid discovery/materialization/plan, matched check, successful
 update/recovery; `1` for check drift; `2` for unavailable/invalid inputs, conflicts
@@ -150,7 +154,8 @@ replacement. Each file replacement is atomic; the full population is not one
 filesystem operation. Use the same local filesystem for consumer/cache, without
 another writer or concurrent directory rename. Caught application errors restore
 original bytes and permission bits. Abrupt interruption leaves an active journal;
-check/plan/update refuse until explicit offline recovery:
+check/plan/update refuse until explicit offline recovery, including when all
+desired files were replaced before the journal could be retired:
 
 ```sh
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . recover
