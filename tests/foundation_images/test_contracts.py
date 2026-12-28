@@ -63,3 +63,14 @@ class FoundationImageContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):contracts.artifact_names(run,attempt)
         for name in ('../outside','/etc/passwd','a\\b','a/../b','a\nb'):
             with self.assertRaises(ValueError):contracts.relative_file(name)
+
+    def test_history_identity_has_one_exact_owning_dispatch_serialization(self):
+        for raw in (candidate(),promotion()):
+            request=contracts.inputs(raw,'bijux/bijux-std')
+            identity=contracts.request_identity(request)
+            self.assertEqual(identity['repository'],'bijux-std')
+            self.assertEqual(identity['workflow'],contracts.WORKFLOW)
+            self.assertEqual(contracts.inputs(identity['inputs'],'bijux/bijux-std'),request)
+            self.assertEqual(len(contracts.request_sha256(request)),64)
+            changed=copy.deepcopy(request);changed['owner_id']=True
+            with self.assertRaises(ValueError):contracts.request_identity(changed)

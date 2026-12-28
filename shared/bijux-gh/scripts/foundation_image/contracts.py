@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 from pathlib import PurePosixPath
@@ -130,3 +131,27 @@ def relative_file(value):
     require(not path.is_absolute() and path.as_posix() == value and all(p not in ('.', '..') for p in path.parts),
             'image evidence path is outside its own artifact')
     return value
+
+
+def request_identity(request):
+    """Exact shared dispatch identity; history reduction does not authenticate it."""
+    require(isinstance(request, dict), 'image request requires normalized owning inputs')
+    raw = {name: '' for name in FIELDS}
+    raw.update(operation=request.get('operation'), accepted_commit=request.get('source_revision'),
+               release_tag=request.get('release_tag'))
+    if request.get('operation') == 'promote':
+        raw.update(candidate_run=str(request.get('candidate_run')), candidate_attempt=str(request.get('candidate_attempt')),
+                   image_digest=request.get('image_digest'),
+                   platform_manifests_json=json.dumps(request.get('platform_manifests'), sort_keys=True, separators=(',', ':')),
+                   candidate_evidence_sha256=request.get('candidate_evidence_sha256'))
+    normalized = inputs(raw, request.get('repository'), repository_id=request.get('repository_id'))
+    require(json.dumps(normalized, sort_keys=True, separators=(',', ':'), allow_nan=False)
+            == json.dumps(request, sort_keys=True, separators=(',', ':'), allow_nan=False),
+            'image request differs from its normalized owning dispatch inputs')
+    return {'schema_version': 1, 'repository': request['repository'].split('/')[1],
+            'workflow': WORKFLOW, 'inputs': raw, 'subject': normalized}
+
+
+def request_sha256(request):
+    return hashlib.sha256(json.dumps(request_identity(request), sort_keys=True, separators=(',', ':'),
+                                    allow_nan=False).encode()).hexdigest()

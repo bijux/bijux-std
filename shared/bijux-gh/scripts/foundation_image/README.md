@@ -40,7 +40,7 @@ api = namespace["load_api"](shared_root, expected_source_files=VERIFIED_SOURCE_F
 normalized = api.contracts.inputs(dispatch_inputs, repository, repository_id=repository_id)
 ```
 
-`load_api` returns API schema 1, `contracts`, `oci`, a captured-byte SHA256 and a
+`load_api` returns API schema 1, `contracts`, `oci`, `evidence`, a captured-byte SHA256 and a
 per-file source hash census. The mandatory `expected_source_files` is the exact
 finite relative-path/SHA256 map independently derived from accepted Git objects;
 the factory compares it before executing any captured module. A post-return hash
@@ -56,3 +56,29 @@ The source CLI/context adapters are profile-owned. Std uses its explicit Python
 script interface. IaC source modules use `-E -s -B -m` from the verified checkout:
 `-I -m` is reserved for its installed image package because isolated Python removes
 the source working directory. Neither adapter learns trust from candidate data.
+
+## Candidate evidence
+
+`evidence.create` assembles schema 1 `foundation-executable-image` evidence from
+actual retained context, whole OCI graph, whole-platform executable/source-parity
+qualification, source version, SBOM and provenance bytes. `evidence.candidate`
+requires the independently normalized request, independently authenticated producer
+and exact retained artifact bytes. Descriptor paths, media types, byte sizes and
+hashes are exact. Producer claims must bind the accepted main commit, owning
+workflow, actual run/attempt and Actions App 15368; the JSON cannot authenticate
+itself. Promotion additionally binds the semantic candidate JSON hash and both
+platform manifests. Partial qualification or archive media cannot satisfy it.
+
+The custom provenance predicate is
+`https://bijux.github.io/attestations/foundation-image/v1`; it binds the executable
+OCI subject to its source, producer and context hash. Producing that statement is
+separate from verifying its maintained signature and provider/source closure.
+SBOM syntax and root project licence qualification do not assert third-party
+licence compliance or absence of vulnerabilities.
+
+The old ORAS default and executable profiles share `ghcr.io/<repository>`.
+Version ownership therefore covers that whole package/tag across media types.
+An unresolved archive claim, partial copy or unknown prior image publisher blocks
+promotion; a workflow rename never clears history. Product ORAS paths and media
+remain unchanged. No mutable `latest` alias, deletion of old supported digests or
+candidate-derived publication approval is part of this capability.
