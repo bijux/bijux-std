@@ -101,42 +101,21 @@ def admission(root,shared_root,environment,output):
     run=environment.get('GITHUB_RUN_ID','');attempt=environment.get('GITHUB_RUN_ATTEMPT','')
     require(re.fullmatch(r'[1-9][0-9]*',run) and re.fullmatch(r'[1-9][0-9]*',attempt),
             'actual publisher run or attempt is unavailable')
-    command=[sys.executable,'-E','-s','-B','-m','scripts.publication.github.claims',
-             '--controller-revision',revision,'--publisher-run',run,'--publisher-attempt',attempt,
-             '--standard-source',str(standard_source),'--request-json',str(path),
-             '--artifacts',str(output/'claim-verification'),'--gh',tools['gh'],
-             '--trusted-root',str(tools['trusted_root']),
-             '--purpose','copy' if stage=='promotion' else 'release-receipt']
-    environment_child={key:value for key,value in os.environ.items() if key in {'PATH','LANG','LC_ALL'}}
-    environment_child.update(tools['environment'])
-    environment_child.update({key:environment[key] for key in ('GITHUB_JOB','GITHUB_REPOSITORY','GITHUB_REPOSITORY_ID',
-        'GITHUB_REPOSITORY_OWNER_ID','GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT','GITHUB_SHA','GITHUB_REF','GITHUB_EVENT_NAME',
-        'GITHUB_ACTOR','GITHUB_ACTOR_ID','GITHUB_TRIGGERING_ACTOR') if key in environment})
-    environment_child.update(GH_TOKEN=environment.get('GH_TOKEN',''),PYTHONDONTWRITEBYTECODE='1',HOME=str(output))
-    # The source-owned CLI is the trusted reader, not an image workload. Only its
-    # explicit read token is supplied; it has no private decision/custody files.
-    stdout,stderr,status=build.run_bounded(command,cwd=controller_source,env=environment_child,timeout=300)
-    (output/'claim-verifier.stdout').write_bytes(stdout)
-    (output/'claim-verifier.stderr').write_bytes(stderr)
-    require(status==0 and 0<len(stdout)<=contracts.MAX_EVIDENCE_BYTES,
-            'live maintained controller claim verification is unavailable or failed; no image write admitted')
-    verified=evidence.decode(stdout)
-    require(verified.get('status')=='verified' and verified.get('request_sha256')==contracts.request_sha256(normalized)
-            and verified.get('purpose')==('copy' if stage=='promotion' else 'release-receipt')
-            and verified.get('controller_revision')==revision
-            and type(verified.get('publisher_run_id')) is int and verified['publisher_run_id']==int(run)
-            and type(verified.get('publisher_attempt')) is int and verified['publisher_attempt']==int(attempt),
-            'controller claim verifier did not return the exact current request')
+    receipt={'schema_version':1,'status':'verified','request':normalized,
+             'controller_revision':revision,'standard_revision':standard_revision,
+             'publisher_run_id':int(run),'publisher_attempt':int(attempt),'stage':stage,
+             'controller_source':str(controller_source),'standard_source':str(standard_source),
+             'gh':tools['gh'],'trusted_root':str(tools['trusted_root']),'tool_environment':tools['environment']}
+    # The initial guard uses the same fixed worker: its bounded issuer/artifact
+    # wait must complete before any target write. A single-shot early read would
+    # race the controller that has just dispatched this job.
+    session=ClaimSession(receipt,environment,output/'claim-verification')
+    try:receipt['claim']=session.current
+    finally:session.close()
     require(api.request('/commits/main').get('sha')==revision
             and git(controller_source,'rev-parse','HEAD').decode().strip()==revision
             and not git(controller_source,'status','--porcelain','--untracked-files=no'),
             'controller source changed before publisher admission completed')
-    receipt={'schema_version':1,'status':'verified','request':normalized,
-             'controller_revision':revision,'standard_revision':standard_revision,
-             'publisher_run_id':int(run),'publisher_attempt':int(attempt),'stage':stage,
-             'claim':verified,'controller_source':str(controller_source),
-             'standard_source':str(standard_source),'gh':tools['gh'],'trusted_root':str(tools['trusted_root']),
-             'tool_environment':tools['environment']}
     (output/'admission.json').write_bytes(evidence.canonical(receipt))
     return receipt
 
@@ -231,7 +210,7 @@ class ClaimSession:
         self.process=subprocess.Popen(command,cwd=source,env=child,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,start_new_session=True)
         self.selector.register(self.process.stdout,selectors.EVENT_READ);self.selector.register(self.process.stderr,selectors.EVENT_READ)
-        try:self.current=self._verified(self._read())
+        try:self.current=self._verified(self._read(),operation='initial')
         except BaseException:self.close();raise
 
     def _read(self,*,limit=None):
@@ -251,9 +230,11 @@ class ClaimSession:
         raw,_,rest=self.buffer.partition(b'\n');self.buffer=bytearray(rest)
         return evidence.decode(bytes(raw))
 
-    def _verified(self,value):
+    def _verified(self,value,*,operation):
         receipt=self.receipt;purpose='copy' if receipt['stage']=='promotion' else 'release-receipt'
-        require(value.get('status')=='verified' and value.get('request_sha256')==contracts.request_sha256(receipt['request'])
+        require(value.get('session_operation')==operation
+                and value.get('freshness')==('references-clock-current' if operation=='recheck' else 'native-source-current')
+                and value.get('status')=='verified' and value.get('request_sha256')==contracts.request_sha256(receipt['request'])
                 and value.get('purpose')==purpose and value.get('controller_revision')==receipt['controller_revision']
                 and type(value.get('publisher_run_id')) is int and value['publisher_run_id']==receipt['publisher_run_id']
                 and type(value.get('publisher_attempt')) is int and value['publisher_attempt']==receipt['publisher_attempt'],
@@ -263,7 +244,7 @@ class ClaimSession:
     def observe(self,*,fresh):
         require(not self.closed and type(fresh) is bool,'live claim session is closed or command is invalid')
         self.process.stdin.write(b'fresh\n' if fresh else b'recheck\n');self.process.stdin.flush()
-        value=self._verified(self._read())
+        value=self._verified(self._read(),operation='fresh' if fresh else 'recheck')
         require(value.get('claim_sha256')==self.current.get('claim_sha256'),
                 'live claim session changed its authenticated durable claim')
         self.current=value;return value
