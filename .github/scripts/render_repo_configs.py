@@ -452,6 +452,10 @@ def prepare_repo_files(repo_name: str, manifest: dict) -> dict[str, bytes | None
             preserve_scalar_types=WORKFLOW_EXECUTION.requires_event_projection(policy)
             or WORKFLOW_EXECUTION.requires_dependency_projection(policy),
         ).encode()
+    native = WORKFLOW_EXECUTION.native_workflows.prepare(SCRIPT_REPO_ROOT, repo, policy)
+    if native:
+        prepared.update(native)
+        prepared[WORKFLOW_EXECUTION.native_workflows.LEGACY_REVIEW] = None
     return prepared
 
 

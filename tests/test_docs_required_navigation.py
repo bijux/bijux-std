@@ -13,7 +13,9 @@ import unittest
 from github_workflows.policy_fixtures import MODULE
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = ROOT / '.github/workflows/bijux-std.yml'
+# Retained consumer/report guards use the authored frontend. The native Std
+# aggregate and signer are independently checked by the native family controls.
+WORKFLOW = ROOT / '.github/standards/workflow-sources/bijux-std.yml'
 
 
 def job(name):

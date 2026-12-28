@@ -399,11 +399,10 @@ class RendererControlReceiptTests(unittest.TestCase):
                 path.write_text(original)
 
     def test_workflow_renderer_matrix_matches_source_owned_groups(self):
-        import yaml
-        workflow = yaml.safe_load((ROOT / '.github/workflows/bijux-std.yml').read_text())
+        workflow = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_bytes())
         job = workflow['jobs']['renderer-controls']
         self.assertEqual(job['strategy']['matrix']['group'], list(CONTROLS.GROUPS))
-        self.assertEqual(job['timeout-minutes'], 3)
+        self.assertEqual(job['timeout-minutes'], 5)
         self.assertEqual(len(job['strategy']['matrix']['group']), 7)
 
     def test_group_inventory_rejects_unknown_group_or_missing_passive_source(self):

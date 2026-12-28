@@ -10,6 +10,11 @@ Required branch-protection checks for `main`:
 - `std / standard` (from workflow `bijux-std`)
 - `std / report` (from workflow `bijux-std`)
 
+Repository-specific required checks:
+
+- `std / origin / execution origin` (from workflow `bijux-std native verification`)
+- `policy / origin / execution origin` (from workflow `pull request approval`)
+
 Notes:
 
 - Treat these four checks as the baseline for all governed repos in the unified contract.

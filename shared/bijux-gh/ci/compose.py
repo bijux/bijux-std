@@ -52,7 +52,8 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
     renderer=runpy.run_path(str(ROOT/'.github/scripts/render_repo_configs.py'))
     policy=renderer['WORKFLOW_EXECUTION']
     value=policy.parse_workflow((ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_bytes(),'accepted frontend source')
-    value=copy.deepcopy(value);value['name']='bijux-std native qualification'
+    value=copy.deepcopy(value)
+    value['name']='bijux-std native verification' if repository=='bijux/bijux-std' else 'bijux-std native qualification'
     value['on']={'workflow_dispatch':{'inputs':{'verification_mode':{
         'description':'Complete fresh current-source verification','type':'choice','required':True,'default':'full','options':['full']},
         'runtime_cache':{'description':'Verified public supply only; every case still executes','type':'choice','required':True,'default':'cold','options':['cold','warm']}}},

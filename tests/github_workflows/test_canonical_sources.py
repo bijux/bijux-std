@@ -57,7 +57,12 @@ class CanonicalSourceCaptureTests(unittest.TestCase):
             self.assertIn('.github/scripts/check_workflow_projection.py', manifest['inputs'])
             self.assertIn('.github/standards/repo-config.manifest.json', manifest['inputs'])
             self.assertEqual(actual['.github/standards/workflow-sources/bijux-std.yml'],
-                             (root / '.github/workflows/bijux-std.yml').read_bytes())
+                             (root / '.github/standards/workflow-sources/bijux-std.yml').read_bytes())
+            self.assertNotEqual(actual['.github/standards/workflow-sources/bijux-std.yml'],
+                                (root / '.github/workflows/bijux-std.yml').read_bytes())
+            self.assertIn('.github/workflows/producer-signing.yml', manifest['inputs'])
+            self.assertIn('.github/workflows/review-decision.yml', manifest['inputs'])
+            self.assertNotIn('.github/workflows/bijux-std.yml', manifest['inputs'])
             owned.validate_source_snapshots(root)
 
     def test_stale_or_missing_snapshot_refuses_without_repair(self):
