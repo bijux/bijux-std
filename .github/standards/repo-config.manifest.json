@@ -5214,7 +5214,7 @@
       "native_workflows": {
         "schema": 1,
         "signer_revision": "b8f3ed1219660e42c7a927d13559b80b16148009",
-        "signer_sha256": "ff046c2a32072721de9ba740707f6a4dc4937823b8e4d8dbc0d6c804dd67ede1"
+        "signer_sha256": "dcc703563f6edbfcdf5e34e9db27d022b85bb7c2f074b16c16b5a369ac41957b"
       },
       "additional_required_status_checks": [
         {

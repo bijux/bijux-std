@@ -95,8 +95,9 @@ provider variables are removed. The source may have an unrelated physical
 basename; its canonical origin and exact commit are still validated. Browser
 HOME ownership is preserved without sandbox flags, global trust or /root state.
 
-The owning `search-modality / chromium` browser job has a five-minute whole-job
-ceiling, including checkout, locked bootstrap and its complete browser cases.
-Its source-owned collector limit is the same bound. The other owners and shared
-84-owner profile retain their existing limits. Assertions, per-test timeouts,
-zero retries, case membership and current-attempt freshness are unchanged.
+Std-owned native jobs whose shared profile has a three-minute ceiling use five
+minutes, including checkout, locked bootstrap and their complete workload. The
+owning collector enforces the same bound, including the input planner. Longer
+job ceilings and the shared 84-owner profile retain their existing limits.
+Assertions, per-test timeouts, zero retries, case membership and current-attempt
+freshness are unchanged.

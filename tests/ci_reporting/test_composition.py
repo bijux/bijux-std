@@ -40,13 +40,23 @@ class NativeCompositionTests(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 COMPOSE.compose(**{field:value},include_github_policy=True)
 
-    def test_approved_browser_whole_job_budget_is_scoped_to_one_owning_matrix_row(self):
+    def test_owning_frontend_whole_job_budget_includes_checkout_and_bootstrap(self):
         own = COMPOSE.compose(include_github_policy=True)
-        expression = own['jobs']['navigation-browsers']['timeout-minutes']
-        self.assertEqual(expression, "${{ (matrix.batch == 'search-modality' && matrix.engine == 'chromium' && 5) || 3 }}")
-        from bijux_ci.reporting.family import OWNING_BROWSER_JOB_LIMITS
-        self.assertEqual(OWNING_BROWSER_JOB_LIMITS, {('search-modality', 'chromium'): 300})
-        self.assertEqual(COMPOSE.compose()['jobs']['navigation-browsers']['timeout-minutes'], 3)
+        shared = COMPOSE.compose()
+        expected = native_owners(ROOT, include_github_policy=True)
+        changed = {name for name, row in shared['jobs'].items() if row.get('timeout-minutes') == 3}
+        self.assertTrue(changed)
+        for name, row in shared['jobs'].items():
+            with self.subTest(job=name):
+                self.assertEqual(own['jobs'][name].get('timeout-minutes'),
+                                 5 if name in changed else row.get('timeout-minutes'))
+                if name in changed:
+                    owners = COMPOSE.physical_owners({'jobs': {name: own['jobs'][name]}})
+                    self.assertTrue(owners)
+                    self.assertTrue(all(expected[owner]['timeout_seconds'] == 300 for owner in owners))
+        self.assertEqual(own['jobs']['navigation-browsers']['timeout-minutes'], 5)
+        self.assertEqual(own['jobs']['frontend-public-faults']['timeout-minutes'], 5)
+        self.assertEqual(shared['jobs']['navigation-browsers']['timeout-minutes'], 3)
         self.assertEqual(set(COMPOSE.physical_owners(own)), set(native_owners(ROOT, include_github_policy=True)))
 
     def test_exact_registry_population_and_isolated_admission(self):

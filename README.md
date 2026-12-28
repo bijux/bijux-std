@@ -426,9 +426,10 @@ Dependabot, as well as merge groups and main pushes. The existing required
 `std / report` context enforces this dependency without changing the four
 baseline required check names. The report records the actual current-attempt
 frontend job durations and rejects any incomplete or unsuccessful job, or
-assigned execution at or above three minutes. The owning search-modality Chromium
-job has an explicit five-minute whole-job allowance after observed checkout and
-bootstrap overhead exhausted its earlier ceiling; other limits remain unchanged.
+assigned execution at or above the shared profile's three-minute limit. Std-owned
+native jobs use five minutes for these short jobs, with matching collector bounds,
+after observed checkout and bootstrap overhead exhausted the earlier ceiling.
+Longer job limits and shared consumer profiles remain unchanged.
 Queue delay is reported
 separately; the budget does not claim control over provider availability.
 
