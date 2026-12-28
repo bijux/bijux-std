@@ -129,15 +129,19 @@ class PullRequestSourceRangeTests(unittest.TestCase):
             gather = self.gather_script(workflow)
             self.assertIn('requires complete checkout history', gather)
             self.assertIn('${PR_BASE_SHA}...${PR_HEAD_SHA}', gather)
-        for workflow in ('.github/standards/workflow-sources/bijux-std.yml',
-                         '.github/workflows/bijux-std.yml'):
+        legacy = {'input-plan', 'checks', 'report', 'navigation'}
+        native = legacy | {'contract-discovery', 'diagram-dependency'}
+        for workflow, owners, filtered in (
+                ('.github/standards/workflow-sources/bijux-std.yml', legacy, legacy),
+                ('.github/workflows/bijux-std.yml', native, {'input-plan', 'report', 'navigation'})):
             document = MODULE.parse_workflow((ROOT / workflow).read_bytes(), workflow)
-            complete = [step for job in document['jobs'].values()
+            complete = [(name, step) for name, job in document['jobs'].items()
                         for step in job.get('steps', [])
                         if step.get('uses', '').startswith('actions/checkout@')
                         and step.get('with', {}).get('fetch-depth') == 0]
-            self.assertEqual(len(complete), 4)
-            self.assertTrue(all(step['with'].get('filter') == 'blob:none' for step in complete))
+            self.assertEqual(sorted(name for name, _ in complete), sorted(owners))
+            for name, step in complete:
+                self.assertEqual(step['with'].get('filter'), 'blob:none' if name in filtered else None)
 
     def test_event_range_preserves_all_topic_paths_and_excludes_later_main(self):
         self.assertEqual(self.git(self.clone, 'rev-parse', 'origin/main').stdout.strip(), self.later)
