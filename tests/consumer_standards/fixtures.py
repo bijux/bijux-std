@@ -46,7 +46,7 @@ class ConsumerFixture(unittest.TestCase):
         for directory in self.directories:
             root = self.source / 'shared' / directory
             stream = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ./' + p.relative_to(root).as_posix() + '\n'
-                             for p in sorted(root.rglob('*')) if p.is_file()).encode()
+                             for p in sorted(root.rglob('*'), key=lambda item: item.relative_to(root).as_posix().encode('utf-8')) if p.is_file()).encode()
             entries.append(hashlib.sha256(stream).hexdigest() + ' shared/' + directory + '\n')
         (self.source / 'shared/shared-dir-sha256.txt').write_text(''.join(entries))
         self.git('add', 'shared')

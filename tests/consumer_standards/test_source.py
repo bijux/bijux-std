@@ -5,6 +5,16 @@ from consumer import source
 
 
 class SourceTests(ConsumerFixture):
+    def test_fixture_manifest_matches_canonical_order_for_module_and_data_siblings(self):
+        package = self.source / 'shared/bijux-gh'
+        (package / 'trust.py').write_text('owned module\n')
+        (package / 'trust').mkdir()
+        (package / 'trust/root.jsonl').write_text('owned trust data\n')
+        self.commit_source()
+        files = source.package_payload(self.source, self.revision, ['shared/bijux-gh'])
+        self.assertEqual(set(files), {'.bijux/shared/bijux-gh/' + name
+                                    for name in ('contract.txt', 'trust.py', 'trust/root.jsonl')})
+
     def test_broad_capabilities_are_source_owned_and_do_not_generate_workflow_entrypoints(self):
         files, selected = source.payload(self.source, self.revision, ['rust'])
         self.assertEqual(selected, ['common', 'rust'])

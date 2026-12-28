@@ -152,8 +152,7 @@ def input_mounts(root: Path) -> list[str]:
 def run(engine: str, root: Path, resolved: dict, command: str, *, export=False,
         stage_parent=None, plan_sha256=None) -> tuple[dict, int]:
     identifier = inspect(engine, resolved)
-    name = 'bijux-standards-' + uuid.uuid4().hex
-    arguments = ['create', '--name', name, '--pull=never', '--platform', resolved['reference']['platform'],
+    arguments = ['create', '--pull=never', '--platform', resolved['reference']['platform'],
                  '--network=none', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
                  '--pids-limit=64', '--memory=512m', '--cpus=2', '--user=65532:65532',
                  '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=16m', *input_mounts(root)]
@@ -170,6 +169,21 @@ def run(engine: str, root: Path, resolved: dict, command: str, *, export=False,
                       '--plan-sha256', plan_sha256]
     else:
         arguments += ['--root', str(root), command]
+    body, status = execute_owned(engine, arguments)
+    result = decode(body)
+    if not isinstance(result, dict) or status not in (0, 1, 2):
+        raise ConsumerError('runtime did not return a supported machine-readable result')
+    return result, status
+
+
+def execute_owned(engine: str, create_arguments: list[str]) -> tuple[bytes, int]:
+    """Attach only after exact CID receipt and clean that owned CID on every exit."""
+    if (not isinstance(create_arguments, list) or not create_arguments or create_arguments[0] != 'create'
+            or not all(isinstance(value, str) for value in create_arguments)
+            or any(value == '--name' or value.startswith('--name=') for value in create_arguments)):
+        raise ConsumerError('owned execution requires create arguments without a caller-selected container identity')
+    name = 'bijux-standards-' + uuid.uuid4().hex
+    arguments = ['create', '--name', name, *create_arguments[1:]]
     # Creating an inert container first gives cleanup a positively owned identity.
     # Killing an attached Docker client alone does not stop a daemon-side workload.
     try:
@@ -188,10 +202,7 @@ def run(engine: str, root: Path, resolved: dict, command: str, *, export=False,
             raise ConsumerError('owned container cleanup is unconfirmed; preserve this identity: ' + identifier) from error
         if removed:
             raise ConsumerError('owned container cleanup is unconfirmed; preserve this identity: ' + identifier)
-    result = decode(body)
-    if not isinstance(result, dict) or status not in (0, 1, 2):
-        raise ConsumerError('runtime did not return a supported machine-readable result')
-    return result, status
+    return body, status
 
 
 def stage(engine: str, root: Path, resolved: dict, record: dict, payload: dict) -> Path:

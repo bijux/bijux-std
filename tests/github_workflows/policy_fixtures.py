@@ -51,7 +51,8 @@ def source_fixture(directory, *, selected=False):
     repo.pop("workflow_execution_policy", None)
     (root / ".github/standards/repo-config.manifest.json").write_text(json.dumps(actual_manifest, indent=2) + "\n")
     if selected:
-        repo["workflow_allowlist"] = [entry["id"] for entry in actual_manifest["workflow_inventory"]["managed_workflows"]]
+        repo["workflow_allowlist"] = [entry["id"] for entry in actual_manifest["workflow_inventory"]["managed_workflows"]
+                                      if entry["id"] != "release-foundation-image"]
         repo["workflow_execution_policy"] = copy.deepcopy(POLICY)
         for name in ["release-ghcr", "release-crates"]:
             repo["workflow_execution_policy"]["publication_entrypoints"][name] = {"mode": "manual-only"}
