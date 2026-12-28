@@ -10,7 +10,7 @@ import re
 import subprocess
 
 REPOSITORY = 'https://github.com/bijux/bijux-iac.git'
-REVISION = '88c45da6121921a3fc6e67e64f59b625da6dae0c'
+REVISION = 'b0078b3cfdd534e17cf8d29e4d73997aed2d3811'
 
 
 def require(condition, message):

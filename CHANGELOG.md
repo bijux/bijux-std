@@ -9,6 +9,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Verify GitLab-unavailable cold bootstrap and the real retained IaC consumer only in the existing standard owner without adding fan-out; retain tool pins, partition coverage and trusted signer authority.
 - Keep desired GitHub publication ownership separate from its currently inactive writer, and refuse mutable tag channels during historical replay.
 - Give Std-owned three-minute native jobs and their signed collector matching five-minute whole-job bounds after observed checkout overhead; preserve assertions, per-test limits, zero retries, longer ceilings and shared consumer profiles.
+- Qualify the retained consumer from the accepted deterministic-clock fixture correction while preserving its original Std pin and all real Make checks.
 
 ### [#430](https://github.com/bijux/bijux-std/pull/430) — GitHub contributor routing
 
