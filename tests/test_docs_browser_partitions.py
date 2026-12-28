@@ -57,15 +57,15 @@ class BrowserPartitionTests(unittest.TestCase):
                              [f'{engine}-phone'])
 
     def test_workflow_jobs_match_registry_and_keep_budget(self) -> None:
-        workflow = (ROOT / '.github/workflows/bijux-std.yml').read_text()
-        job = workflow.split('  navigation-browsers:', 1)[1].split('\n  navigation:', 1)[0]
-        batches = re.search(r'batch: \[([^\]]+)\]', job).group(1).split(', ')
-        engines = re.search(r'engine: \[([^\]]+)\]', job).group(1).split(', ')
+        workflow = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_bytes())
+        job = workflow['jobs']['navigation-browsers']
+        batches = job['strategy']['matrix']['batch']
+        engines = job['strategy']['matrix']['engine']
         self.assertEqual(batches, list(GATE.BATCHES))
         self.assertEqual(sorted(group for members in GATE.BATCHES.values() for group in members), sorted(PARTITIONS.GROUPS))
         self.assertEqual(engines, list(PARTITIONS.ENGINES))
-        self.assertIn('timeout-minutes: 3', job)
-        self.assertIn('fail-fast: false', job)
+        self.assertEqual(job['timeout-minutes'], 3)
+        self.assertFalse(job['strategy']['fail-fast'])
         self.assertEqual(len(batches) * len(engines), 54)
 
     def test_navigation_parallelism_preserves_case_inventory_and_budget(self) -> None:

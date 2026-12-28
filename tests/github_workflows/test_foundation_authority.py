@@ -22,11 +22,11 @@ class FoundationAuthorityTests(unittest.TestCase):
         ):
             with self.subTest(repository=name):
                 contract = MODULE.foundation_authority.validate_authority(self.repositories[name])
-                self.assertEqual(contract['schema'], 1)
+                self.assertEqual(contract['schema'], 2)
                 self.assertEqual(contract['default_profile'], 'gitlab-owned')
                 self.assertEqual([contract['identities'][key]['id'] for key in ('github', 'gitlab', 'personal_gitlab')],
                                  [github, canonical, personal])
-                self.assertEqual(set(contract['profiles']), {'gitlab-owned', 'github-qualification', 'frozen', 'github-owned'})
+                self.assertEqual(set(contract['profiles']), {'gitlab-owned', 'github-qualification', 'frozen', 'github-owned', 'github-validation'})
         self.assertEqual(self.repositories['bijux-iac']['standard_capabilities'], ['common', 'gitlab'])
 
     def test_iac_manual_validation_retains_exact_source_and_inactive_profile(self):
@@ -41,7 +41,7 @@ class FoundationAuthorityTests(unittest.TestCase):
             'events': ['pull_request', 'workflow_dispatch'], 'app_id': 15368,
             'source_path': '.github/workflows/github-governance-plan.yml',
             'source_ref': 'qualified-accepted-repository-sha',
-            'contexts': ['iac / contracts', 'iac / plan', 'iac / governance'],
+            'contexts': ['iac / contracts', 'iac / plan', 'iac / governance', 'iac / origin / execution origin'],
             'qualification': 'unverified',
         })
         candidate = MODULE.foundation_authority.candidate(entry, 'github-qualification', 'a' * 40)
@@ -103,7 +103,7 @@ class FoundationAuthorityTests(unittest.TestCase):
             (['foundation_authority', 'profiles', 'github-qualification', 'publication_writer'], 'github'),
             (['foundation_authority', 'profiles', 'github-owned', 'integration_writer'], ['github', 'gitlab']),
             (['foundation_authority', 'profiles', 'unknown'], {}),
-            (['foundation_authority', 'workflows', 'standard', 'app_id'], 5768636),
+            (['foundation_authority', 'workflows', 'common', 'app_id'], 5768636),
             (['standard_capabilities'], ['common']),
         ]
         for path, value in cases:
@@ -118,7 +118,7 @@ class FoundationAuthorityTests(unittest.TestCase):
     def test_each_profile_projects_one_foundation_without_activation_or_required_check_changes(self):
         original = copy.deepcopy(self.manifest)
         for name in ('bijux-std', 'bijux-iac'):
-            for profile in ('gitlab-owned', 'github-qualification', 'frozen', 'github-owned'):
+            for profile in ('gitlab-owned', 'github-qualification', 'frozen', 'github-owned', 'github-validation'):
                 with self.subTest(repository=name, profile=profile):
                     default = RENDERER.prepare_repo_files(name, self.manifest)
                     candidate = RENDERER.prepare_foundation_candidate(name, self.manifest, profile, 'a' * 40)
@@ -128,7 +128,7 @@ class FoundationAuthorityTests(unittest.TestCase):
                     self.assertEqual(candidate['required_contexts_applied'], [])
                     self.assertEqual(default, RENDERER.prepare_repo_files(name, self.manifest))
                     desired = candidate['prospective_profile']
-                    self.assertEqual(desired['integration_writer'], 'none' if profile == 'frozen' else
+                    self.assertEqual(desired['integration_writer'], 'none' if profile in {'frozen', 'github-validation'} else
                                      'github' if profile == 'github-owned' else 'gitlab')
                     self.assertEqual(candidate['prerequisites']['foundation_predecessor'],
                                      'bijux-std' if name == 'bijux-iac' else None)
@@ -169,6 +169,11 @@ class FoundationAuthorityTests(unittest.TestCase):
         admission = baseline['required_workflow_input_admission']
         self.assertEqual(set(admission), set(self.repositories))
         archives = baseline['archive_release_contract']
+        native = baseline['std_native_producers']
+        self.assertEqual(set(native), {'bijux-std'})
+        self.assertEqual(set(native['bijux-std']), {'.github/workflows/bijux-std.yml', '.github/workflows/review-decision.yml',
+                                                  '.github/workflows/pr-approval-policy.yml', '.github/rulesets/main-branch-protection.json',
+                                                  '.github/required-status-checks.md', '.github/workflows/github-policy.yml'})
         self.assertEqual(set(archives), {name for name, entry in self.repositories.items()
                                          if 'release-ghcr' in entry['workflow_allowlist']})
         self.assertTrue(all(set(paths) == {'.github/workflows/release-ghcr.yml'} for paths in archives.values()))
@@ -181,7 +186,7 @@ class FoundationAuthorityTests(unittest.TestCase):
                            for path, body in sorted(generated.items())}
                 self.assertEqual(set(admission[name]), {'.github/workflows/bijux-std.yml',
                                                         '.github/workflows/github-policy.yml'})
-                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name], **archives.get(name, {})})
+                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name], **archives.get(name, {}), **native.get(name, {})})
 
     def test_preview_rejects_a_manifest_omission_shared_by_both_runs(self):
         incomplete = copy.deepcopy(self.manifest)

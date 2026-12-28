@@ -1,5 +1,6 @@
 """Reject incomplete, stale and over-budget frontend job observations."""
 import copy
+import json
 import sys
 import tempfile
 import importlib.util
@@ -355,10 +356,9 @@ class FrontendJobBudgetTests(unittest.TestCase):
                 BUDGET.catalogue_job_names(other)
 
     def test_workflow_catalogue_matrix_matches_source_owned_selection(self):
-        text = (ROOT / '.github/workflows/bijux-std.yml').read_text()
-        catalogue = text.split('  catalogue-renderer:', 1)[1].split('  publication-commands:', 1)[0]
-        matrix = catalogue.split('group: [', 1)[1].split(']', 1)[0]
-        self.assertEqual({'std / catalogue ' + item.strip() for item in matrix.split(',')}, BUDGET.catalogue_job_names())
+        workflow = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_bytes())
+        matrix = workflow['jobs']['catalogue-renderer']['strategy']['matrix']['group']
+        self.assertEqual({'std / catalogue ' + item for item in matrix}, BUDGET.catalogue_job_names())
 
 
 class LatestFrontendJobBudgetTests(unittest.TestCase):

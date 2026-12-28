@@ -15,6 +15,31 @@ COMPOSE=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(COMPOSE)
 from bijux_ci.reporting.family import native_owners
 
 class NativeCompositionTests(unittest.TestCase):
+    def test_owning_policy_is_required_by_report_and_the_complete_signed_family(self):
+        value=COMPOSE.compose(include_github_policy=True,signer_repository='bijux/bijux-std',signer_revision='a'*40)
+        expected=native_owners(ROOT,include_github_policy=True)
+        self.assertEqual(len(expected),85)
+        self.assertEqual(set(COMPOSE.physical_owners(value)),set(expected)|{'std / origin / execution origin'})
+        self.assertIn('github-policy',value['jobs']['report']['needs'])
+        self.assertEqual(value['jobs']['origin']['needs'],'report')
+        job=value['jobs']['github-policy'];self.assertEqual(job['name'],'policy / github')
+        self.assertEqual(job['timeout-minutes']*60,expected['policy / github']['timeout_seconds'])
+        self.assertEqual(job['permissions'],{'contents':'read','actions':'read','pull-requests':'read'})
+        steps=job['steps'];bootstrap=next(i for i,s in enumerate(steps) if s.get('name')=='Bootstrap independently locked tool and system supply')
+        check=next(i for i,s in enumerate(steps) if s.get('name')=='Verify canonical managed workflow projection')
+        self.assertLess(bootstrap,check)
+        self.assertFalse(any(s.get('uses','').startswith('ruby/setup-ruby@') for s in steps))
+        self.assertIn('artifacts/ci/policy/changed-files.txt',json.dumps(job))
+        self.assertIn('--include-github-policy',json.dumps(value['jobs']['report']))
+        self.assertIn('include_github_policy=True',json.dumps(value['jobs']['input-plan']))
+        self.assertEqual(len(native_owners(ROOT)),84)
+        with self.assertRaises(ValueError):
+            COMPOSE.compose(repository='bijux/bijux-std-qualification',repository_id=1513781568,
+                            source_revision='a'*40,include_github_policy=True)
+        for field,value in [('repository_id',1513781568),('owner_id',1)]:
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                COMPOSE.compose(**{field:value},include_github_policy=True)
+
     def test_exact_registry_population_and_isolated_admission(self):
         workflow=COMPOSE.compose()
         self.assertEqual(workflow['defaults']['run']['shell'],'bash')

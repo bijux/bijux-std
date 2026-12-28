@@ -98,7 +98,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
         before, _ = old_renderer.WORKFLOW_EXECUTION.verification.expected_projection(
             self.baseline, self.target, 'bijux-masterclass')
         cases = [
-            ('astral-sh/setup-uv', '.github/workflows/bijux-std.yml', '.github/workflows/bijux-std.yml'),
+            ('astral-sh/setup-uv', '.github/standards/workflow-sources/bijux-std.yml', '.github/workflows/bijux-std.yml'),
             ('ruby/setup-ruby', 'shared/bijux-gh/workflows/github-policy.yml', '.github/workflows/github-policy.yml'),
         ]
         for action, canonical, destination in cases:
@@ -407,6 +407,16 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
         self.assertEqual(actual, expected)
         self.assertEqual(document['jobs']['docs']['steps'][0]['uses'], 'actions/setup-node@' + 'b' * 40)
         self.assertEqual(MODULE.masterclass.project_action_pins(actual, pins), actual)
+
+    def test_installer_promotion_does_not_read_the_composed_native_runtime(self):
+        original = MODULE.masterclass.read_owned
+        def authored(root, relative):
+            if relative == '.github/workflows/bijux-std.yml':
+                raise AssertionError('consumer installer pins cannot come from native runtime composition')
+            return original(root, relative)
+        with patch.object(MODULE.masterclass, 'read_owned', side_effect=authored):
+            pins = MODULE.masterclass.action_pins(ROOT)
+        self.assertRegex(pins['astral-sh/setup-uv'], r'^astral-sh/setup-uv@[0-9a-f]{40}$')
 
     def test_missing_mutable_and_ambiguous_canonical_pins_are_rejected(self):
         original = MODULE.masterclass.read_owned
