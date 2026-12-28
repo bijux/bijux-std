@@ -69,7 +69,7 @@ class TrustedCollectorTests(unittest.TestCase):
         shard.update(status='passed',qualification_kind='assigned_engine_shard',assigned_project_names=['desktop'],expected_cases=cases,projects=dict(desktop=dict(expected=1,executed=1,passed=1,failed=0,skipped=0)),
             results=[dict(case_id='one',project='desktop',status='passed',retry=0,errors=[],annotations=[dict(type='browser-version',description='qualified')])],junit=dict(path='owned.xml',sha256=hashlib.sha256(junit).hexdigest()))
         frontend_inputs=dict(source_identity=dict(head='a'*40),inventories=[inventory],reports=[shard],junit={'owned.xml':base64.b64encode(junit).decode()})
-        frontend={**verify_inputs(frontend_inputs),'owned_controls':dict(status='passed')}
+        frontend={**verify_inputs(frontend_inputs),'owned_controls':dict(status='passed',_verification='producer-asserted-unverified')}
         values={'contract-discovery-12-1':{'discovery.json':discovery},**{'contracts-12-1-'+str(index):{'unit-results.json':value} for index,value in enumerate(partitions)},
                 'frontend-coverage-12-1':{'frontend-coverage.json':frontend,'frontend-inputs.json':frontend_inputs}}
         artifacts={name:zipped(files) for name,files in values.items()};physical=[]
