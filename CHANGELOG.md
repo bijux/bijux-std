@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#432](https://github.com/bijux/bijux-std/pull/432) — GitHub-only validation bootstrap
+
+- Disable active GitLab CI includes and require exact, explicit historical source replay while preserving archived projects, runtime locks and archive adapters.
+- Default current foundation declarations to GitHub and preserve earlier versioned contracts unchanged.
+- Require GitLab-unavailable cold bootstrap and real retained IaC consumer checks in the existing native jobs, preserving tool pins, partition coverage and signer identity.
+
 ### [#430](https://github.com/bijux/bijux-std/pull/430) — GitHub contributor routing
 
 - Direct contributions to protected GitHub main and retain GitLab projects as historical records.
