@@ -7,12 +7,18 @@ from pathlib import Path
 from . import ConsumerError, declaration, ownership, source, transaction
 
 
+def project(root: Path, checkout: Path, value: dict):
+    files, effective = source.project(checkout, value)
+    declaration.conflicts(root, value, effective_components=effective if value['schema'] == 2 else ())
+    return files, effective
+
+
 def prepare(root: Path):
     value = declaration.load(root)
     checkout = source.cache_path(root, value['source']['revision'])
     if not checkout.exists():
         raise ConsumerError('exact source is unavailable; run materialize explicitly (check/plan never fetch)')
-    files, effective = source.payload(checkout, value['source']['revision'], value['capabilities'])
+    files, effective = project(root, checkout, value)
     return ownership.plan(root, value, files, effective)
 
 
@@ -22,8 +28,11 @@ def execute(arguments) -> tuple[dict, int]:
     if arguments.command == 'recover':
         return transaction.recover(root), 0
     if arguments.command == 'declare':
-        value = declaration.validate({'schema': 1, 'source': {'url': declaration.SOURCE_URL, 'revision': arguments.revision},
-                                      'capabilities': arguments.capability})
+        selected_key = 'capabilities' if arguments.capability else 'components'
+        selected = arguments.capability if arguments.capability else arguments.component
+        value = declaration.validate({'schema': 1 if arguments.capability else 2,
+                                      'source': {'url': declaration.SOURCE_URL, 'revision': arguments.revision},
+                                      selected_key: selected})
         declaration.conflicts(root, value)
         destination = root / declaration.DECLARATION
         if destination.exists() or destination.is_symlink():
@@ -33,19 +42,20 @@ def execute(arguments) -> tuple[dict, int]:
         return {'schema': 1, 'status': 'declared', 'path': declaration.DECLARATION, 'declaration': value}, 0
     value = declaration.load(root)
     checkout = source.cache_path(root, value['source']['revision'])
+    effective_key = 'effective_capabilities' if value['schema'] == 1 else 'effective_components'
     if arguments.command == 'discover':
         result = {'schema': 1, 'status': 'discovered', 'declaration': value,
                   'supported_capabilities': list(declaration.CAPABILITIES),
                   'source_status': 'unavailable', 'network_requests': 0}
         if checkout.exists() or checkout.is_symlink():
-            files, effective = source.payload(checkout, value['source']['revision'], value['capabilities'])
-            result.update(source_status='verified', effective_capabilities=effective, owned_paths=sorted(files))
+            files, effective = project(root, checkout, value)
+            result.update(source_status='verified', **{effective_key: effective}, owned_paths=sorted(files))
         return result, 0
     if arguments.command == 'materialize':
         checkout = source.materialize(root, value['source']['revision'], offline=arguments.offline)
-        files, effective = source.payload(checkout, value['source']['revision'], value['capabilities'])
+        files, effective = project(root, checkout, value)
         return {'schema': 1, 'status': 'materialized', 'source': value['source'],
-                'cache': checkout.relative_to(root).as_posix(), 'effective_capabilities': effective,
+                'cache': checkout.relative_to(root).as_posix(), effective_key: effective,
                 'owned_paths': sorted(files)}, 0
     record, files = prepare(root)
     if arguments.command == 'update':
@@ -57,13 +67,23 @@ def execute(arguments) -> tuple[dict, int]:
     return record, 2 if record['conflicts'] else 0
 
 
+def component_argument(text: str) -> dict:
+    import re
+    match = re.fullmatch(r'([a-z][a-z0-9-]{0,63})@([1-9][0-9]*)', text)
+    if not match:
+        raise argparse.ArgumentTypeError('component selection requires ID@VERSION, for example make-rust@1')
+    return {'id': match[1], 'version': int(match[2])}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path.cwd(), help='explicit consumer root; product manifests and repository names are not required')
     commands = parser.add_subparsers(dest='command', required=True)
     declare = commands.add_parser('declare', help='explicitly create the consumer-owned declaration')
     declare.add_argument('--revision', required=True)
-    declare.add_argument('--capability', action='append', required=True, choices=declaration.CAPABILITIES)
+    selection = declare.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--capability', action='append', choices=declaration.CAPABILITIES)
+    selection.add_argument('--component', action='append', type=component_argument, metavar='ID@VERSION')
     commands.add_parser('discover', help='read declaration and any already materialized inventory without fetching')
     materialize = commands.add_parser('materialize', help='explicitly fetch the exact public source into the consumer artifact cache')
     materialize.add_argument('--offline', action='store_true', help='require the previously verified cache')

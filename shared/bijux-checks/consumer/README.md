@@ -187,3 +187,88 @@ owner has no Bijux installation/roster entry, executing the same bootstrap and
 discovery/check/plan contract with retained calls. No external repository is
 created implicitly. This contract grants no settings, publication, deployment
 or infrastructure-apply authority and does not require an OCI delivery format.
+
+## Independently selected components
+
+Schema 2 uses the same `bijux-std.json` declaration and exact source pin. It
+selects versioned components instead of broad capabilities; the two modes cannot
+be combined. For example:
+
+```json
+{
+  "schema": 2,
+  "source": {
+    "url": "https://github.com/bijux/bijux-std.git",
+    "revision": "FULL_REVIEWED_LOWERCASE_STD_COMMIT_SHA"
+  },
+  "components": [{"id": "make-rust", "version": 1}]
+}
+```
+
+The equivalent explicit declaration command is:
+
+```sh
+python3 "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root "$PWD" declare \
+  --revision "$STD_REVISION" --component make-rust@1
+```
+
+Use the existing materialize, discover, check, plan, reviewed update and explicit
+recover commands. `discover` and `plan` report `effective_components`, including
+transitive dependencies, owned package directories and validation prerequisites.
+Unknown components, unavailable versions, invalid dependencies and conflicting
+ownership refuse before managed files change. All component versions currently
+share the declaration's one exact source revision; independent component source
+pins and compatibility ranges are unsupported. Existing standard pins must agree;
+selecting documentation also requires agreement with any independent docs pin.
+No pin is rewritten automatically.
+
+The [source-owned catalogue](../components.json) defines these version-1 contracts:
+
+| Component | Dependencies | Owned package |
+| --- | --- | --- |
+| `make` | none | `bijux-makes` |
+| `make-rust` | `make@1` | `bijux-makes-rs` |
+| `make-node` | `make@1` | `bijux-makes-node` |
+| `make-python` | none | `bijux-makes-py` |
+| `ci` | none | `bijux-ci` |
+| `checks` | none | `bijux-checks` |
+| `github` | `ci@1` | `bijux-gh` |
+| `docs` | none | `bijux-docs` |
+| `gitlab` | `ci@1` | `bijux-gitlab` |
+
+Ownership is package-level under `.bijux/shared/`, plus the exact managed receipt
+at `.bijux/standards/managed.json`. Dependencies are explicit: selecting Rust Make
+installs only `bijux-makes` and `bijux-makes-rs`, with no GitHub or documentation
+package. Select `github@1` in another fixture to install its library and neutral
+CI dependency without Rust Make. Templates under `.bijux/shared/bijux-gh` are
+inert library inputs; this selection creates no `.github/workflows` entrypoint,
+publication trigger or permission. Provider workflow generation, release
+configuration, runtime images and deployment remain separate contracts.
+
+For Rust Make, author a product-owned Makefile containing:
+
+```make
+BIJUX_MAKE_COMPONENTS := rust
+include .bijux/shared/bijux-makes/bijux.mk
+```
+
+Run `gmake help` to inspect entrypoints and `gmake fmt` with Cargo/rustfmt against
+a consumer-owned Cargo manifest. Other gates require their documented tools and
+configuration; selection does not install runtimes or fabricate product inputs.
+The catalogue's validation descriptions are reported as data, never executed as
+shell commands by the updater.
+
+Edit and review the one declaration to add, upgrade or remove a selection. The
+plan enumerates every create, replace and removal and its before/after hashes.
+Managed membership is reconstructed from verified source trees, the complete
+package checksum inventory and the prior exact-source receipt. Modified managed
+files, consumer-owned collisions and overlapping staged work refuse; unrelated
+staged, unstaged and untracked work is preserved. Interrupted updates retain the
+same durable journal and require explicit recovery before check, plan or another
+update. Keep both verified source caches for an explicit source rollback.
+
+Schema 1 broad capabilities retain their original implicit `common` dependency
+and exact output. Switching to schema 2 is an explicit reviewed migration: it can
+remove broad packages, so inspect the plan. Returning to the original schema-1
+declaration and retained exact source restores its prior managed output. No
+existing registered consumer or broad updater is migrated automatically.
