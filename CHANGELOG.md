@@ -6,9 +6,9 @@ Repository changes are recorded by pull request or merge request, newest first.
 
 - Disable active GitLab CI includes and require exact, explicit historical source replay while preserving archived projects, runtime locks and archive adapters.
 - Default current foundation declarations to GitHub and preserve earlier versioned contracts unchanged.
-- Verify GitLab-unavailable cold bootstrap and the real retained IaC consumer only in the existing standard owner, preserving other jobs, tool pins, partition coverage and signer identity.
+- Verify GitLab-unavailable cold bootstrap and the real retained IaC consumer only in the existing standard owner without adding fan-out; retain tool pins, partition coverage and trusted signer authority.
 - Keep desired GitHub publication ownership separate from its currently inactive writer, and refuse mutable tag channels during historical replay.
-- Give the observed slow search-modality Chromium job and its signed collector the same five-minute whole-job bound, preserving assertions, retries and all other owner limits.
+- Give Std-owned three-minute native jobs and their signed collector matching five-minute whole-job bounds after observed checkout overhead; preserve assertions, per-test limits, zero retries, longer ceilings and shared consumer profiles.
 
 ### [#430](https://github.com/bijux/bijux-std/pull/430) — GitHub contributor routing
 

@@ -39,7 +39,7 @@
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}std / input plan",
       "if": "${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && github.event_name != 'pull_request_review') || (github.event.pull_request.user.login != 'dependabot[bot]' && (github.event.pull_request.user.login != 'github-actions[bot]' || github.event.pull_request.head.ref != 'automation/dependency-lock-refresh'))) && (github.repository_id == '1212849789' && github.repository_owner_id == '222414480' && (((github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && github.event_name != 'pull_request_review') || (github.event.pull_request.user.login != 'dependabot[bot]' && (github.event.pull_request.user.login != 'github-actions[bot]' || github.event.pull_request.head.ref != 'automation/dependency-lock-refresh'))) && (github.repository == 'bijux/bijux-std'))) }}",
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "permissions": {
         "contents": "read",
         "actions": "read"
@@ -384,7 +384,7 @@
         "BIJUX_COST_OWNER": "catalogue-renderer-${{ matrix.group }}"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "strategy": {
         "fail-fast": false,
         "matrix": {
@@ -494,7 +494,7 @@
         "BIJUX_COST_OWNER": "publication-commands"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -692,7 +692,7 @@
         "BIJUX_COST_OWNER": "navigation-fixtures"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -789,7 +789,7 @@
         "BIJUX_COST_OWNER": "navigation-browsers-${{ matrix.batch || '' }}-${{ matrix.engine || '' }}"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": "${{ (matrix.batch == 'search-modality' && matrix.engine == 'chromium' && 5) || 3 }}",
+      "timeout-minutes": 5,
       "strategy": {
         "max-parallel": 12,
         "fail-fast": false,
@@ -929,7 +929,7 @@
         "BIJUX_COST_OWNER": "persisted-native-reader"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "container": {
         "image": "mcr.microsoft.com/playwright@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d",
         "options": "--ipc=host"
@@ -1038,7 +1038,7 @@
         "BIJUX_COST_OWNER": "frontend-browser-faults-${{ matrix.engine }}"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "strategy": {
         "fail-fast": false,
         "matrix": {
@@ -1150,7 +1150,7 @@
         "BIJUX_COST_OWNER": "frontend-public-faults"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -1252,7 +1252,7 @@
       "env": {
         "BIJUX_COST_OWNER": "navigation-aggregate"
       },
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -1635,7 +1635,7 @@
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}std / diagram dependency qualification",
       "needs": "input-plan",
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "container": {
         "image": "mcr.microsoft.com/playwright@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d"
       },
@@ -1707,7 +1707,7 @@
     "origin": {
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}std / origin",
       "needs": "report",
-      "uses": "bijux/bijux-std/.github/workflows/producer-signing.yml@b8f3ed1219660e42c7a927d13559b80b16148009",
+      "uses": "bijux/bijux-std/.github/workflows/producer-signing.yml@6cef8498e5df500c45445ed46fa64dc703a2a6dd",
       "permissions": {
         "contents": "read",
         "actions": "read",
