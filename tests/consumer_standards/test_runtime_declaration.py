@@ -122,6 +122,7 @@ class RuntimeDeclarationTests(ConsumerFixture):
         objects = source.git(self.source, 'rev-list', '--objects', '--no-object-names', self.revision + '^{tree}')
         body = source.git(self.source, 'pack-objects', '--stdout', input=objects + (self.revision + '\n').encode())
         cache = source.install_pack(self.root, self.revision, body)
+        self.assertEqual(cache.stat().st_mode & 0o777, 0o755)
         source.verify_identity(cache, self.revision)
         self.assertEqual(source.project(cache, self.value), source.project(self.source, self.value))
         self.assertEqual(source.install_pack(self.root, self.revision, body), cache)

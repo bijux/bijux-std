@@ -251,6 +251,8 @@ blocked result with its retained identity; investigate rather than retry blindly
 Consumer inputs, real Git worktree metadata and image root are read-only. The
 runtime runs as UID 65532 without network, added capabilities, ambient credentials
 or a Docker socket, with bounded memory/CPU/processes and a small writable tmpfs.
+Inputs and retained public source caches must be readable by that UID; private
+filesystem permissions are never bypassed or broadened on existing user paths.
 Linked worktrees retain their real metadata paths. Source archives need no fake
 Git directory: discovery explicitly reports unavailable Git metadata and staged
 index checks, while source identity and file ownership checks remain active.

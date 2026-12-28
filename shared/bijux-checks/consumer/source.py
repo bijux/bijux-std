@@ -55,6 +55,7 @@ def install_pack(root: Path, revision: str, body: bytes) -> Path:
             raise ConsumerError('source cache path must contain only regular directories')
     parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix='source-', dir=parent))
+    stage.chmod(0o755)  # Canonical public source must remain readable by the non-root image.
     try:
         git(stage, 'init', '--quiet', '--object-format=sha1')
         git(stage, 'remote', 'add', 'origin', SOURCE_URL)
@@ -101,6 +102,7 @@ def materialize(root: Path, revision: str, *, offline=False) -> Path:
             raise ConsumerError('source cache path must contain only regular directories')
     parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix='source-', dir=parent))
+    stage.chmod(0o755)
     try:
         git(stage, 'init', '--quiet')
         git(stage, 'remote', 'add', 'origin', SOURCE_URL)
