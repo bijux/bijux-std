@@ -40,7 +40,7 @@ api = namespace["load_api"](shared_root, expected_source_files=VERIFIED_SOURCE_F
 normalized = api.contracts.inputs(dispatch_inputs, repository, repository_id=repository_id)
 ```
 
-`load_api` returns API schema 1, `contracts`, `oci`, `evidence`, a captured-byte SHA256 and a
+`load_api` returns API schema 1, `contracts`, `oci`, `evidence`, `mapping`, a captured-byte SHA256 and a
 per-file source hash census. The mandatory `expected_source_files` is the exact
 finite relative-path/SHA256 map independently derived from accepted Git objects;
 the factory compares it before executing any captured module. A post-return hash
@@ -82,3 +82,33 @@ An unresolved archive claim, partial copy or unknown prior image publisher block
 promotion; a workflow rename never clears history. Product ORAS paths and media
 remain unchanged. No mutable `latest` alias, deletion of old supported digests or
 candidate-derived publication approval is part of this capability.
+
+## Immutable external mappings
+
+Each released version has its own `foundation-image-VERSION.json` and matching
+`.sigstore.json` asset. `mapping.verify` requires the independently selected runtime
+reference, stable version, actual publisher identity and a source-owned live
+adapter to the maintained `bijux_ci.provenance.attestation.verify` entrypoint.
+That adapter supplies independent native attempt/jobs/checks, numeric repository
+metadata, source/action closure, trusted roots, parser and fresh reobservation.
+A saved verification result or boolean is not a verifier. The signed mapping is
+checked against those independent facts before its closed runtime catalogue can
+be consumed; it never chooses a different source, platform or digest for callers.
+The existing source catalogue and local-candidate mode keep their prior meaning.
+
+The manual root signs inline with the pinned maintained attestation action.
+Its explicit `inline-root` verification policy binds the signer URI at
+`refs/heads/main` and separately binds the signer/root/context digests to the
+independently accepted source SHA. Reusable signers retain their existing exact
+SHA URI and separate workflow-node verification. Supporting source hash sidecars
+are compared to independent source bytes; they are not described as signed claims.
+
+`promotion.py` combines live IaC controller history with fresh complete registry
+facts. A controller dispatch acknowledgment is distinct from a verified successful
+image promotion. Existing tags require independently authenticated promotion
+completion before a no-op. New copies require current publisher admission, a
+durable exclusive package/version claim covering both image and archive routes,
+retained intent and a final fresh before-image. The registry does not offer a
+generic tag compare-and-swap. Partial copies, lost acknowledgments and interruption
+retain uncertainty and cannot trigger an automatic retry. Old supported digests
+and per-version mappings remain available.
