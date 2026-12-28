@@ -63,9 +63,8 @@ def runtime():
         raise ConsumerError('supported runtime: Python >=3.11 and Git on Linux/macOS, amd64/arm64')
 
 
-def load(root: Path) -> dict:
+def validate(value) -> dict:
     runtime()
-    value = json_file(root / DECLARATION, 65536)
     if not isinstance(value, dict) or set(value) != {'schema', 'source', 'capabilities'}:
         raise ConsumerError('bijux-std.json requires exactly schema, source and capabilities')
     if type(value['schema']) is not int or value['schema'] != 1:
@@ -81,6 +80,10 @@ def load(root: Path) -> dict:
             or any(not isinstance(item, str) or item not in CAPABILITIES for item in selected)
             or len(selected) != len(set(selected))):
         raise ConsumerError('capabilities must be a nonempty distinct list from: ' + ', '.join(CAPABILITIES))
+    return value
+
+
+def conflicts(root: Path, value: dict):
     for other in ('bijux-std.toml', '.bijux/standards.json'):
         if (root / other).exists() or (root / other).is_symlink():
             raise ConsumerError(f'conflicting declaration: {other}; use only {DECLARATION}')
@@ -102,6 +105,11 @@ def load(root: Path) -> dict:
         else:
             raise ConsumerError(f'embedded standards declaration conflicts with {DECLARATION}: {filename}')
     pin = root / PIN
-    if regular(pin) and pin.read_text().strip() != source['revision']:
+    if regular(pin) and pin.read_text().strip() != value['source']['revision']:
         raise ConsumerError(f'{PIN} conflicts with consumer source; existing SHA pins are never silently rewritten')
+
+
+def load(root: Path) -> dict:
+    value = validate(json_file(root / DECLARATION, 65536))
+    conflicts(root, value)
     return value
