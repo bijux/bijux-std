@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#423](https://github.com/bijux/bijux-std/pull/423) — current Python quality evidence
+
+- Invalidate prior success before quality and lint hooks, then atomically publish a fresh compatible marker after all required duties complete.
+- Preserve live tool diagnostics and distinguish failed, malformed, unavailable and valid empty Vulture/Interrogate evidence.
+- Reconcile native Radon method duplicates, check nested closures and retain both producer failures and per-callable threshold decisions.
+- Qualify captured native Radon, Vulture and Interrogate fixtures without changing product dependencies or provider authority.
+
 ### [#421](https://github.com/bijux/bijux-std/pull/421) — settled consumer transaction recovery
 
 - Require the writer lock, absence of an active journal and a fresh installed-state observation before reporting an unchanged update.

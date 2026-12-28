@@ -1,0 +1,34 @@
+{
+  "tool": "radon",
+  "version": "6.0.1",
+  "python": "3.14.10",
+  "platform": "macOS arm64",
+  "command": "python -B -m radon cc -j mixed.py",
+  "original_stdout_sha256": "bc4c0fffeb75d79b4b008e40b485c243dc2855c4de22531551f5cc914c2d34ea",
+  "normalization": "Replace only the absolute source-map key with mixed.py; retain all native block fields and duplicate method representations",
+  "fixture_sha256": "6c820a0e3c80ee3eef475355f92855c42690a4469355a102ce82a924c92a2c89",
+  "interrogate": {
+    "tool_version": "1.7.0",
+    "python": "3.14.10",
+    "platform": "macOS arm64",
+    "normalization": "Replace only the initial absolute coverage-directory heading",
+    "outputs": {
+      "interrogate-1.7.0-documented.txt": {
+        "original_stdout_sha256": "ea468b81f29f75bb0e5cf2f7853d661fd8efabf50d931959e9da1e86b143f250",
+        "normalized_sha256": "68bf398cca9cf5386a72a7761429711b2300095bd419999a31979fb9bcf34085"
+      },
+      "interrogate-1.7.0-undocumented.txt": {
+        "original_stdout_sha256": "f8858ebcc0ef8164905e745c74697d8b84247a4cc4555290367247cea4314f10",
+        "normalized_sha256": "bd513ddd1c5f1c73e2f6782e96095ecefd6a94bac6ae92a202952fb424c71406"
+      },
+      "interrogate-1.7.0-empty.txt": {
+        "original_stdout_sha256": "1f1eec1a7917abdcd2894c800eed32c81ef8d4ce901c4465c1313ef265d8cf86",
+        "normalized_sha256": "0bceadab2df27d9e5e788c5884822fb1a41806ad9f808781538546422fda4a55"
+      },
+      "interrogate-1.7.0-partial.txt": {
+        "original_stdout_sha256": "61e45562f028a1c336082452b1d992b6228a50ac7ecacfacb293ccbf6418d548",
+        "normalized_sha256": "8b3220fa720ce49cbee41272ec7ac7d2896fdc605674b84a2ae70f9bc10d065a"
+      }
+    }
+  }
+}
