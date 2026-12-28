@@ -61,3 +61,16 @@ class ReleaseCommandTests(unittest.TestCase):
             self.assertEqual(release.live_claim({'request':request},{},ROOT)['claim_sha256'],semantic)
             read.return_value={'claim':claim,'claim_sha256':physical}
             with self.assertRaises(ValueError):release.live_claim({'request':request},{},ROOT)
+
+    def test_non_json_release_upload_output_does_not_invalidate_success(self):
+        import tempfile
+        owner=ROOT/'artifacts/foundation-images/cli-transport-controls';owner.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=owner) as directory:
+            with patch.object(build := release.build,'run_bounded',return_value=(b'Uploaded asset\n',b'',0)) as run:
+                self.assertIsNone(release.github_write({'gh':'/qualified/gh'},
+                    {'GH_TOKEN':'explicit-read-write-job-token','GITHUB_TOKEN':'must-not-inherit','PATH':'/usr/bin'},
+                    Path(directory),['release','upload','foundation-image-v0.1.0','mapping.json']))
+                child=run.call_args.kwargs['env']
+                self.assertEqual(child['GH_TOKEN'],'explicit-read-write-job-token')
+                self.assertNotIn('GITHUB_TOKEN',child)
+                self.assertEqual(child['GH_HOST'],'github.com')

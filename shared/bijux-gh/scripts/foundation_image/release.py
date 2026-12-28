@@ -279,12 +279,15 @@ def github_write(guarded,environment,root,arguments):
     token=environment.get('GH_TOKEN','')
     require(isinstance(token,str) and token,'explicit release job token is unavailable')
     child={key:value for key,value in environment.items() if key in {'PATH','LANG','LC_ALL'}}
-    child.update(GH_TOKEN=token,GH_HOST='github.com',GH_PROMPT_DISABLED='1',HOME=guarded['controller_source'])
+    home=root/WORK/'mapping-gh-home'
+    home.mkdir(parents=True,exist_ok=True,mode=0o700)
+    require(home==home.resolve() and home.is_dir(),'mapping GitHub credential home is aliased')
+    child.update(GH_TOKEN=token,GH_HOST='github.com',GH_PROMPT_DISABLED='1',HOME=str(home),GH_CONFIG_DIR=str(home/'config'))
     raw,error,status=build.run_bounded([guarded['gh'],*arguments],cwd=root,env=child,timeout=60)
     # Provider errors may contain signed URLs or reflected credentials. Retain only
     # counts and status; the public receipt never includes raw transport diagnostics.
     require(status==0 and len(raw)<=8*1024*1024,'immutable GitHub release write is unconfirmed; no automatic retry')
-    return evidence.decode(raw) if raw.strip() else None
+    return evidence.decode(raw) if arguments[0]=='api' and raw.strip() else None
 
 
 def release_listing(api):
