@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#421](https://github.com/bijux/bijux-std/pull/421) — settled consumer transaction recovery
+
+- Require the writer lock, absence of an active journal and a fresh installed-state observation before reporting an unchanged update.
+- Preserve read-only check and plan behavior and explicit recovery without overwriting independently changed work.
+- Exercise real consumer commands through interruption before replacement, after the final replacement and before journal retirement, concurrent writers and clean no-ops.
+
 ### [#419](https://github.com/bijux/bijux-std/pull/419) — browser and native check evidence identity
 
 - Require unique browser scope, project, case and physical JUnit members, typed results and consistent child/root outcomes.
