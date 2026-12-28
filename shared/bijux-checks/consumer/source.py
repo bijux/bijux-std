@@ -135,6 +135,11 @@ def payload(source: Path, revision: str, capabilities: list[str]) -> tuple[dict,
     contract = inventory(source, revision)
     selected = sorted(set(['common', *capabilities]))
     directories = sorted({path for capability in selected for path in contract[capability]})
+    return package_payload(source, revision, directories), selected
+
+
+def package_payload(source: Path, revision: str, directories: list[str], *, expected_inventory=None) -> dict:
+    verify_identity(source, revision)
     manifest_files = tree_files(source, revision, 'shared/shared-dir-sha256.txt')
     raw_manifest = manifest_files.get('shared/shared-dir-sha256.txt')
     if raw_manifest is None:
@@ -145,6 +150,8 @@ def payload(source: Path, revision: str, capabilities: list[str]) -> tuple[dict,
         if len(parts) != 2 or len(parts[0]) != 64 or parts[1] in manifest:
             raise ConsumerError('source directory manifest has invalid or duplicate membership')
         manifest[parts[1]] = parts[0]
+    if expected_inventory is not None and set(manifest) != set(expected_inventory):
+        raise ConsumerError('component checksum manifest has omitted or unexpected package membership')
     output = {}
     for directory in directories:
         files = tree_files(source, revision, directory)
@@ -161,4 +168,18 @@ def payload(source: Path, revision: str, capabilities: list[str]) -> tuple[dict,
         if actual_files != set(files):
             raise ConsumerError('source package includes uncommitted or hidden files: ' + directory)
     verify_identity(source, revision)
-    return output, selected
+    return output
+
+
+def project(checkout: Path, value: dict) -> tuple[dict, list]:
+    """Retain broad capability semantics; component mode has no implicit common bundle."""
+    revision = value['source']['revision']
+    if value['schema'] == 1:
+        return payload(checkout, revision, value['capabilities'])
+    from . import components
+    verify_identity(checkout, revision)
+    effective = components.resolve(checkout, revision, value['components'])
+    inventory = components.catalogue(checkout, revision)
+    expected = {path for row in inventory.values() for path in row['directories']}
+    directories = sorted({path for row in effective for path in row['directories']})
+    return package_payload(checkout, revision, directories, expected_inventory=expected), effective
