@@ -112,3 +112,11 @@ retained intent and a final fresh before-image. The registry does not offer a
 generic tag compare-and-swap. Partial copies, lost acknowledgments and interruption
 retain uncertainty and cannot trigger an automatic retry. Old supported digests
 and per-version mappings remain available.
+
+A version mapping binds a stable publisher source/workflow identity. Its native
+signing run and attempt are verified independently from the maintained signature,
+rather than changing the immutable JSON during recovery. Signature asset names
+include their actual native run and attempt. The separate
+`foundation-image-vVERSION` GitHub release tag preserves historical product Git
+`vVERSION` tags; the OCI version remains `vVERSION` and still participates in the
+shared image/ORAS namespace collision guard.

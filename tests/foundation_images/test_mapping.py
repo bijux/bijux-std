@@ -48,7 +48,7 @@ class ReleaseMappingTests(unittest.TestCase):
     def test_signed_mapping_returns_two_closed_runtime_rows_only_after_live_verifier(self):
         result=self.verify();self.assertEqual(result['status'],'verified');self.assertEqual(len(self.calls),1)
         self.assertEqual(len(result['catalogue']['releases']),2);self.assertFalse(result['execution_authorized'])
-        self.assertEqual(mapping.asset_names('0.1.0')['mapping'],'foundation-image-0.1.0.json')
+        self.assertEqual(mapping.asset_names('0.1.0',run=72,attempt=1)['mapping'],'foundation-image-0.1.0.json')
 
     def test_no_saved_verification_or_missing_live_verifier_can_enable_runtime(self):
         for callback in (None,{'status':'verified'},lambda *args:True,lambda *args:{'status':'verified'}):
@@ -88,7 +88,14 @@ class ReleaseMappingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'changed during'):self.verify(verify_origin=changed)
 
     def test_all_supported_versions_have_distinct_assets_and_no_latest_alias(self):
-        a=mapping.asset_names('0.1.0');b=mapping.asset_names('0.2.0')
+        a=mapping.asset_names('0.1.0',run=72,attempt=1);b=mapping.asset_names('0.2.0',run=73,attempt=1)
         self.assertTrue(set(a.values()).isdisjoint(b.values()))
         for version in ('latest','01.0.0','1.2.3-rc1'):
-            with self.assertRaises(ValueError):mapping.asset_names(version)
+            with self.assertRaises(ValueError):mapping.asset_names(version,run=72,attempt=1)
+
+    def test_retry_publisher_keeps_version_mapping_bytes_and_adds_distinct_signature_asset(self):
+        second=mapping.create(self.candidate,self.graph,publisher_identity={**self.publisher,'run_id':73,'attempt':2},registry=self.registry)
+        self.assertEqual(evidence.canonical(second),evidence.canonical(self.value))
+        first=mapping.asset_names('0.1.0',run=72,attempt=1);retry=mapping.asset_names('0.1.0',run=73,attempt=2)
+        self.assertEqual(first['mapping'],retry['mapping']);self.assertNotEqual(first['bundle'],retry['bundle'])
+        self.assertEqual(mapping.release_tag('0.1.0'),'foundation-image-v0.1.0')

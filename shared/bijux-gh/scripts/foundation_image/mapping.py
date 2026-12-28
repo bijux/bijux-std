@@ -9,6 +9,7 @@ from consumer.runtime import contracts as runtime
 from . import contracts, evidence
 
 KIND = 'foundation-executable-release'
+PUBLISHER_FIELDS = evidence.PRODUCER_FIELDS - {'run_id', 'attempt'}
 
 
 def require(condition, message):
@@ -43,10 +44,16 @@ def publisher(value, subject):
     return evidence.producer(value, request)
 
 
-def asset_names(version):
+def release_tag(version):
     contracts.semantic_version('v' + version)
+    return 'foundation-image-v' + version
+
+
+def asset_names(version, *, run, attempt):
+    contracts.semantic_version('v' + version)
+    require(type(run) is int and run>0 and type(attempt) is int and attempt>0, 'mapping signature assets require an actual native attempt')
     return {'mapping': 'foundation-image-' + version + '.json',
-            'bundle': 'foundation-image-' + version + '.sigstore.json'}
+            'bundle': 'foundation-image-' + version + '.' + str(run) + '-' + str(attempt) + '.sigstore.json'}
 
 
 def create(candidate, graph, *, publisher_identity, registry):
@@ -82,7 +89,8 @@ def create(candidate, graph, *, publisher_identity, registry):
     catalogue = runtime.catalogue({'schema_version': 1, 'releases': releases})
     return {'schema_version': 1, 'kind': KIND, 'subject': subject,
             'image_digest': candidate['image_digest'], 'candidate_evidence_sha256': evidence.sha256(evidence.canonical(candidate)),
-            'candidate_producer': candidate['producer'], 'publisher': publisher_identity,
+            'candidate_producer': candidate['producer'],
+            'publisher': {key:publisher_identity[key] for key in PUBLISHER_FIELDS},
             'catalogue': catalogue}
 
 
@@ -114,7 +122,8 @@ def verify(subject_path, bundle_path, *, expected_reference, expected_version,
             and value['image_digest'] == reference['image'].split('@')[1],
             'release mapping differs from the independently selected source/version/platform/digest')
     publisher(expected_publisher, expected_subject)
-    require(evidence.equal(value['publisher'], expected_publisher), 'release publisher differs from independent native identity')
+    require(evidence.equal(value['publisher'], {key:expected_publisher[key] for key in PUBLISHER_FIELDS}),
+            'release publisher differs from its independently selected owning source/workflow')
     publisher(value['candidate_producer'], expected_subject)
     require(isinstance(value['candidate_evidence_sha256'], str) and len(value['candidate_evidence_sha256']) == 64
             and all(c in '0123456789abcdef' for c in value['candidate_evidence_sha256']),
