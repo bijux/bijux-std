@@ -85,11 +85,13 @@ def inspect(engine: str, resolved: dict) -> str:
     """The reviewed catalogue binds index/platform/config before any image executes."""
     reference = resolved['reference']
     identifier = resolved['manifest_digest']
-    raw, status = invoke(engine, ['image', 'inspect', '--platform', reference['platform'], identifier])
+    lookup = reference['image'].split('@', 1)[1]
+    raw, status = invoke(engine, ['image', 'inspect', '--platform', reference['platform'], lookup])
     if status:
         # Classic Docker stores local images by config ID; containerd exposes
         # their leaf manifest. Both are bound by the same reviewed OCI graph.
-        raw, status = invoke(engine, ['image', 'inspect', '--platform', reference['platform'], resolved['configuration_digest']])
+        lookup = resolved['configuration_digest']
+        raw, status = invoke(engine, ['image', 'inspect', '--platform', reference['platform'], lookup])
     if status:
         raise ConsumerError('exact runtime is unavailable offline; explicitly materialize it first')
     rows = decode(raw)
@@ -113,7 +115,7 @@ def inspect(engine: str, resolved: dict) -> str:
         raise ConsumerError('physical image configuration, platform or executable identity differs from reviewed metadata')
     if resolved['scope'] == 'reviewed-release' and reference['image'] not in (row.get('RepoDigests') or []):
         raise ConsumerError('physical image is not bound to the reviewed repository/index digest')
-    return physical
+    return lookup
 
 
 def mount(path: Path) -> str:

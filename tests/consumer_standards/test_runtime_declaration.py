@@ -203,7 +203,7 @@ class RuntimeDeclarationTests(ConsumerFixture):
         leaf = {'Id': resolved['manifest_digest'], 'Os': 'linux', 'Architecture': 'amd64',
                 'Descriptor': {'digest': resolved['manifest_digest']}, 'Config': config}
         with patch.object(engine, 'invoke', return_value=(json.dumps([leaf]).encode(), 0)):
-            self.assertEqual(engine.inspect('docker', resolved), resolved['manifest_digest'])
+            self.assertEqual(engine.inspect('docker', resolved), resolved['reference']['image'].split('@')[1])
         leaf['Descriptor']['digest'] = 'sha256:' + '0' * 64
         with patch.object(engine, 'invoke', return_value=(json.dumps([leaf]).encode(), 0)):
             with self.assertRaisesRegex(ConsumerError, 'physical image'):
