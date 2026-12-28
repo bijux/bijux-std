@@ -3,7 +3,6 @@ import os
 import shutil
 import subprocess
 import sys
-import unittest
 
 from .fixtures import ROOT, ConsumerFixture
 from consumer import components, declaration, source
@@ -45,9 +44,11 @@ class NativeComponentTests(ConsumerFixture):
         self.assertEqual(self.command('update')['status'], 'unchanged')
         return discover
 
-    @unittest.skipUnless(shutil.which('gmake') and shutil.which('cargo') and shutil.which('rustfmt'),
-                         'native Rust Make qualification requires GNU Make, Cargo and rustfmt')
-    def test_documented_rust_make_entrypoint_runs_real_offline_format_check_and_refuses_drift(self):
+    def test_documented_rust_make_entrypoint_runs_available_formatter_or_refuses_missing_runtime(self):
+        make = shutil.which('gmake') or shutil.which('make')
+        self.assertIsNotNone(make, 'the component control requires GNU Make')
+        make_version = subprocess.check_output([make, '--version'], text=True).splitlines()[0]
+        self.assertTrue(make_version.startswith('GNU Make '), make_version)
         discover = self.install('make-rust')
         self.assertEqual([x['id'] for x in discover['effective_components']], ['make', 'make-rust'])
         for name in ('bijux-gh', 'bijux-ci', 'bijux-docs', 'bijux-makes-py', 'bijux-makes-node'):
@@ -56,25 +57,46 @@ class NativeComponentTests(ConsumerFixture):
         (self.root / 'Cargo.toml').write_text('[package]\nname="unregistered-component-control"\nversion="0.1.0"\nedition="2024"\n')
         path = self.root / 'src/lib.rs'; path.parent.mkdir(); path.write_text('pub fn answer() -> u32 {\n    42\n}\n')
         environment = dict(os.environ, CARGO_NET_OFFLINE='true', RUSTUP_AUTO_INSTALL='0')
-        help_result = subprocess.run(['gmake', '--no-print-directory', 'help'], cwd=self.root, env=environment,
+        help_result = subprocess.run([make, '--no-print-directory', 'help'], cwd=self.root, env=environment,
                                      capture_output=True, text=True, timeout=30)
         self.assertEqual(help_result.returncode, 0, help_result.stdout + help_result.stderr)
         self.assertIn('fmt-rs', help_result.stdout)
         before = path.read_bytes()
-        formatted = subprocess.run(['gmake', '--no-print-directory', 'fmt'], cwd=self.root, env=environment,
+        missing_runtime = self.base / 'without-cargo'
+        missing_runtime.mkdir()
+        for name in ('bash', 'mkdir'):
+            tool = shutil.which(name)
+            self.assertIsNotNone(tool)
+            (missing_runtime / name).symlink_to(tool)
+        unavailable = subprocess.run([make, '--no-print-directory', 'fmt'], cwd=self.root,
+                                     env=dict(environment, PATH=str(missing_runtime)),
+                                     capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(unavailable.returncode, 0)
+        self.assertIn('required tool is unavailable: cargo', unavailable.stderr)
+        self.assertEqual(path.read_bytes(), before)
+        if not (shutil.which('cargo') and shutil.which('rustfmt')):
+            print(json.dumps({'qualification': 'real-make-missing-runtime-refusal',
+                              'fixture_source': self.revision, 'make': make_version,
+                              'help_status': help_result.returncode,
+                              'missing_cargo_status': unavailable.returncode,
+                              'native_format_qualified': False,
+                              'authored_source_preserved': True}, sort_keys=True))
+            return
+        formatted = subprocess.run([make, '--no-print-directory', 'fmt'], cwd=self.root, env=environment,
                                     capture_output=True, text=True, timeout=30)
         self.assertEqual(formatted.returncode, 0, formatted.stdout + formatted.stderr)
         self.assertIn('cargo fmt --all -- --check', formatted.stdout)
         self.assertEqual(path.read_bytes(), before)
         path.write_text('pub fn answer()->u32{42}\n'); changed = path.read_bytes()
-        drift = subprocess.run(['gmake', '--no-print-directory', 'fmt'], cwd=self.root, env=environment,
+        drift = subprocess.run([make, '--no-print-directory', 'fmt'], cwd=self.root, env=environment,
                                capture_output=True, text=True, timeout=30)
         self.assertNotEqual(drift.returncode, 0); self.assertEqual(path.read_bytes(), changed)
-        tools = {name: subprocess.check_output([name, '--version'], text=True).splitlines()[0]
-                 for name in ('gmake', 'cargo', 'rustfmt')}
+        tools = {'make': make_version, **{name: subprocess.check_output([name, '--version'], text=True).splitlines()[0]
+                                          for name in ('cargo', 'rustfmt')}}
         print(json.dumps({'qualification': 'real-local-rust-component', 'fixture_source': self.revision,
                           'tools': tools, 'help_status': help_result.returncode, 'clean_fmt_status': formatted.returncode,
-                          'drift_fmt_status': drift.returncode, 'network_mode': 'cargo-offline',
+                          'drift_fmt_status': drift.returncode, 'missing_cargo_status': unavailable.returncode,
+                          'native_format_qualified': True, 'network_mode': 'cargo-offline',
                           'authored_source_preserved': True}, sort_keys=True))
 
     def test_github_library_has_exact_independent_membership_without_make_docs_or_activation(self):
