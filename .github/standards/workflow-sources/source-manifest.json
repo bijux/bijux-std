@@ -534,7 +534,7 @@
     ".github/scripts/workflow_execution/docs_routing.py": "079215c07133737bf18b68549054d38aa1c786fc961192a4c4861967a945799d",
     ".github/scripts/workflow_execution/events.py": "7dca84056f081a4279d41a2ce1e1419d9db6bf5fc8e8f79a9cdfcde15d0ec968",
     ".github/scripts/workflow_execution/foundation_authority.py": "771640ef55fa4007b702d8786e920f788be5f84cc3fb32add0f4a491f5955a91",
-    ".github/scripts/workflow_execution/masterclass.py": "9f5572431ce5c55e4f6694f2cac70d5f8650b93c6e2fc77e02c9a3f78d1d40e6",
+    ".github/scripts/workflow_execution/masterclass.py": "15530e4ef3e9d2868db8a276cba7ad05a75fff18560d392eafdb4df3dbfe0e41",
     ".github/scripts/workflow_execution/native_workflows.py": "8d70e724aa2d86a5be15ecfa2d296897bc30f717bf18d47b6059795dfc204a53",
     ".github/scripts/workflow_execution/publication.py": "187a381eb7baf4e0888b7040083a4512c5e0adfbba91b1291ba641f423b6865e",
     ".github/scripts/workflow_execution/refs.py": "a45960789d4a6a6faea92bd811ad407eb8e9d4bef391e8fde01ae423915386db",

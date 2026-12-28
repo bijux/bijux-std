@@ -313,10 +313,25 @@ class ActionReferenceAdmissionTests(unittest.TestCase):
 
     def test_each_hosted_caller_explicitly_admits_the_parser_before_validation(self):
         policy = MODULE.parse_workflow((ROOT / "shared/bijux-gh/workflows/github-policy.yml").read_bytes(), "policy")
-        standard = MODULE.parse_workflow((ROOT / ".github/workflows/bijux-std.yml").read_bytes(), "standard")
-        for name, steps in [("policy", policy["jobs"]["policy"]["steps"]), ("standard", standard["jobs"]["checks"]["steps"])]:
+        standard = MODULE.parse_workflow((ROOT / ".github/standards/workflow-sources/bijux-std.yml").read_bytes(), "standard")
+        native = MODULE.parse_workflow((ROOT / ".github/workflows/bijux-std.yml").read_bytes(), "native")
+        for name, steps in [("policy", policy["jobs"]["policy"]["steps"]), ("standard", standard["jobs"]["checks"]["steps"]),
+                            ("native", native["jobs"]["checks"]["steps"])]:
             with self.subTest(name=name):
                 checker = next(index for index, step in enumerate(steps) if "check_pinned_actions.py" in step.get("run", ""))
+                if name == "native":
+                    provision = next(index for index, step in enumerate(steps)
+                                     if step.get('name') == 'Bootstrap independently locked tool and system supply')
+                    self.assertLess(provision, checker)
+                    self.assertNotIn('if', steps[provision])
+                    self.assertIn('-m bijux_ci.runtime.bootstrap', steps[provision]['run'])
+                    self.assertIn("record['tools']['ruby']['environment']", steps[provision]['run'])
+                    lock = json.loads((ROOT / 'shared/bijux-ci/bijux_ci/runtime/supply.lock.json').read_bytes())
+                    self.assertEqual(lock['tools']['ruby']['version'], '3.3.12')
+                    bootstrap = (ROOT / 'shared/bijux-ci/bijux_ci/runtime/bootstrap.py').read_text()
+                    self.assertIn('Installed runtime executable differs from its locked archive', bootstrap)
+                    self.assertIn('YAML.respond_to?(:parse_stream)', bootstrap)
+                    continue
                 provision = next(index for index, step in enumerate(steps) if step.get("uses", "").startswith("ruby/setup-ruby@"))
                 admission = next(index for index, step in enumerate(steps) if "Ruby 3.3.12 required" in step.get("run", ""))
                 self.assertLess(provision, admission)
