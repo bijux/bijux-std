@@ -174,3 +174,14 @@ Source controls, local images and a successful source PR do not establish a new
 hosted candidate signature, registry visibility, anonymous pull or cross-repository
 artifact download access. Those actual results remain required for release
 acceptance after the accepted IaC admission capability is installed.
+
+
+The protected command keeps one bounded accepted claim-reader process per command.
+Its fixed pipe protocol has only `fresh`, `recheck` and `close`; it is not a generic
+provider executor. Immutable proof work can be reused, while each actual registry
+copy authorization performs full native/source freshness and clock checks. Pure
+planning/history callbacks recheck the same request and clock without repeating
+signatures. A new process, changed native attempt, expired copy window or uncertain
+reader completion cannot inherit authority from a serialized result. The initial
+reader waits boundedly for the exact controller claim artifact and successful
+issuer, avoiding a race with the target job that the controller just dispatched.

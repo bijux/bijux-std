@@ -181,3 +181,107 @@ def reobserve(receipt,environment,output):
     require(api.request('/commits/main').get('sha')==receipt['controller_revision'],
             'controller accepted source changed during live claim verification')
     return verified
+
+
+def resume(root,shared_root,environment):
+    """Reuse only verified source/tool locations; the new live worker grants nothing from this JSON."""
+    from .source import captured
+    root=Path(root).absolute();owner=root/'artifacts/foundation-images/work/guard-admission'
+    receipt=evidence.decode(captured(owner/'admission.json')[0])
+    normalized=request(environment)
+    require(environment.get('FOUNDATION_PUBLICATION_ENABLED')=='true'
+            and receipt.get('status')=='verified' and evidence.equal(receipt.get('request'),normalized)
+            and receipt.get('controller_revision')==environment.get('FOUNDATION_CONTROLLER_REVISION')
+            and receipt.get('stage')==environment.get('FOUNDATION_PUBLICATION_STAGE')
+            and receipt.get('controller_source')==str(owner/'controller-source')
+            and receipt.get('publisher_run_id')==contracts.positive_string(environment.get('GITHUB_RUN_ID'),'publisher run')
+            and receipt.get('publisher_attempt')==contracts.positive_string(environment.get('GITHUB_RUN_ATTEMPT'),'publisher attempt'),
+            'retained guard source locations differ from this native invocation')
+    expected_standard=root if Path(shared_root)==root/'shared' else owner/'standard-source'
+    require(receipt.get('standard_source')==str(expected_standard),
+            'retained guard substituted another accepted standards source')
+    return receipt
+
+
+class ClaimSession:
+    """One fixed accepted reader, bounded owned pipes and live write-boundary freshness."""
+    def __init__(self,receipt,environment,output):
+        import selectors
+        import time
+        self.receipt=receipt;self.environment=environment;self.started=time.monotonic();self.selector=selectors.DefaultSelector()
+        self.output=layout.fresh_directory(output);self.buffer=bytearray();self.errors=bytearray();self.closed=False
+        source=Path(receipt['controller_source']);standard=Path(receipt['standard_source'])
+        require(git(source,'rev-parse','HEAD').decode().strip()==receipt['controller_revision']
+                and not git(source,'status','--porcelain','--untracked-files=all')
+                and git(standard,'rev-parse','HEAD').decode().strip()==receipt['standard_revision']
+                and not git(standard,'status','--porcelain','--untracked-files=all'),
+                'accepted source changed before starting the live claim reader')
+        path=self.output/'request.json';path.write_bytes(evidence.canonical(receipt['request']))
+        purpose='copy' if receipt['stage']=='promotion' else 'release-receipt'
+        command=[sys.executable,'-E','-s','-B','-m','scripts.publication.github.claims',
+            '--controller-revision',receipt['controller_revision'],'--publisher-run',str(receipt['publisher_run_id']),
+            '--publisher-attempt',str(receipt['publisher_attempt']),'--standard-source',str(standard),
+            '--request-json',str(path),'--artifacts',str(self.output/'verification'),'--gh',receipt['gh'],
+            '--trusted-root',receipt['trusted_root'],'--purpose',purpose,'--session']
+        child={key:environment[key] for key in ('LANG','LC_ALL','GITHUB_JOB','GITHUB_REPOSITORY','GITHUB_REPOSITORY_ID',
+            'GITHUB_REPOSITORY_OWNER_ID','GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT','GITHUB_SHA','GITHUB_REF','GITHUB_EVENT_NAME',
+            'GITHUB_ACTOR','GITHUB_ACTOR_ID','GITHUB_TRIGGERING_ACTOR') if key in environment}
+        child.update(receipt['tool_environment']);child.update(GH_TOKEN=environment.get('GH_TOKEN',''),
+            PYTHONDONTWRITEBYTECODE='1',HOME=str(self.output))
+        self.process=subprocess.Popen(command,cwd=source,env=child,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,start_new_session=True)
+        self.selector.register(self.process.stdout,selectors.EVENT_READ);self.selector.register(self.process.stderr,selectors.EVENT_READ)
+        try:self.current=self._verified(self._read())
+        except BaseException:self.close();raise
+
+    def _read(self,*,limit=None):
+        import time
+        began=time.monotonic()
+        while b'\n' not in self.buffer:
+            remaining=300-(time.monotonic()-self.started)
+            if limit is not None:remaining=min(remaining,limit-(time.monotonic()-began))
+            require(remaining>0,'fixed live claim session exceeded its shared deadline')
+            require(self.selector.get_map(),'live claim reader closed without a complete response')
+            for key,_ in self.selector.select(min(remaining,1)):
+                body=os.read(key.fileobj.fileno(),65536)
+                if not body:self.selector.unregister(key.fileobj);continue
+                (self.buffer if key.fileobj is self.process.stdout else self.errors).extend(body)
+                require(len(self.buffer)+len(self.errors)<=contracts.MAX_EVIDENCE_BYTES,
+                        'fixed claim session response exceeded its bounded transport')
+        raw,_,rest=self.buffer.partition(b'\n');self.buffer=bytearray(rest)
+        return evidence.decode(bytes(raw))
+
+    def _verified(self,value):
+        receipt=self.receipt;purpose='copy' if receipt['stage']=='promotion' else 'release-receipt'
+        require(value.get('status')=='verified' and value.get('request_sha256')==contracts.request_sha256(receipt['request'])
+                and value.get('purpose')==purpose and value.get('controller_revision')==receipt['controller_revision']
+                and type(value.get('publisher_run_id')) is int and value['publisher_run_id']==receipt['publisher_run_id']
+                and type(value.get('publisher_attempt')) is int and value['publisher_attempt']==receipt['publisher_attempt'],
+                'live claim session returned another request or native publisher')
+        return value
+
+    def observe(self,*,fresh):
+        require(not self.closed and type(fresh) is bool,'live claim session is closed or command is invalid')
+        self.process.stdin.write(b'fresh\n' if fresh else b'recheck\n');self.process.stdin.flush()
+        value=self._verified(self._read())
+        require(value.get('claim_sha256')==self.current.get('claim_sha256'),
+                'live claim session changed its authenticated durable claim')
+        self.current=value;return value
+
+    def close(self):
+        import signal
+        if self.closed:return
+        self.closed=True
+        try:
+            if self.process.poll() is None:
+                self.process.stdin.write(b'close\n');self.process.stdin.flush()
+                value=self._read(limit=2);require(value.get('status')=='closed','claim session close was not acknowledged')
+                require(self.process.wait(timeout=2)==0,'claim session did not exit cleanly')
+        except (ValueError,OSError,subprocess.TimeoutExpired):
+            if self.process.poll() is None:
+                try:os.killpg(self.process.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                self.process.wait()
+        finally:
+            self.selector.close()
+            for stream in (self.process.stdin,self.process.stdout,self.process.stderr):stream.close()

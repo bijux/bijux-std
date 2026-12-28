@@ -104,8 +104,12 @@ def admission(root,shared,environment,output):
 
 def live_claim(receipt,environment,output):
     verified=controller.reobserve(receipt,environment,output)
+    return validate_live(verified,receipt['request'])
+
+
+def validate_live(verified,request):
     claim=verified.get('claim');digest=verified.get('claim_sha256')
-    require(isinstance(claim,dict) and claim.get('request_sha256')==contracts.request_sha256(receipt['request'])
+    require(isinstance(claim,dict) and claim.get('request_sha256')==contracts.request_sha256(request)
             and isinstance(digest,str) and re.fullmatch(r'[a-f0-9]{64}',digest)
             and hashlib.sha256(evidence.canonical(claim).rstrip(b'\n')).hexdigest()==digest,
             'live controller claim semantic digest or request differs')
@@ -154,22 +158,21 @@ def tool(root):
     return registry.approved_tool().install(root/WORK/'tools/oras')
 
 
-def promote(root,shared,environment):
+def promote(root,shared,environment,*,guarded,session):
     output=root/WORK
-    guarded=admission(root,shared,environment,output/'promotion-admission')
     request=guarded['request'];build.admit_source(root,request)
     counter=0
-    def fresh():
+    def fresh(*,complete=True):
         nonlocal counter
         counter+=1
-        return live_claim(guarded,environment,output/('copy-claim-'+str(counter)))
+        return validate_live(session.observe(fresh=complete),request)
     verified=fresh()
     candidate,image,_=candidate_artifacts(root,shared,request,environment,output/'candidate')
     # Candidate authentication belongs to the live signed controller claim reader:
     # that reader independently verifies this exact candidate before issuing the
     # request-bound durable lease. Local metadata is revalidated, never authority.
     def authorize(_descriptor):
-        current=fresh()
+        current=fresh(complete=_descriptor.get('operation') in {'copy-content','copy-version'})
         require(current['claim_sha256']==verified['claim_sha256'],'controller claim changed before publication')
         build.admit_source(root,request);return True
     def history(_request):
@@ -187,10 +190,12 @@ def execute(command,root,shared,environment):
     root=Path(root).absolute();shared=Path(shared).absolute()
     if command=='promotion-admission':
         return admission(root,shared,environment,root/WORK/'guard-admission')
-    if command=='promote':return promote(root,shared,environment)
-    if command=='verify-release':return verify_release(root,shared,environment)
-    if command=='publish-mapping':return publish_mapping(root,shared,environment)
-    raise ValueError('unsupported protected foundation release command')
+    actions={'promote':promote,'verify-release':verify_release,'publish-mapping':publish_mapping}
+    require(command in actions,'unsupported protected foundation release command')
+    guarded=controller.resume(root,shared,environment)
+    session=controller.ClaimSession(guarded,environment,root/WORK/(command+'-live-session'))
+    try:return actions[command](root,shared,environment,guarded=guarded,session=session)
+    finally:session.close()
 
 
 def source_observer(root,shared,request,output):
@@ -224,12 +229,12 @@ def source_observer(root,shared,request,output):
     return version,observe
 
 
-def verify_release(root,shared,environment):
+def verify_release(root,shared,environment,*,guarded=None,session=None):
     """A fresh credential-free pull executes the final digest on native AMD64."""
     output=root/WORK
-    guarded=admission(root,shared,environment,output/'release-admission')
+    require(guarded is not None and session is not None,'release verification requires a live owned claim session')
     request=guarded['request'];build.admit_source(root,request)
-    verified=live_claim(guarded,environment,output/'release-claim')
+    verified=validate_live(session.observe(fresh=True),request)
     executable=tool(root)
     authenticated=registry.Registry(request,executable,output/'release-private-registry',
         token=environment.get('GH_TOKEN'),actor=environment.get('GITHUB_ACTOR'))
@@ -259,7 +264,7 @@ def verify_release(root,shared,environment):
             'fresh public final digest failed native AMD64 source parity')
     # Native ARM64 was independently executed by the candidate producer; this
     # separate public consumer executes AMD64 and verifies the complete parent graph.
-    final=live_claim(guarded,environment,output/'release-final-claim')
+    final=validate_live(session.observe(fresh=True),request)
     require(final['claim_sha256']==verified['claim_sha256'],'release claim changed during independent pull')
     current=authenticated.read(output/'release-final-registry')
     promotion.verify_receipt(receipt,request=request,expected_publisher=receipt['publisher'],
@@ -316,12 +321,14 @@ def asset_listing(api,release_id):
     raise ValueError('release asset population exceeds its bound')
 
 
-def publish_mapping(root,shared,environment):
+def publish_mapping(root,shared,environment,*,guarded=None,session=None):
     """Publish immutable mapping bytes and an attempt-specific signature asset."""
     output=root/WORK
-    guarded=admission(root,shared,environment,output/'mapping-admission')
+    if guarded is None:guarded=admission(root,shared,environment,output/'mapping-admission')
+    def observe(name):
+        return validate_live(session.observe(fresh=True),guarded['request']) if session is not None else live_claim(guarded,environment,output/name)
     request=guarded['request']
-    verified=live_claim(guarded,environment,output/'mapping-claim')
+    verified=observe('mapping-claim')
     build.admit_source(root,request)
     target=output/'release'
     require({path.name for path in target.iterdir()}=={'mapping.json','mapping.sigstore.json','source-inputs.json'},
@@ -346,7 +353,7 @@ def publish_mapping(root,shared,environment):
                 'immutable mapping tag already belongs to another source')
     else:
         path=output/'mapping-tag-request.json';store(path,{'ref':'refs/tags/'+tag,'sha':request['source_revision']})
-        live_claim(guarded,environment,output/'mapping-before-tag')
+        observe('mapping-before-tag')
         github_write(guarded,environment,root,['api','--hostname','github.com','--method','POST',route+'/git/refs','--input',str(path)])
     releases=[row for row in release_listing(api) if row.get('tag_name')==tag]
     require(len(releases)<=1,'mapping release tag has duplicate releases')
@@ -355,7 +362,7 @@ def publish_mapping(root,shared,environment):
         store(path,{'tag_name':tag,'target_commitish':request['source_revision'],'name':'Foundation executable image '+request['version'],
             'body':'Immutable executable image mapping. OCI/tool version '+request['release_tag']+'.',
             'draft':False,'prerelease':False,'make_latest':'false'})
-        live_claim(guarded,environment,output/'mapping-before-release')
+        observe('mapping-before-release')
         github_write(guarded,environment,root,['api','--hostname','github.com','--method','POST',route+'/releases','--input',str(path)])
         releases=[row for row in release_listing(api) if row.get('tag_name')==tag]
     require(len(releases)==1 and releases[0].get('draft') is False and releases[0].get('prerelease') is False,
@@ -371,14 +378,14 @@ def publish_mapping(root,shared,environment):
             require(matches[0].get('size')==len(body) and matches[0].get('digest')=='sha256:'+hashlib.sha256(body).hexdigest(),
                     'immutable mapping asset already has different or unverified bytes')
         else:
-            live_claim(guarded,environment,output/('mapping-before-'+kind))
+            observe('mapping-before-'+kind)
             github_write(guarded,environment,root,['release','upload',tag,str(path),'--repo',request['repository']])
             matches=[row for row in asset_listing(api,release_id) if row.get('name')==name]
             require(len(matches)==1 and matches[0].get('size')==len(body)
                     and matches[0].get('digest')=='sha256:'+hashlib.sha256(body).hexdigest(),
                     'immutable mapping upload readback is unknown; fresh protected recovery is required')
     provider.current_source(api,request)
-    live_claim(guarded,environment,output/'mapping-final-claim')
+    observe('mapping-final-claim')
     return {'schema_version':1,'status':'published','repository':request['repository'],'mapping_tag':tag,
         'mapping_sha256':hashlib.sha256(subject).hexdigest(),'bundle_sha256':hashlib.sha256(bundle).hexdigest(),
         'image_digest':request['image_digest'],'immutable_assets':names,'old_assets_replaced':False,

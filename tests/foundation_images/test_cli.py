@@ -66,7 +66,7 @@ class ReleaseCommandTests(unittest.TestCase):
         import tempfile
         owner=ROOT/'artifacts/foundation-images/cli-transport-controls';owner.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=owner) as directory:
-            with patch.object(build := release.build,'run_bounded',return_value=(b'Uploaded asset\n',b'',0)) as run:
+            with patch.object(release.build,'run_bounded',return_value=(b'Uploaded asset\n',b'',0)) as run:
                 self.assertIsNone(release.github_write({'gh':'/qualified/gh'},
                     {'GH_TOKEN':'explicit-read-write-job-token','GITHUB_TOKEN':'must-not-inherit','PATH':'/usr/bin'},
                     Path(directory),['release','upload','foundation-image-v0.1.0','mapping.json']))
