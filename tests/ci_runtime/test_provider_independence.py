@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import tempfile
 from pathlib import Path
 import sys
 import unittest
@@ -26,6 +29,58 @@ class ProviderIndependenceTests(unittest.TestCase):
         self.assertEqual(bootstrap.NODE_VERSION, '24.21.0')
         self.assertEqual(len([row for row in current['jobs']['checks']['strategy']['matrix']['include']
                               if row['check'] == 'contracts']), 6)
+
+    def test_owning_bootstrap_denies_gitlab_before_supply_and_retains_real_consumer_evidence(self):
+        current = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_text())
+        for name, job in current['jobs'].items():
+            steps = job.get('steps', [])
+            bootstrap_steps = [i for i, row in enumerate(steps)
+                               if row.get('name') == 'Bootstrap independently locked tool and system supply']
+            if not bootstrap_steps:
+                continue
+            with self.subTest(job=name):
+                denial = [i for i, row in enumerate(steps) if '-m bijux_ci.runtime.isolation ' in row.get('run', '')]
+                self.assertEqual(len(denial), 1)
+                self.assertLess(denial[0], bootstrap_steps[0])
+                self.assertNotIn('if', steps[denial[0]])
+        checks = current['jobs']['checks']['steps']
+        consumer = next(row for row in checks if row.get('name') == 'Verify real retained IaC consumer without GitLab')
+        self.assertEqual(consumer['if'], "${{ matrix.check == 'standard' }}")
+        self.assertIn('bijux_ci.execution.bootstrap_contracts', consumer['run'])
+        self.assertIn('bijux_ci.runtime.compatibility', consumer['run'])
+        artifact = next(row for row in checks if row.get('with', {}).get('name', '').startswith('provider-independent-bootstrap-'))
+        self.assertEqual(artifact['if'], "${{ always() && matrix.check == 'standard' }}")
+        self.assertIn('artifacts/ci/consumer-compatibility/receipt.json', artifact['with']['path'])
+        self.assertNotIn('artifacts/ci/runtime/supply', artifact['with']['path'])
+        shared = json.loads((ROOT / 'shared/bijux-gh/ci/standards.yml').read_text())
+        self.assertNotIn('bijux_ci.runtime.isolation', json.dumps(shared))
+
+    def test_actual_inline_consumer_handoff_imports_its_explicit_source_in_a_clean_child(self):
+        document = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_text())
+        step = next(row for row in document['jobs']['checks']['steps']
+                    if row.get('name') == 'Verify real retained IaC consumer without GitLab')
+        code = step['run'].split("<<'PY_COMPATIBILITY'\n", 1)[1].split('\nPY_COMPATIBILITY', 1)[0]
+        owner = ROOT / 'artifacts/tests/consumer-handoff'
+        owner.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=owner) as directory:
+            root = Path(directory)
+            package = root / 'shared/bijux-ci/bijux_ci/runtime'
+            package.mkdir(parents=True)
+            (package / '__init__.py').write_text('')
+            (package.parent / '__init__.py').write_text('')
+            (package / 'compatibility.py').write_text(
+                "from pathlib import Path\nimport json,sys\n"
+                "Path('observed.json').write_text(json.dumps({'argv':sys.argv[1:],'source':__file__}))\n")
+            binary = root / 'artifacts/ci/contracts/python/bin'
+            binary.mkdir(parents=True)
+            (binary / 'python3').symlink_to(sys.executable)
+            environment = {key: value for key, value in os.environ.items() if key not in {'PYTHONPATH','PYTHONHOME'}}
+            result = subprocess.run([sys.executable, '-B', '-c', code], cwd=root, env=environment,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            observed = json.loads((root / 'observed.json').read_text())
+            self.assertEqual(observed['argv'], ['--root', str(root)])
+            self.assertEqual(Path(observed['source']), package / 'compatibility.py')
 
     def test_all_runtime_origins_are_public_and_historical_registry_bytes_remain_explicit(self):
         lock = bootstrap.read_lock()

@@ -239,6 +239,31 @@ PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GI
                     'uses':'actions/cache/save@'+CACHE_REVISION,'with':{'path':'artifacts/ci/runtime/supply','key':cache_key}})
             else:steps.append(step)
         if 'steps' in job:job['steps']=steps
+    if include_github_policy:
+        for job in jobs.values():
+            steps=[]
+            for step in job.get('steps',[]):
+                if step.get('id')=='runtime-supply-restore':
+                    steps.append({'name':'Prove retired GitLab services unavailable before bootstrap',
+                        'run':'PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.isolation --root "$GITHUB_WORKSPACE"'})
+                steps.append(step)
+            if 'steps' in job:job['steps']=steps
+        checks['steps'].insert(-1,{'name':'Verify real retained IaC consumer without GitLab',
+            'if':"${{ matrix.check == 'standard' }}",'run':"""set -euo pipefail
+PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.execution.bootstrap_contracts
+python3 - <<'PY_COMPATIBILITY'
+from pathlib import Path
+import os,subprocess
+root=Path.cwd()
+environment=dict(os.environ,PATH=str(root/'artifacts/ci/contracts/python/bin')+os.pathsep+os.environ['PATH'],
+    PYTHONPATH=str(root/'shared/bijux-ci'))
+subprocess.run(['python3','-B','-m','bijux_ci.runtime.compatibility','--root',str(root)],env=environment,check=True)
+PY_COMPATIBILITY
+"""})
+        receipt=upload('provider-independent-bootstrap',
+            'artifacts/ci/runtime/gitlab-unavailable.json\nartifacts/ci/runtime/installed.json\nartifacts/ci/runtime/package-inventories.json\nartifacts/ci/runtime/contracts.json\nartifacts/ci/consumer-compatibility/*.log\nartifacts/ci/consumer-compatibility/receipt.json')
+        receipt['if']="${{ always() && matrix.check == 'standard' }}"
+        checks['steps'].append(receipt)
     if source_revision is not None:
         for job in jobs.values():
             for step in job.get('steps',[]):

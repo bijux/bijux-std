@@ -376,6 +376,14 @@
       "executable": false,
       "type": "regular"
     },
+    "shared/bijux-ci/bijux_ci/runtime/compatibility.py": {
+      "executable": false,
+      "type": "regular"
+    },
+    "shared/bijux-ci/bijux_ci/runtime/isolation.py": {
+      "executable": false,
+      "type": "regular"
+    },
     "shared/bijux-ci/bijux_ci/runtime/openapi-requirements.lock": {
       "executable": false,
       "type": "regular"
@@ -545,7 +553,7 @@
     ".github/scripts/workflow_execution/dependency_prs.py": "fed3f0dd044fe47e32603569f4d1d7435b388efd9478446846e65dab0cd62d1d",
     ".github/scripts/workflow_execution/docs_routing.py": "079215c07133737bf18b68549054d38aa1c786fc961192a4c4861967a945799d",
     ".github/scripts/workflow_execution/events.py": "7dca84056f081a4279d41a2ce1e1419d9db6bf5fc8e8f79a9cdfcde15d0ec968",
-    ".github/scripts/workflow_execution/foundation_authority.py": "0b65493956836ef6cb9c0679d6eda2d2e7ee300e1d5d646864b6e20b2eecb2ac",
+    ".github/scripts/workflow_execution/foundation_authority.py": "517ac6d675b6df40b670963cb38f9023bb822fdfe7f06925ab36fd662e9e28bb",
     ".github/scripts/workflow_execution/masterclass.py": "15530e4ef3e9d2868db8a276cba7ad05a75fff18560d392eafdb4df3dbfe0e41",
     ".github/scripts/workflow_execution/native_workflows.py": "5bee17f907f534658deee6a58ff51df46321c898bd5bfa69a34646d2797dbaa7",
     ".github/scripts/workflow_execution/publication.py": "187a381eb7baf4e0888b7040083a4512c5e0adfbba91b1291ba641f423b6865e",
@@ -594,16 +602,18 @@
     "shared/bijux-ci/bijux_ci/reporting/artifacts.py": "c8b14c356346911bee25afb052c76e166aff92e56a32aeddfcd58b2c47975509",
     "shared/bijux-ci/bijux_ci/reporting/browser.py": "05299f500454e29dfc9b1333930df2985acb9a2be8973a39770d3a928c672bb1",
     "shared/bijux-ci/bijux_ci/reporting/family.py": "b260afc042d93a8ee6aef211c68a48b30d357f41e0d7e273b201729320f83d03",
-    "shared/bijux-ci/bijux_ci/runtime/README.md": "e995b9c9938785484050d3410e50298590314c93b569034348a20adc7c79d45e",
+    "shared/bijux-ci/bijux_ci/runtime/README.md": "7def369737a2ba47362cf8c84d0c04bc0d83fa25131ab21247237e89fa60df5b",
     "shared/bijux-ci/bijux_ci/runtime/__init__.py": "2811152389b5f697f74a36d498f68a76125f6f16c2786a4d360d889b5cf51ed4",
     "shared/bijux-ci/bijux_ci/runtime/bootstrap.py": "88a205fc49228cf9476096f779d6f188fa7aa55aadc5d236e109a2ef8db556b1",
     "shared/bijux-ci/bijux_ci/runtime/checkout.py": "cdf15c83fe19a694392fa1273acabe301c2e95b3937580c54633430913e572c0",
+    "shared/bijux-ci/bijux_ci/runtime/compatibility.py": "b7a21b6748b36ecaae8d361a0afee08ddb8af15d513c90407d44f2bb8087dad9",
+    "shared/bijux-ci/bijux_ci/runtime/isolation.py": "176cb48f84ee2f115ebb7a2beb9e4812f6c2e9a937a0bc84e0cfc16a1912cec2",
     "shared/bijux-ci/bijux_ci/runtime/openapi-requirements.lock": "298f5e91b1341d56a38f058b4490de82f377846ce6d184037176de0f2aec59c3",
     "shared/bijux-ci/bijux_ci/runtime/supply.lock.json": "673006eed1b3c8acc570dd1e8af59a07d6671eba7eee474487c43d65ef55cc5e",
     "shared/bijux-ci/bijux_ci/runtime/toolchain.py": "53f68b3708c1b42f50a80da85b9be4b9cf7f1db9b6b64742dee5d6b19e73bf2b",
     "shared/bijux-gh/ci/README.md": "50311a831e0fad92a19df41def0903d8efe2a4876d7ab6b1bfdef4411db1a2a4",
     "shared/bijux-gh/ci/collect_units.py": "e34cb18fe5153abcaa8c6b5efd976e155b9971f4388b55fd5fbdcb597df466be",
-    "shared/bijux-gh/ci/compose.py": "27284a8aaef994bb80fcb02e822a8e752d8dc2d22238542657a6a8803586dbb7",
+    "shared/bijux-gh/ci/compose.py": "bc75d3ff0c3f3069a6917edc3b613bb959031fa020095724a0572927686285d9",
     "shared/bijux-gh/ci/native.py": "de0af92578f7954eecfea5d0b780ed6ddd8d757d9e1d9f3b2da8a0c8d999c5e5",
     "shared/bijux-gh/ci/pack_frontend.py": "36d356057b00239b7bbf46aa0ab13fe4eaa9c0779a87064ff6ee465ca8621f7a",
     "shared/bijux-gh/ci/producer-signing.yml": "a6cc9ee73da8ede1d4bf0a1f59d833f5e349f716e3be91453cac0e4b44741c50",

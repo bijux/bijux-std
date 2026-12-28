@@ -207,7 +207,7 @@ def validate_authority(repository: dict) -> dict | None:
     expected = contract_schema(repository.get('name'), declared.get('schema'))
     _exact(repository['foundation_authority'], expected, 'foundation_authority')
     if repository['name'] == 'bijux-iac' and repository.get('standard_capabilities') != ['common', 'gitlab']:
-        raise ValueError('bijux-iac must retain common and gitlab runtime capabilities')
+        raise ValueError('bijux-iac requires common and explicit historical gitlab adapter capabilities')
     return copy.deepcopy(repository['foundation_authority'])
 
 
