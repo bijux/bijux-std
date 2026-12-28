@@ -114,3 +114,53 @@ class MaintainedVerifierBoundaryTests(unittest.TestCase):
                 runner.return_value=SimpleNamespace(returncode=0,stdout=output)
                 source[policy['root_path']]+=b' '
                 with self.assertRaises(ValueError):invoke()
+
+
+class InlineRootSignerTests(unittest.TestCase):
+    def fixture(self):
+        policy={'signer_mode':'inline-root','repository':'bijux/bijux-std','repository_id':1212849789,'owner_id':222414480,
+            'root_path':'.github/workflows/release-foundation-image.yml','root_sha256':'b'*64,
+            'signer_repository':'bijux/bijux-std','signer_repository_id':1212849789,'signer_owner_id':222414480,
+            'signer_path':'.github/workflows/release-foundation-image.yml','signer_sha256':'b'*64,'signer_revision':'a'*40,
+            'closure':{'nodes':[{'kind':'root','repository':'bijux/bijux-std','revision':'a'*40,
+                'path':'.github/workflows/release-foundation-image.yml','sha256':'b'*64}],'edges':[]}}
+        origin={'root_source':{'revision':'a'*40},'context_source':{'revision':'a'*40}}
+        return policy,origin
+
+    def test_inline_signer_is_exact_authenticated_root_without_duplicate_workflow_node(self):
+        policy,origin=self.fixture()
+        self.assertIs(ATTESTATION.accepted_signer_closure(policy,origin),policy['closure'])
+
+    def test_inline_source_identity_context_hash_and_duplicate_signer_all_refuse(self):
+        for key,value in [('signer_repository_id',1223469411),('signer_owner_id',1),
+                          ('signer_revision','f'*40),('signer_sha256','f'*64),('root_sha256','f'*64)]:
+            policy,origin=self.fixture();policy[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):ATTESTATION.accepted_signer_closure(policy,origin)
+        policy,origin=self.fixture();origin['context_source']['revision']='f'*40
+        with self.assertRaises(ValueError):ATTESTATION.accepted_signer_closure(policy,origin)
+        policy,origin=self.fixture();node=copy.deepcopy(policy['closure']['nodes'][0]);node['kind']='workflow'
+        policy['closure']['nodes'].append(node)
+        with self.assertRaises(ValueError):ATTESTATION.accepted_signer_closure(policy,origin)
+
+    def test_foreign_or_different_path_still_requires_exact_reusable_workflow(self):
+        for key,value in [('signer_repository','other/owner'),('signer_path','.github/workflows/other.yml')]:
+            policy,origin=self.fixture();policy[key]=value
+            with self.assertRaises(ValueError):ATTESTATION.accepted_signer_closure(policy,origin)
+
+
+class InlineCertificatePolicyTests(unittest.TestCase):
+    fixture=VerifiedCertificatePolicyTests.fixture
+    verify=VerifiedCertificatePolicyTests.verify
+    def test_explicit_inline_manual_mode_uses_ref_URI_and_exact_source_digest(self):
+        data,policy,digest=self.fixture()
+        certificate=data['verification'][0]['verificationResult']['signature']['certificate']
+        revision=certificate['sourceRepositoryDigest'];certificate['buildConfigDigest']=revision
+        policy.update(signer_mode='inline-root',signer_repository=policy['repository'],
+            signer_path=policy['root_path'],signer_revision=revision,context_source_revision=revision)
+        uri='https://github.com/'+policy['repository']+'/'+policy['root_path']+'@refs/heads/main'
+        certificate.update(buildSignerURI=uri,subjectAlternativeName=uri,buildSignerDigest=revision)
+        self.assertEqual(self.verify(data,policy,digest)['status'],'verified')
+        policy.pop('signer_mode')
+        with self.assertRaises(ValueError):self.verify(data,policy,digest)
+        policy['signer_mode']='inline-root';policy['context_source_revision']='f'*40
+        with self.assertRaises(ValueError):self.verify(data,policy,digest)

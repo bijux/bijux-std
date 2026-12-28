@@ -8,6 +8,14 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Update the shared OpenAPI Generator and Redocly toolchain pins.
 - Refresh managed checksums and verify the generated workflow projection.
 
+### [#435](https://github.com/bijux/bijux-std/pull/435) — executable foundation image publication
+
+- Add a distinct two-repository executable OCI workflow while retaining existing product ORAS publishers and version namespaces.
+- Build each native platform once, qualify its exact source/runtime/payload and physical project licences, assemble the tested graph and retain deterministic SBOM and signed candidate evidence.
+- Require a current source-bound IaC claim and exclusive package custody; upload exact content by digest before admitting a version tag from a fresh complete authenticated catalogue.
+- Verify an anonymous final-digest pull against accepted source and publish immutable version mappings with attempt-specific signatures; preserve conflicts and uncertain writes for explicit recovery.
+- Keep publication inactive until accepted IaC admission is installed. Local and represented controls do not establish a new hosted build, registry publication, public availability or vulnerability clearance.
+
 ### [#434](https://github.com/bijux/bijux-std/pull/434) — immutable offline consumer images
 
 - Add an explicit image declaration and shared local/CI resolver that verify reviewed producer, source, platform and complete OCI identities before execution; retain SHA consumers and independent documentation/policy pins.

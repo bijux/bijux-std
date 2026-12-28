@@ -311,10 +311,18 @@
     "bijux-std": {
       ".github/required-status-checks.md": "f6b5df97bcbe5d66d080c2ed4c11ec47a0df5e75dc47f21b6696731a9070a4f9",
       ".github/rulesets/main-branch-protection.json": "55ca5fd295efb8a8ae8a3c268e20224ec3137766b735fa7624f9ad3908cda53f",
-      ".github/workflows/bijux-std.yml": "2899d3929f009b569cabd757d055ce778fcb64ce8930fd348a084021998a9167",
+      ".github/workflows/bijux-std.yml": "445bcf46fddb2ce0d88b06a08b525578a1adeeb6c224db8146e3feceb06fc00b",
       ".github/workflows/github-policy.yml": null,
       ".github/workflows/pr-approval-policy.yml": null,
       ".github/workflows/review-decision.yml": "bb9abc35ff6008192a338c4452f9424d5dd319ecc143fb5ab30d1a0afe76ad9b"
+    }
+  },
+  "foundation_images": {
+    "bijux-std": {
+      ".github/workflows/release-foundation-image.yml": "2d8ce645c17d9d21bd5a892d9c001577f6fb612b1b58d5f622cfc9ff8a97a32b"
+    },
+    "bijux-iac": {
+      ".github/workflows/release-foundation-image.yml": "2d8ce645c17d9d21bd5a892d9c001577f6fb612b1b58d5f622cfc9ff8a97a32b"
     }
   }
 }
