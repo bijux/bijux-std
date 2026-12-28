@@ -5,6 +5,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 ### [#437](https://github.com/bijux/bijux-std/pull/437) — shared release and Rust tooling actions
 
 - Update the shared GitHub release publisher and Rust tooling installer to reviewed action versions.
+- Update the shared OpenAPI Generator and Redocly toolchain pins.
 - Refresh managed checksums and verify the generated workflow projection.
 
 ### [#434](https://github.com/bijux/bijux-std/pull/434) — immutable offline consumer images

@@ -126,8 +126,8 @@ class PythonApiBootstrapTests(unittest.TestCase):
         calls = self.calls()
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0]["args"][0], "install")
-        self.assertIn("@openapitools/openapi-generator-cli@2.44.1", calls[0]["args"])
-        self.assertIn("@redocly/cli@2.93.0", calls[0]["args"])
+        self.assertIn("@openapitools/openapi-generator-cli@2.45.0", calls[0]["args"])
+        self.assertIn("@redocly/cli@2.99.0", calls[0]["args"])
         self.assertFalse(self.marker.exists())
 
 
