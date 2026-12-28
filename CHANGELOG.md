@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#430](https://github.com/bijux/bijux-std/pull/430) — GitHub contributor routing
+
+- Direct contributions to protected GitHub main and retain GitLab projects as historical records.
+- Distinguish current authority from historical publisher and profile defaults; runtime and release follow-through remains open.
+
 ### [#429](https://github.com/bijux/bijux-std/pull/429) — independent standards component selection
 
 - Select versioned components and explicit dependencies through the existing consumer-owned declaration, with exact source and ownership verification.
