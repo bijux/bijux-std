@@ -118,9 +118,19 @@ print(json.dumps(result,sort_keys=True))
 
 
 def qualify_layout(layout, *, expected_repository, expected_source, expected_version, expected_platforms, expected_index,
-                   source_version, license_hashes, output, engine='docker', run_owned=None, source_observe=None):
+                   source_version, license_hashes, output, engine='docker', run_owned=None, source_observe=None,
+                   execution_platforms=None):
     """Require graph admission before loading an engine capability or executing bytes."""
     require(isinstance(expected_repository, str) and expected_repository in IMAGE_COMMANDS, 'qualification is limited to the two owning repositories')
+    require(isinstance(expected_platforms, (list, tuple)) and expected_platforms
+            and all(isinstance(item, str) for item in expected_platforms)
+            and len(set(expected_platforms)) == len(expected_platforms),
+            'qualification requires distinct expected graph platforms')
+    selected = list(expected_platforms) if execution_platforms is None else execution_platforms
+    require(isinstance(selected, (list, tuple)) and selected and all(isinstance(item, str) for item in selected)
+            and len(set(selected)) == len(selected) and set(selected).issubset(set(expected_platforms)),
+            'execution platforms must be a nonempty distinct subset of the verified graph')
+    selected = list(selected)
     source_identity(source_version, expected_repository, expected_version)
     expected_licences = oci.PROFILES[expected_repository]['licence_paths']
     require(isinstance(license_hashes, dict) and set(license_hashes) == set(expected_licences)
@@ -230,7 +240,7 @@ def qualify_layout(layout, *, expected_repository, expected_source, expected_ver
                     'image result differs from independent accepted-source observation')
 
     try:
-        for platform_name in expected_platforms:
+        for platform_name in selected:
             prefix = platform_name.replace('/', '-')
             version = run(prefix + '-version', platform_name, ['version'], expected_status=0)
             version_matches(version, source_version, expected_repository)
@@ -267,9 +277,10 @@ def qualify_layout(layout, *, expected_repository, expected_source, expected_ver
                         'image did not preserve authoritative absent-policy drift in readonly comparison')
                 parity(validated, expected_validation)
                 parity(compared, expected_comparison)
-        report = {'schema_version': 1, 'status': 'qualified' if source_observe is not None else 'partial', 'repository': expected_repository,
+        report = {'schema_version': 1, 'status': 'qualified' if source_observe is not None and set(selected) == set(expected_platforms) else 'partial', 'repository': expected_repository,
                   'source_revision': expected_source, 'version': expected_version,
                   'image_digest': image, 'platforms': list(expected_platforms),
+                  'executed_platforms': selected, 'all_platforms_executed': set(selected) == set(expected_platforms),
                   'oci_graph_sha256': hashlib.sha256(canonical(graph)).hexdigest(),
                   'source_version_sha256': hashlib.sha256(canonical(source_version)).hexdigest(),
                   'project_license_hashes': license_hashes, 'observations': observations,

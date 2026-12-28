@@ -79,6 +79,8 @@ class QualificationTests(unittest.TestCase):
     def test_two_platform_readonly_runtime_matches_independent_source_and_project_licences(self):
         report = self.qualify()
         self.assertEqual(report['status'], 'qualified')
+        self.assertEqual(report['executed_platforms'], ['linux/arm64', 'linux/amd64'])
+        self.assertTrue(report['all_platforms_executed'])
         self.assertTrue(report['source_plan_parity_verified'])
         self.assertEqual(len(self.calls), 8)
         for argv in self.calls:
@@ -92,6 +94,24 @@ class QualificationTests(unittest.TestCase):
             self.assertNotIn('--privileged', argv)
         self.assertFalse(report['registry_verified'])
         self.assertFalse(report['native_execution_claim'])
+
+    def test_full_graph_can_be_verified_while_only_native_platform_executes(self):
+        report = self.qualify(execution_platforms=['linux/amd64'])
+        self.assertEqual(report['status'], 'partial')
+        self.assertEqual(report['platforms'], ['linux/arm64', 'linux/amd64'])
+        self.assertEqual(report['executed_platforms'], ['linux/amd64'])
+        self.assertFalse(report['all_platforms_executed'])
+        self.assertEqual(len(self.calls), 4)
+        self.assertTrue(all(argv[argv.index('--platform') + 1] == 'linux/amd64' for argv in self.calls))
+        MODULE.oci.inspect_layout.assert_called_once()
+        self.assertEqual(MODULE.oci.inspect_layout.call_args.kwargs['expected_platforms'], ('linux/arm64', 'linux/amd64'))
+
+    def test_invalid_execution_subsets_refuse_before_graph_or_engine(self):
+        for selected in ([], ['linux/arm64', 'linux/arm64'], ['linux/ppc64le'], 'linux/arm64', [None]):
+            with self.subTest(selected=selected), self.assertRaises(ConsumerError):
+                self.qualify(execution_platforms=selected)
+        self.assertEqual(self.calls, [])
+        MODULE.oci.inspect_layout.assert_not_called()
 
     def test_missing_source_parity_is_explicit_partial_not_full_candidate_qualification(self):
         report = self.qualify(source_observe=None)
