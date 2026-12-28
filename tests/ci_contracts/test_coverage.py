@@ -47,7 +47,10 @@ class IndependentCoverageTests(unittest.TestCase):
             for key in ('expected_ids', 'executed_ids'):
                 receipt[key] = [name for name in receipt[key] if name != missing]
             receipt['case_results'] = [row for row in receipt['case_results'] if row['id'] != missing]
-        with self.assertRaisesRegex(ValueError, 'independent'):
+        self.assertIn(missing, discovery['universe_ids'])
+        self.assertTrue(all(receipt['universe_sha256'] == owner.universe_digest(receipt['universe_ids'])
+                            for receipt in receipts))
+        with self.assertRaisesRegex(ValueError, 'universe'):
             owner.verify_coverage(receipts, 'a' * 40, discovery=discovery)
 
     def test_missing_stale_or_altered_discovery_never_qualifies(self):
