@@ -132,6 +132,22 @@ class ComplexityTests(QualityFixture):
             self.assertFalse((self.output / '_passed').exists())
             self.assertEqual(json.loads((self.output / 'radon-json.result.json').read_text())['status'], 'pending')
 
+    def test_interrupted_lint_text_stage_retains_diagnostic_without_prior_success(self):
+        benign = {'mixed.py': [next(row for row in self.payload['mixed.py'] if row['name'] == 'benign')]}
+        self.assertEqual(self.lint_command(benign).returncode, 0)
+        self.modes['radon'] = {'interrupt': True, 'stdout': 'current incomplete Radon diagnostic\n'}
+        original = self.makefile
+        self.makefile = self.lint
+        try:
+            result = self.command(target='lint-artifacts', interrupt=True)
+        finally:
+            self.makefile = original
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.output / '_passed').exists())
+        self.assertEqual(json.loads((self.output / 'radon-json.result.json').read_text())['status'], 'pending')
+        self.assertIn('current incomplete Radon diagnostic', (self.output / 'radon.log').read_text())
+        self.assertEqual((self.output / 'radon-threshold.log').read_text(), '')
+
     def test_successful_json_producer_with_no_output_is_invalid_evidence(self):
         tool = self.root / 'empty-producer.py'
         tool.write_text('raise SystemExit(0)\n')
