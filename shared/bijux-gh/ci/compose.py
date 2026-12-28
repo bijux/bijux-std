@@ -13,6 +13,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'shared/bijux-ci'))
 from bijux_ci.reporting.family import native_owners
+from bijux_ci.contracts import partitioning
 from bijux_ci.runtime.toolchain import PLAYWRIGHT_BASE_IMAGE
 
 CHECKOUT='actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
@@ -52,6 +53,7 @@ def compose(*,repository="bijux/bijux-std",repository_id=1212849789,owner_id=222
         raise ValueError('An isolated workload requires an explicit immutable Std source checkout')
     if repository=='bijux/bijux-std' and source_revision is not None:
         raise ValueError('Foundation validation uses its actual current event checkout')
+    partition_count=partitioning.configured_partitions()
     renderer=runpy.run_path(str(ROOT/'.github/scripts/render_repo_configs.py'))
     policy=renderer['WORKFLOW_EXECUTION']
     value=policy.parse_workflow((ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_bytes(),'accepted frontend source')
@@ -122,7 +124,7 @@ PY_PLAN
         jobs['github-policy']['permissions']['pull-requests']='read'
     checks=jobs['checks'];checks['name']='${{ matrix.owner }}';checks['timeout-minutes']="${{ matrix.check == 'contracts' && 30 || 20 }}"
     checks['strategy']={'fail-fast':False,'matrix':{'include':[{'check':'standard','partition':0,'owner':'std / standard'}]+[
-        {'check':'contracts','partition':index,'owner':'std / contracts'+(' / partition '+str(index+1) if index else '')} for index in range(6)]}}
+        {'check':'contracts','partition':index,'owner':'std / contracts'+(' / partition '+str(index+1) if index else '')} for index in range(partition_count)]}}
     checks['steps']=[{'name':'Checkout exact candidate source','uses':CHECKOUT,'with':{'fetch-depth':0,'persist-credentials':False}},bootstrap(),
         {'name':'Prepare exact isolated contract dependencies','if':"${{ matrix.check == 'contracts' }}",
          'run':'PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.execution.bootstrap_contracts'},
@@ -140,10 +142,10 @@ import os,subprocess
 index=int(os.environ['CONTRACT_PARTITION'])
 env={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}
 subprocess.run(['make','contract-tests' if index==0 else 'contract-unit-tests','CONTRACT_UNIT_PARTITION='+str(index),
-    'CONTRACT_UNIT_PARTITION_COUNT=6','CONTRACT_ARTIFACT_ROOT=artifacts/ci/partition-'+str(index)],env=env,check=True)
+    'CONTRACT_UNIT_PARTITION_COUNT=__CONTRACT_PARTITION_COUNT__','CONTRACT_ARTIFACT_ROOT=artifacts/ci/partition-'+str(index)],env=env,check=True)
 PY_CONTRACT
 fi
-'''},
+'''.replace('__CONTRACT_PARTITION_COUNT__',str(partition_count))},
         {'name':'Retain actual complete partition cases','if':"${{ always() && matrix.check == 'contracts' }}",'uses':UPLOAD,
          'with':{'name':'contracts-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.partition }}',
                  'path':'artifacts/ci/partition-${{ matrix.partition }}/unit-results.json','if-no-files-found':'error','retention-days':14}}]
