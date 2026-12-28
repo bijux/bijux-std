@@ -39,7 +39,7 @@
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}std / input plan",
       "if": "${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && github.event_name != 'pull_request_review') || (github.event.pull_request.user.login != 'dependabot[bot]' && (github.event.pull_request.user.login != 'github-actions[bot]' || github.event.pull_request.head.ref != 'automation/dependency-lock-refresh'))) && (github.repository_id == '1212849789' && github.repository_owner_id == '222414480' && (((github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && github.event_name != 'pull_request_review') || (github.event.pull_request.user.login != 'dependabot[bot]' && (github.event.pull_request.user.login != 'github-actions[bot]' || github.event.pull_request.head.ref != 'automation/dependency-lock-refresh'))) && (github.repository == 'bijux/bijux-std'))) }}",
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "permissions": {
         "contents": "read",
         "actions": "read"
@@ -179,6 +179,11 @@
           "run": "set -euo pipefail\npython3 - <<'PY_CHECKOUT'\n\"\"\"Transfer an exactly validated hosted checkout to its actual container user.\"\"\"\nfrom __future__ import annotations\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport stat\nimport subprocess\n\nORIGINS={'https://github.com/bijux/bijux-std','https://github.com/bijux/bijux-std.git',\n         'git@github.com:bijux/bijux-std','git@github.com:bijux/bijux-std.git'}\n\n\ndef require(condition,message):\n    if not condition:raise ValueError(message)\n\n\ndef own(root,expected_source):\n    root=Path(root).absolute();git=root/'.git'\n    require(root!=Path('/') and root==root.resolve() and root==Path.cwd().resolve()\n            and all(not path.is_symlink() for path in (root,*root.parents,git))\n            and not any(ord(char)<32 or ord(char)==127 for char in str(root))\n            and root.is_dir() and git.is_dir(),'Exact ordinary hosted checkout and physical Git directory are required')\n    require(isinstance(expected_source,str) and re.fullmatch(r'[a-f0-9]{40}',expected_source),\n            'Expected immutable hosted checkout source is unavailable')\n    clean_git_home=root/'artifacts/ci/git-home'\n    require(not any(path.is_symlink() for path in (clean_git_home,*clean_git_home.parents)),\n            'Clean Git home must remain in ordinary checkout artifacts')\n    clean_git_home.mkdir(parents=True,exist_ok=True)\n    environment={key:value for key,value in os.environ.items() if not key.startswith('GIT_')}\n    environment.update(HOME=str(clean_git_home),XDG_CONFIG_HOME=str(clean_git_home),GIT_CONFIG_NOSYSTEM='1',\n                       GIT_CONFIG_GLOBAL='/dev/null',GIT_CONFIG_SYSTEM='/dev/null')\n    local_keys=subprocess.check_output(['git','rev-parse','--local-env-vars'],cwd=root,env=environment,text=True).splitlines()\n    require(0<len(local_keys)<=128 and all(re.fullmatch(r'GIT_[A-Z0-9_]+',key) for key in local_keys),\n            'Complete Git repository environment declaration is unavailable')\n    redirected=set(local_keys)|{'GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_CEILING_DIRECTORIES',\n        'GIT_DISCOVERY_ACROSS_FILESYSTEM','GIT_PREFIX','GIT_SUPER_PREFIX','GIT_NAMESPACE'}\n    require(not any(key in os.environ for key in redirected),'Ambient Git repository redirection is unsupported')\n    # The scoped read admits only this validated path and writes no trust config.\n    prefix=['git','-c','safe.directory='+str(root)]\n    def frame(argv):\n        rows=subprocess.check_output(argv+['rev-parse','--show-toplevel','--absolute-git-dir','--verify','HEAD^{commit}'],\n                                     cwd=root,env=environment,text=True).splitlines()\n        require(len(rows)==3 and rows[0]==str(root) and rows[1]==str(git) and rows[2]==expected_source,\n                'Git resolved outside the exact physical checkout or expected source')\n        return rows[2]\n    source=frame(prefix)\n    origin=subprocess.check_output(prefix+['config','--get-all','remote.origin.url'],cwd=root,env=environment,text=True).splitlines()\n    require(len(origin)==1 and origin[0] in ORIGINS,'Hosted checkout origin differs from its exact contract')\n    before={name:path.stat().st_uid for name,path in (('worktree',root),('git',git))}\n    for path in (root,git):\n        require(stat.S_ISDIR(path.lstat().st_mode),'Hosted ownership path changed type')\n        if path.stat().st_uid!=os.getuid():os.chown(path,os.getuid(),os.getgid(),follow_symlinks=False)\n    frame(['git'])\n    candidate_home=root/'artifacts/ci/home'\n    require(not any(path.is_symlink() for path in (candidate_home,*candidate_home.parents)),\n            'Candidate HOME must remain in ordinary checkout artifacts')\n    candidate_home.mkdir(parents=True,exist_ok=True)\n    require(candidate_home.stat().st_uid==os.getuid(),'Candidate HOME must belong to the actual container user')\n    result=dict(schema_version=1,source_head=source,origin=origin[0],process_uid=os.getuid(),\n                previous_uids=before,home_path=str(candidate_home),ownership='exact-worktree-and-git-directories',global_trust_required=False)\n    output=root/'artifacts/ci/runtime/checkout.json';output.parent.mkdir(parents=True,exist_ok=True)\n    with output.open('x') as stream:stream.write(json.dumps(result,sort_keys=True)+'\\n')\n    return result\n\n\ndef main():\n    result=own(os.environ['GITHUB_WORKSPACE'],os.environ['EXPECTED_TESTED_SOURCE'])\n    with open(os.environ['GITHUB_ENV'],'a') as stream:\n        stream.write('HOME='+result['home_path']+'\\n')\n        stream.write('BIJUX_STD_REPO='+str(Path(os.environ['GITHUB_WORKSPACE']).absolute())+'\\n')\n\n\nif __name__=='__main__':main()\nPY_CHECKOUT\n"
         },
         {
+          "name": "Prove retired GitLab services unavailable before bootstrap",
+          "if": "${{ matrix.check == 'standard' }}",
+          "run": "PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.isolation --root \"$GITHUB_WORKSPACE\""
+        },
+        {
           "name": "Restore exact verified public runtime supply",
           "id": "runtime-supply-restore",
           "if": "${{ env.RUNTIME_CACHE_MODE == 'warm' }}",
@@ -216,7 +221,12 @@
             "CONTRACT_PARTITION": "${{ matrix.partition }}",
             "CONTRACT_OPERATION": "${{ matrix.check }}"
           },
-          "run": "set -euo pipefail\nif [[ \"$CONTRACT_OPERATION\" == standard ]]; then\n  sha256sum --check .github/bijux-std-shared.sha256\n  python3 .github/scripts/check_pinned_actions.py --manifest-managed .github/standards/repo-config.manifest.json --profile source .github/workflows\n  make bijux-std-checks\n  python3 -B shared/bijux-gitlab/pipeline.py --check\n  python3 -B shared/bijux-gh/ci/compose.py --check\nelse\n  python3 - <<'PY_CONTRACT'\nimport os,subprocess\nindex=int(os.environ['CONTRACT_PARTITION'])\nenv={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}\nsubprocess.run(['make','contract-tests' if index==0 else 'contract-unit-tests','CONTRACT_UNIT_PARTITION='+str(index),\n    'CONTRACT_UNIT_PARTITION_COUNT=6','CONTRACT_ARTIFACT_ROOT=artifacts/ci/partition-'+str(index)],env=env,check=True)\nPY_CONTRACT\nfi\n"
+          "run": "set -euo pipefail\nif [[ \"$CONTRACT_OPERATION\" == standard ]]; then\n  sha256sum --check .github/bijux-std-shared.sha256\n  python3 .github/scripts/check_pinned_actions.py --manifest-managed .github/standards/repo-config.manifest.json --profile source .github/workflows\n  make bijux-std-checks\n  python3 -B shared/bijux-gh/ci/compose.py --check\nelse\n  python3 - <<'PY_CONTRACT'\nimport os,subprocess\nindex=int(os.environ['CONTRACT_PARTITION'])\nenv={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}\nsubprocess.run(['make','contract-tests' if index==0 else 'contract-unit-tests','CONTRACT_UNIT_PARTITION='+str(index),\n    'CONTRACT_UNIT_PARTITION_COUNT=6','CONTRACT_ARTIFACT_ROOT=artifacts/ci/partition-'+str(index)],env=env,check=True)\nPY_CONTRACT\nfi\n"
+        },
+        {
+          "name": "Verify real retained IaC consumer without GitLab",
+          "if": "${{ matrix.check == 'standard' }}",
+          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.execution.bootstrap_contracts\npython3 - <<'PY_COMPATIBILITY'\nfrom pathlib import Path\nimport os,subprocess\nroot=Path.cwd()\nenvironment=dict(os.environ,PATH=str(root/'artifacts/ci/contracts/python/bin')+os.pathsep+os.environ['PATH'],\n    PYTHONPATH=str(root/'shared/bijux-ci'))\nsubprocess.run(['python3','-B','-m','bijux_ci.runtime.compatibility','--root',str(root)],env=environment,check=True)\nPY_COMPATIBILITY\n"
         },
         {
           "name": "Retain actual complete partition cases",
@@ -225,6 +235,17 @@
           "with": {
             "name": "contracts-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.partition }}",
             "path": "artifacts/ci/partition-${{ matrix.partition }}/unit-results.json",
+            "if-no-files-found": "error",
+            "retention-days": 14
+          }
+        },
+        {
+          "name": "Retain exact current-attempt provider-independent-bootstrap",
+          "if": "${{ always() && matrix.check == 'standard' }}",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+          "with": {
+            "name": "provider-independent-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "artifacts/ci/runtime/gitlab-unavailable.json\nartifacts/ci/runtime/installed.json\nartifacts/ci/runtime/package-inventories.json\nartifacts/ci/runtime/contracts.json\nartifacts/ci/consumer-compatibility/*.log\nartifacts/ci/consumer-compatibility/receipt.json",
             "if-no-files-found": "error",
             "retention-days": 14
           }
@@ -363,7 +384,7 @@
         "BIJUX_COST_OWNER": "catalogue-renderer-${{ matrix.group }}"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "strategy": {
         "fail-fast": false,
         "matrix": {
@@ -473,7 +494,7 @@
         "BIJUX_COST_OWNER": "publication-commands"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -671,7 +692,7 @@
         "BIJUX_COST_OWNER": "navigation-fixtures"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -768,7 +789,7 @@
         "BIJUX_COST_OWNER": "navigation-browsers-${{ matrix.batch || '' }}-${{ matrix.engine || '' }}"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "strategy": {
         "max-parallel": 12,
         "fail-fast": false,
@@ -908,7 +929,7 @@
         "BIJUX_COST_OWNER": "persisted-native-reader"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "container": {
         "image": "mcr.microsoft.com/playwright@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d",
         "options": "--ipc=host"
@@ -1017,7 +1038,7 @@
         "BIJUX_COST_OWNER": "frontend-browser-faults-${{ matrix.engine }}"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "strategy": {
         "fail-fast": false,
         "matrix": {
@@ -1129,7 +1150,7 @@
         "BIJUX_COST_OWNER": "frontend-public-faults"
       },
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -1231,7 +1252,7 @@
       "env": {
         "BIJUX_COST_OWNER": "navigation-aggregate"
       },
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "steps": [
         {
           "name": "Checkout",
@@ -1614,7 +1635,7 @@
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}std / diagram dependency qualification",
       "needs": "input-plan",
       "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 3,
+      "timeout-minutes": 5,
       "container": {
         "image": "mcr.microsoft.com/playwright@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d"
       },
@@ -1686,7 +1707,7 @@
     "origin": {
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}std / origin",
       "needs": "report",
-      "uses": "bijux/bijux-std/.github/workflows/producer-signing.yml@8a33f61b23604a815924426f3c71f7e409565f43",
+      "uses": "bijux/bijux-std/.github/workflows/producer-signing.yml@6cef8498e5df500c45445ed46fa64dc703a2a6dd",
       "permissions": {
         "contents": "read",
         "actions": "read",

@@ -15,19 +15,41 @@ class FoundationAuthorityTests(unittest.TestCase):
         self.manifest = json.loads((ROOT / '.github/standards/repo-config.manifest.json').read_text())
         self.repositories = {entry['name']: entry for entry in self.manifest['repositories']}
 
-    def test_foundations_declare_exact_identities_and_gitlab_default(self):
+    def test_foundations_declare_exact_identities_and_github_default(self):
         for name, github, canonical, personal in (
             ('bijux-std', 1212849789, 88948041, 88949531),
             ('bijux-iac', 1223469411, 88949971, 88950131),
         ):
             with self.subTest(repository=name):
                 contract = MODULE.foundation_authority.validate_authority(self.repositories[name])
-                self.assertEqual(contract['schema'], 2)
-                self.assertEqual(contract['default_profile'], 'gitlab-owned')
+                self.assertEqual(contract['schema'], 3)
+                self.assertEqual(contract['default_profile'], 'github-owned')
                 self.assertEqual([contract['identities'][key]['id'] for key in ('github', 'gitlab', 'personal_gitlab')],
                                  [github, canonical, personal])
                 self.assertEqual(set(contract['profiles']), {'gitlab-owned', 'github-qualification', 'frozen', 'github-owned', 'github-validation'})
         self.assertEqual(self.repositories['bijux-iac']['standard_capabilities'], ['common', 'gitlab'])
+
+    def test_retained_contract_schemas_are_byte_equivalent_to_their_accepted_sources(self):
+        import subprocess
+        for revision, schema in [('35d6dd6', 1), ('a0ad272', 2)]:
+            retained = json.loads(subprocess.check_output([
+                'git', 'show', revision + ':.github/standards/repo-config.manifest.json'], cwd=ROOT))
+            for old in retained['repositories']:
+                if old['name'] not in ('bijux-std', 'bijux-iac'):
+                    continue
+                expected = MODULE.foundation_authority.contract_schema(old['name'], schema)
+                self.assertEqual(expected, old['foundation_authority'])
+                self.assertEqual(MODULE.foundation_authority.validate_authority(old), expected)
+        for name in ('bijux-std', 'bijux-iac'):
+            current = self.repositories[name]['foundation_authority']
+            self.assertNotIn('current_publication_app', current)
+            self.assertEqual(current['historical_publication_app']['id'], 5768636)
+            self.assertEqual(current['validation_bootstrap']['gitlab'], 'historical-replay-only')
+            self.assertEqual(current['publication'], {
+                'desired_owner': 'github', 'active_writer': 'none',
+                'activation': 'separate-qualified-publication-control'})
+            self.assertEqual(current['profiles']['github-owned']['publication_writer'], 'none')
+            self.assertEqual(current['profiles'][current['default_profile']]['canonical_gitlab_execution'], 'prohibited')
 
     def test_iac_manual_validation_retains_exact_source_and_inactive_profile(self):
         entry = copy.deepcopy(self.repositories['bijux-iac'])
@@ -50,7 +72,7 @@ class FoundationAuthorityTests(unittest.TestCase):
         self.assertFalse(candidate['activated'])
         self.assertEqual(candidate['provider_writes'], 0)
         self.assertEqual(candidate['required_contexts_applied'], [])
-        self.assertEqual(contract['default_profile'], 'gitlab-owned')
+        self.assertEqual(contract['default_profile'], 'github-owned')
         self.assertEqual(candidate['prospective_profile']['integration_writer'], 'gitlab')
         self.assertEqual(candidate['prospective_profile']['publication_writer'], 'gitlab')
         self.assertEqual(candidate['prospective_profile']['required_contexts'], ['gitlab / validation'])
@@ -95,7 +117,7 @@ class FoundationAuthorityTests(unittest.TestCase):
             return entry
         cases = [
             (['foundation_authority', 'schema'], True),
-            (['foundation_authority', 'default_profile'], 'github-owned'),
+            (['foundation_authority', 'default_profile'], 'gitlab-owned'),
             (['foundation_authority', 'activated'], True),
             (['foundation_authority', 'identities', 'github', 'id'], True),
             (['foundation_authority', 'identities', 'gitlab', 'id'], 88950131),

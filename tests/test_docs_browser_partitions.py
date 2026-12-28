@@ -64,7 +64,19 @@ class BrowserPartitionTests(unittest.TestCase):
         self.assertEqual(batches, list(GATE.BATCHES))
         self.assertEqual(sorted(group for members in GATE.BATCHES.values() for group in members), sorted(PARTITIONS.GROUPS))
         self.assertEqual(engines, list(PARTITIONS.ENGINES))
-        self.assertEqual(job['timeout-minutes'], 3)
+        self.assertEqual(job['timeout-minutes'], 5)
+        import sys
+        sys.path.insert(0, str(ROOT / 'shared/bijux-ci'))
+        from bijux_ci.reporting.family import native_owners
+        owning = native_owners(ROOT, include_github_policy=True)
+        retained = native_owners(ROOT)
+        for batch in batches:
+            for engine in engines:
+                name = f'std / navigation {batch} / {engine}'
+                self.assertEqual(owning[name]['timeout_seconds'], 300)
+                self.assertEqual(retained[name]['timeout_seconds'], 180)
+        shared = json.loads((ROOT / 'shared/bijux-gh/ci/standards.yml').read_bytes())
+        self.assertEqual(shared['jobs']['navigation-browsers']['timeout-minutes'], 3)
         self.assertFalse(job['strategy']['fail-fast'])
         self.assertEqual(len(batches) * len(engines), 54)
 

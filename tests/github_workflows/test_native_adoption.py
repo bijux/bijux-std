@@ -78,7 +78,7 @@ class NativeAdoptionTests(unittest.TestCase):
             self.assertEqual(state['canonical_gitlab_execution'], 'prohibited')
             self.assertFalse(record['activated']); self.assertEqual(record['provider_writes'], 0)
             self.assertEqual(record['required_contexts_applied'], [])
-            self.assertEqual(self.repositories[name]['foundation_authority']['default_profile'], 'gitlab-owned')
+            self.assertEqual(self.repositories[name]['foundation_authority']['default_profile'], 'github-owned')
 
     def test_exact_legacy_contracts_preserve_historical_proof_and_reject_new_state(self):
         baseline = json.loads(subprocess.check_output(['git', 'show', '35d6dd6:.github/standards/repo-config.manifest.json'], cwd=ROOT))

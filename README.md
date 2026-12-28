@@ -117,7 +117,10 @@ jobs keep their existing payloads and events.
 ## Foundation authority candidates
 
 The reviewed repository profiles contain a closed `foundation_authority` schema
-for Std and IaC. Its default remains `gitlab-owned`. The `github-qualification`,
+for Std and IaC. Schema 3 defaults to `github-owned` with GitLab execution prohibited.
+GitHub publication ownership is desired; its active writer remains `none` until
+separate qualified publication control enables it. Schemas 1 and 2 retain their
+exact earlier declarations for historical replay. The `github-qualification`,
 `frozen`, `github-validation` and `github-owned` profiles describe prospective states; selecting a
 candidate never records observed ownership, activates a writer, enables Actions,
 or makes a candidate check required. The frozen state has no integration or
@@ -197,8 +200,8 @@ GitHub is the development and integration authority for both Std and IaC.
 The live Std ruleset requires the six GitHub Actions contexts above and retains
 history protection; the former GitLab publisher no longer writes GitHub `main`.
 The authority profiles are declarations, not live provider readbacks. Some
-repository defaults still describe the earlier GitLab-owned state; do not infer
-current ownership from those defaults or apply them to restore an old writer.
+retained schema-1/2 contracts describe the earlier GitLab-owned default; do not
+apply those historical inputs to restore an old writer.
 GitLab history remains available for earlier revisions.
 
 IaC's infrastructure declaration admits `pull_request` and `workflow_dispatch`
@@ -209,8 +212,14 @@ or publication authority and does not enable execution. IaC owns the validation
 adapter and its actual producer qualification.
 
 The historical GitLab publisher required Actions disabled and is no longer the
-active integration route. Some `gitlab` runtime capabilities and historical
-provider fixtures remain in the source while their replacement is developed.
+active integration route. The root `.gitlab-ci.yml` refuses every pipeline and
+imports no runtime, standards or publisher include. Both canonical and personal
+foundation GitLab projects are archived; public history remains readable. Disabled
+CI can make job APIs unavailable, so a failed job census is not an empty history.
+The explicit `gitlab` capability retains historical adapters and fixture inputs,
+including IaC publication-history compatibility. It is not active bootstrap supply.
+GitLab source acquisition requires an explicit historical-replay flag and exact
+commit; active validation resolves only GitHub source and public locked supply.
 Preserve historical projects, refs, tags and review evidence; a profile edit alone
 cannot restore a former writer or establish the state of a live provider.
 
@@ -417,7 +426,11 @@ Dependabot, as well as merge groups and main pushes. The existing required
 `std / report` context enforces this dependency without changing the four
 baseline required check names. The report records the actual current-attempt
 frontend job durations and rejects any incomplete or unsuccessful job, or
-assigned execution at or above three minutes. Queue delay is reported
+assigned execution at or above the shared profile's three-minute limit. Std-owned
+native jobs use five minutes for these short jobs, with matching collector bounds,
+after observed checkout and bootstrap overhead exhausted the earlier ceiling.
+Longer job limits and shared consumer profiles remain unchanged.
+Queue delay is reported
 separately; the budget does not claim control over provider availability.
 
 Separate policy workflows validate GitHub configuration and pull-request

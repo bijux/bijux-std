@@ -46,7 +46,7 @@ exec git-upload-pack "$BIJUX_TEST_SOURCE"
         self.ssh.chmod(0o755)
         self.transport_log = self.root / 'transport.log'
         self.env = dict(os.environ, BIJUX_STD_GIT_URL=CANONICAL,
-                        BIJUX_STD_ALLOW_LOCAL_SOURCE='0', GIT_SSH_VARIANT='ssh',
+                        BIJUX_STD_ALLOW_LOCAL_SOURCE='0', BIJUX_STD_HISTORICAL_GITLAB_SOURCE='1', GIT_SSH_VARIANT='ssh',
                         GIT_SSH_COMMAND=str(self.ssh), BIJUX_TEST_SOURCE=str(self.source),
                         BIJUX_TEST_TRANSPORT_LOG=str(self.transport_log))
 
@@ -67,6 +67,35 @@ exec git-upload-pack "$BIJUX_TEST_SOURCE"
         self.assertIn('88948041', result.stdout)
         self.assertEqual(self.git(self.checkout, 'rev-parse', 'FETCH_HEAD^{commit}').stdout.strip(), self.sha)
         self.assertEqual(self.transport_log.read_text(), 'fetch\n')
+
+    def test_active_gitlab_source_is_refused_before_fetch_and_consumer_mutation(self):
+        result = self.guard(BIJUX_STD_HISTORICAL_GITLAB_SOURCE='0')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('historical replay only', result.stderr)
+        self.assertFalse(self.transport_log.exists())
+        consumer = self.consumer()
+        result = self.refresh(consumer, BIJUX_STD_HISTORICAL_GITLAB_SOURCE='0')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('historical replay only', result.stderr)
+        self.assertFalse(self.transport_log.exists())
+        self.assertEqual((consumer / '.bijux/shared/shared-dir-sha256.txt').read_text(), 'previous manifest\n')
+
+    def test_historical_source_cannot_follow_a_branch_or_tag(self):
+        consumer = self.consumer()
+        for revision in ('main', 'v1.0.0'):
+            with self.subTest(revision=revision):
+                result = self.refresh(consumer, BIJUX_STD_REF=revision)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('historical replay only', result.stderr)
+                self.assertFalse(self.transport_log.exists())
+
+    def test_historical_full_sha_cannot_select_mutable_tag_update_channel(self):
+        consumer = self.consumer()
+        result = self.refresh(consumer, BIJUX_STD_UPDATE_CHANNEL='tag')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('branch update channel', result.stderr)
+        self.assertFalse(self.transport_log.exists())
+        self.assertEqual((consumer / '.bijux/shared/shared-dir-sha256.txt').read_text(), 'previous manifest\n')
 
     def test_unknown_origins_are_refused_before_fetch_even_with_matching_head(self):
         for origin in (
@@ -134,6 +163,7 @@ exec git-upload-pack "$BIJUX_TEST_SOURCE"
             'identity_basis': 'configured-canonical-origin'})
         self.assertEqual(receipt['resolved_sha'], self.sha)
         self.assertFalse(receipt['verification_only'])
+        self.assertTrue(receipt['historical_replay'])
         self.assertNotIn('accepted', receipt)
         self.assertEqual((consumer / '.bijux/shared/bijux-makes/marker.txt').read_text(), 'fetched source bytes\n')
 
