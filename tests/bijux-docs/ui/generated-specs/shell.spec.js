@@ -482,6 +482,8 @@ test("parent overview remains a real navigation destination", async ({ page }, i
   await expect(page.locator("h1")).toHaveText(/^Platform overview(?:¶)?$/);
 });
 test("all nine shared site destinations are reachable from phone drawer", async ({ page, browser }, info) => {
+  // The complete registry case includes independent pointer, keyboard and touch journeys.
+  test.setTimeout(300_000);
   expect(registry).toHaveLength(9);
   for (const destination of registry) {
     await phone(page);

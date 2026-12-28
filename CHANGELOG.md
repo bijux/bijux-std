@@ -7,6 +7,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Select versioned components and explicit dependencies through the existing consumer-owned declaration, with exact source and ownership verification.
 - Preserve reviewed plans, collision and staged-work refusal, durable interruption recovery and reversible broad-capability compatibility.
 - Qualify real isolated Rust Make formatting and inert GitHub library selection without changing registered consumers, workflows or provider authority.
+- Exercise missing native runtimes without skipping component coverage, and give the combined nine-destination browser journey an explicit five-minute test budget while retaining assertions and zero retries.
 
 ### [#427](https://github.com/bijux/bijux-std/pull/427) — bounded discovery and retained evidence
 
