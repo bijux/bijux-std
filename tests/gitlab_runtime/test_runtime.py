@@ -35,18 +35,11 @@ class RuntimeBuildTests(unittest.TestCase):
         self.assertEqual(job['artifacts']['paths'],['artifacts/runtime-build/receipt.json','artifacts/runtime-build/buildkit.json'])
         self.assertIn('artifacts/runtime-build/auth/**',job['artifacts']['exclude'])
 
-    def test_root_include_keeps_existing_standards_for_other_refs(self):
-        # JSON is a YAML subset and keeps provider-specific parsing out of the bootstrap.
-        config=json.loads((ROOT/'.gitlab-ci.yml').read_text())
-        self.assertEqual(len(config['include']),2)
-        runtime,standards=config['include']
-        self.assertEqual(runtime['local'],'shared/bijux-gitlab/ci/runtime.yml')
-        self.assertEqual(standards['local'],'shared/bijux-gitlab/ci/standards.yml')
-        self.assertEqual(runtime['rules'],[{'if':'$CI_COMMIT_BRANCH == "ci/gitlab-runtime" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")'}])
-        self.assertEqual(standards['rules'],[
-            {'if':'$CI_PIPELINE_SOURCE == "merge_request_event"'},
-            {'if':'$CI_COMMIT_BRANCH != "ci/gitlab-runtime" || ($CI_PIPELINE_SOURCE != "push" && $CI_PIPELINE_SOURCE != "web")'}])
-        self.assertNotIn('CI_COMMIT_REF_NAME',runtime['rules'][0]['if'])
+    def test_root_disables_all_gitlab_execution_without_importing_legacy_includes(self):
+        config = json.loads((ROOT / '.gitlab-ci.yml').read_text())
+        self.assertEqual(config, {'workflow': {'rules': [{'when': 'never'}]}})
+        self.assertTrue((ROOT / 'shared/bijux-gitlab/ci/runtime.yml').is_file())
+        self.assertTrue((ROOT / 'shared/bijux-gitlab/ci/standards.yml').is_file())
 
     def test_dockerfile_preserves_exact_base_and_only_installs_current_system_packages(self):
         path=RUNTIME/'Dockerfile'
