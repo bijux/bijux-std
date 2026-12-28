@@ -11,8 +11,9 @@ from types import ModuleType, SimpleNamespace
 import uuid
 
 CONSUMER_MODULES = ('__init__.py', 'declaration.py', 'runtime/__init__.py', 'runtime/contracts.py')
-API_MODULES = ('__init__.py', 'oci.py', 'contracts.py', 'evidence.py', 'mapping.py', 'trust.py')
+API_MODULES = ('__init__.py', 'oci.py', 'contracts.py', 'evidence.py', 'mapping.py', 'trust.py', 'verification.py', 'census.py', 'qualification.py', 'promotion.py', 'registry.py')
 RESOURCE_FILES = ('trust/root.jsonl',)
+EXTERNAL_FILES = ('bijux-gh/scripts/archive_release/tool.py', 'bijux-gh/scripts/archive_release/oras.lock.json')
 MAX_SOURCE_BYTES = 1024 * 1024
 
 
@@ -52,6 +53,9 @@ def load_api(shared_root, *, expected_source_files):
             relative = folder + '/' + name
             body, state = captured(root / relative)
             sources[relative] = body;states[relative] = state
+    for relative in EXTERNAL_FILES:
+        body, state = captured(root / relative)
+        sources[relative] = body;states[relative] = state
     hashes = {name: hashlib.sha256(body).hexdigest() for name, body in sorted(sources.items())}
     require(isinstance(expected_source_files, dict) and expected_source_files == hashes
             and all(isinstance(key, str) and isinstance(value, str) for key, value in expected_source_files.items()),
@@ -97,10 +101,25 @@ def load_api(shared_root, *, expected_source_files):
         evidence = execute(prefix + '.evidence', 'bijux-gh/scripts/foundation_image/evidence.py', importer=local_import)
         mapping = execute(prefix + '.mapping', 'bijux-gh/scripts/foundation_image/mapping.py', importer=local_import)
         trust = execute(prefix + '.trust', 'bijux-gh/scripts/foundation_image/trust.py', importer=local_import)
+        verification = execute(prefix + '.verification', 'bijux-gh/scripts/foundation_image/verification.py', importer=local_import)
+        census = execute(prefix + '.census', 'bijux-gh/scripts/foundation_image/census.py', importer=local_import)
+        source = execute(prefix + '.source', 'bijux-gh/scripts/foundation_image/source.py', importer=local_import)
+        qualification = execute(prefix + '.qualification', 'bijux-gh/scripts/foundation_image/qualification.py', importer=local_import)
+        promotion = execute(prefix + '.promotion', 'bijux-gh/scripts/foundation_image/promotion.py', importer=local_import)
+        registry = execute(prefix + '.registry', 'bijux-gh/scripts/foundation_image/registry.py', importer=local_import)
+        oras = execute(prefix + '.oras_tool', 'bijux-gh/scripts/archive_release/tool.py')
+        lock_bytes = sources['bijux-gh/scripts/archive_release/oras.lock.json']
+        def install_tool(cache):
+            return oras.install(cache, lock_bytes=lock_bytes)
+        def open_registry(request, executable, home, *, token=None, actor=None, run_command=None):
+            instance = registry.Registry(request, executable, home, token=token, actor=actor, run_command=run_command,
+                qualify_tool=lambda path: oras.qualify(path, lock_bytes=lock_bytes))
+            return SimpleNamespace(read=instance.read, public_pull=instance.public_pull)
+        registry_reader = SimpleNamespace(install_tool=install_tool, open=open_registry)
         for relative, expected in states.items():
             _, observed = captured(root / relative)
             require(observed == expected, 'image API source changed before closure completion')
-        return SimpleNamespace(api_schema_version=1, contracts=contracts, oci=oci, evidence=evidence, mapping=mapping, trust=trust, source_sha256=fingerprint,
+        return SimpleNamespace(api_schema_version=1, contracts=contracts, oci=oci, evidence=evidence, mapping=mapping, trust=trust, verification=verification, census=census, registry_reader=registry_reader, promotion=SimpleNamespace(registry_fact=promotion.registry_fact, verify_receipt=promotion.verify_receipt, publisher=promotion.publisher), source_sha256=fingerprint,
                                source_files=dict(hashes), module_prefix=prefix)
     except BaseException:
         for name in reversed(registered):

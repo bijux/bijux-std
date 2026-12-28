@@ -16,9 +16,11 @@ SOURCE=importlib.util.module_from_spec(spec);spec.loader.exec_module(SOURCE)
 
 
 def expected(root):
-    return {folder+'/'+name:hashlib.sha256((root/folder/name).read_bytes()).hexdigest()
+    result={folder+'/'+name:hashlib.sha256((root/folder/name).read_bytes()).hexdigest()
             for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES))]
             for name in members}
+    result.update({name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in SOURCE.EXTERNAL_FILES})
+    return result
 
 
 class ImageSourceTests(unittest.TestCase):
@@ -32,7 +34,7 @@ class ImageSourceTests(unittest.TestCase):
         self.assertEqual(sys.path,before);self.assertEqual(first.source_files,second.source_files)
         self.assertEqual(first.source_sha256,second.source_sha256)
         self.assertNotEqual(first.module_prefix,second.module_prefix)
-        self.assertEqual(set(first.source_files),{'bijux-checks/consumer/'+p for p in SOURCE.CONSUMER_MODULES}|{'bijux-gh/scripts/foundation_image/'+p for p in (*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES)})
+        self.assertEqual(set(first.source_files),{'bijux-checks/consumer/'+p for p in SOURCE.CONSUMER_MODULES}|{'bijux-gh/scripts/foundation_image/'+p for p in (*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES)}|set(SOURCE.EXTERNAL_FILES))
 
     def test_captured_byte_definitions_are_independent_of_another_loaded_source(self):
         owner=ROOT/'artifacts/tests/foundation-image-source';owner.mkdir(parents=True,exist_ok=True)
@@ -41,6 +43,8 @@ class ImageSourceTests(unittest.TestCase):
             for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES))]:
                 for file in members:
                     target=root/folder/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/folder/file,target)
+            for file in SOURCE.EXTERNAL_FILES:
+                target=root/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/file,target)
             first=SOURCE.load_api(root,expected_source_files=expected(root))
             path=root/'bijux-gh/scripts/foundation_image/contracts.py'
             path.write_text(path.read_text()+'\nSOURCE_MARKER="distinct owned fixture"\n')
@@ -81,3 +85,26 @@ class ImageSourceTests(unittest.TestCase):
         with patch.object(SOURCE,'captured',side_effect=changed),self.assertRaisesRegex(ValueError,'independently accepted'):
             SOURCE.load_api(ROOT/'shared',expected_source_files=wanted)
         self.assertFalse(any(x.startswith('bijux_foundation_') for x in set(sys.modules)-before))
+
+    def test_readonly_registry_uses_captured_approved_lock_and_exposes_no_writer(self):
+        from tests.foundation_images.test_contracts import promotion
+        owner=ROOT/'artifacts/tests/foundation-image-source';owner.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=owner) as name:
+            root=Path(name)
+            for folder,members in [('bijux-checks/consumer',SOURCE.CONSUMER_MODULES),('bijux-gh/scripts/foundation_image',(*SOURCE.API_MODULES,'source.py',*SOURCE.RESOURCE_FILES))]:
+                for file in members:
+                    target=root/folder/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/folder/file,target)
+            for file in SOURCE.EXTERNAL_FILES:
+                target=root/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/file,target)
+            api=SOURCE.load_api(root,expected_source_files=expected(root))
+            lock=root/'bijux-gh/scripts/archive_release/oras.lock.json';original=lock.read_bytes();lock.write_text('{}')
+            tool=sys.modules[api.module_prefix+'.oras_tool'];observed=[]
+            def qualify(path,**kwargs):
+                observed.append(kwargs['lock_bytes']);return {'version':'1.2.3','platform':'linux/amd64'}
+            with patch.object(tool,'qualify',side_effect=qualify):
+                request=api.contracts.inputs(promotion(),'bijux/bijux-std')
+                reader=api.registry_reader.open(request,root/'oras',root/'artifacts/credentials',
+                    run_command=lambda *a,**k:(b'',b'',0))
+                self.assertEqual(set(vars(reader)),{'read','public_pull'})
+                self.assertEqual(reader.read(root/'artifacts/readback')['state'],'unavailable')
+            self.assertEqual(observed,[original])

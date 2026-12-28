@@ -206,3 +206,40 @@ def execute(proposal, *, read_registry, read_history, admit, claim, retain, copy
         except BaseException:
             pass  # The already durable claim/intent remains unresolved; never infer release.
         raise
+
+
+RECEIPT_FIELDS = {'schema_version','kind','status','request','request_sha256','candidate_sha256',
+                  'claim_sha256','publisher','registry_after','result'}
+
+
+def publisher(request, run, attempt):
+    require(type(run) is int and run>0 and type(attempt) is int and attempt>0, 'promotion receipt needs exact native publisher identity')
+    return {'repository':request['repository'],'repository_id':request['repository_id'],'owner_id':request['owner_id'],
+            'workflow':'.github/workflows/release-foundation-image.yml','source_revision':request['source_revision'],
+            'run_id':run,'attempt':attempt}
+
+
+def verify_receipt(value, *, request, expected_publisher, claim_sha256, registry):
+    """Pure data binding; the caller authenticates actual job, claim and artifact."""
+    normalized_request(request)
+    require(isinstance(value,dict) and set(value)==RECEIPT_FIELDS
+            and type(value['schema_version']) is int and value['schema_version']==1
+            and value['kind']=='foundation-image-promotion' and value['status'] in {'promoted','noop'},
+            'promotion receipt is incomplete or has no confirmed terminal result')
+    require(evidence.equal(value['request'],request) and value['request_sha256']==contracts.request_sha256(request)
+            and value['candidate_sha256']==request['candidate_evidence_sha256'],
+            'promotion receipt differs from the exact admitted candidate request')
+    require(isinstance(claim_sha256,str) and re.fullmatch(r'[a-f0-9]{64}',claim_sha256)
+            and value['claim_sha256']==claim_sha256,'promotion receipt does not bind its authenticated controller claim')
+    require(isinstance(expected_publisher,dict) and set(expected_publisher)==set(publisher(request,1,1))
+            and evidence.equal(expected_publisher,publisher(request,expected_publisher['run_id'],expected_publisher['attempt']))
+            and evidence.equal(value['publisher'],expected_publisher),
+            'promotion receipt differs from the actual source-owned native publisher')
+    fresh=registry_fact(registry,request,require_present=True)
+    require(evidence.equal(value['registry_after'],fresh),'promotion receipt differs from fresh complete registry readback')
+    result=value['result']
+    require(isinstance(result,dict) and result.get('status')==value['status'] and result.get('rebuilt') is False
+            and result.get('image_digest')==request['image_digest']
+            and result.get('target')==request['destination']+':'+request['release_tag'],
+            'promotion receipt has a conflicting digest, destination or rebuilt payload')
+    return clone(value)

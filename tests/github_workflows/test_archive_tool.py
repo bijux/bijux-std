@@ -133,3 +133,12 @@ class ArchiveToolTests(unittest.TestCase):
                     "https://example.invalid/asset", "https://github.com:8443/asset"]:
             with self.subTest(url=url), self.assertRaises(ValueError):
                 TOOL.PublicRedirect().redirect_request(None, None, 302, "", {}, url)
+
+    def test_explicit_captured_lock_bytes_do_not_reread_mutable_source_path(self):
+        data=self.lock.copy();raw=json.dumps(data).encode();path=self.root/'changed-lock.json';path.write_text('{}')
+        self.assertEqual(TOOL.read_lock(path,data=raw),data)
+        self.assertEqual(TOOL.read_lock(self.root/'missing',data=raw),data)
+        with self.assertRaisesRegex(ValueError,'Duplicate'):
+            TOOL.read_lock(path,data=b'{"schema_version":1,"schema_version":1}')
+        for invalid in (b'',b' '*(1024*1024+1),'not-bytes'):
+            with self.assertRaises(ValueError):TOOL.read_lock(path,data=invalid)

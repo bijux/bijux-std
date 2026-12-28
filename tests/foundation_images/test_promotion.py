@@ -255,3 +255,30 @@ class PromotionTests(unittest.TestCase):
         def ack(*_):self.registry = self.fact('absent');return True
         with self.assertRaisesRegex(ValueError, 'changed during acknowledgment'):
             self.execute(proposal, verify_ack=ack)
+
+
+class PromotionReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture=PromotionTests();self.fixture.setUp()
+        self.request=self.fixture.request;self.registry=self.fixture.fact('present')
+        self.publisher=MODULE.publisher(self.request,81,2)
+        self.value={'schema_version':1,'kind':'foundation-image-promotion','status':'promoted',
+            'request':self.request,'request_sha256':contracts.request_sha256(self.request),
+            'candidate_sha256':self.request['candidate_evidence_sha256'],'claim_sha256':'f'*64,
+            'publisher':self.publisher,'registry_after':self.registry,
+            'result':{'status':'promoted','rebuilt':False,'image_digest':self.request['image_digest'],'target':self.fixture.target}}
+
+    def verify(self,value):
+        return MODULE.verify_receipt(value,request=self.request,expected_publisher=self.publisher,
+            claim_sha256='f'*64,registry=self.registry)
+
+    def test_confirmed_receipt_binds_independent_claim_native_publisher_and_fresh_registry(self):
+        self.assertEqual(self.verify(self.value),self.value)
+
+    def test_unknown_partial_wrong_claim_publisher_or_fresh_registry_refuses(self):
+        mutations=[lambda v:v.update(status='unknown'),lambda v:v.update(claim_sha256='e'*64),
+            lambda v:v['publisher'].update(attempt=3),lambda v:v['registry_after'].update(complete=False),
+            lambda v:v['result'].update(rebuilt=0),lambda v:v['result'].update(image_digest='sha256:'+'f'*64)]
+        for change in mutations:
+            value=copy.deepcopy(self.value);change(value)
+            with self.assertRaises(ValueError):self.verify(value)

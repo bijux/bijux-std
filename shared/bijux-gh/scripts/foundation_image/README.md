@@ -120,3 +120,25 @@ include their actual native run and attempt. The separate
 `foundation-image-vVERSION` GitHub release tag preserves historical product Git
 `vVERSION` tags; the OCI version remains `vVERSION` and still participates in the
 shared image/ORAS namespace collision guard.
+
+## Read-only controller adapters
+
+The finite factory also exposes `verification.candidate` and `census.paths` for
+independent native/signature and supporting source-input checks. Its
+`registry_reader.install_tool(cache)` verifies the approved ORAS archive and
+executable; `registry_reader.open(request, executable, private_home, token=...,
+actor=...)` returns only `read` and `public_pull`. It exposes no copy method.
+Both the adjacent ORAS verifier code and lock bytes are included in
+`EXTERNAL_FILES` and checked against the independently derived source hash map
+before compilation. Captured lock bytes remain frozen for every executable check;
+a later source-file change cannot substitute a different approved executable.
+
+`promotion.verify_receipt(value, request=..., expected_publisher=...,
+claim_sha256=..., registry=...)` is a pure binding check. Its caller must first
+verify the actual successful physical publisher job/check, provider artifact,
+signed controller claim and fresh complete registry graph. Receipt JSON alone
+never grants write authority or settles an uncertain intent. Registry 403/404,
+failed tag enumeration and incomplete graph reads remain unavailable facts.
+The claim hash is the owning controller's compact sorted JSON SHA256 without a
+newline, distinct from the physical signed claim file SHA256 in its verified
+origin. Candidate evidence retains its separately declared newline-canonical hash.
