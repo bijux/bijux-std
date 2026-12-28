@@ -16,7 +16,9 @@ def git(root: Path, *arguments: str, input=None) -> bytes:
     environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
     environment.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
                        GIT_TERMINAL_PROMPT='0', GIT_NO_REPLACE_OBJECTS='1', GIT_OPTIONAL_LOCKS='0')
-    command = ['git', '-c', 'safe.directory=' + str(root), '-c', 'core.hooksPath=' + os.devnull, '-c', 'core.fsmonitor=false',
+    owner = next((parent for parent in (root, *root.parents) if (parent / '.git').exists()), root)
+    command = ['git', '-c', 'safe.directory=' + str(root), '-c', 'safe.directory=' + str(owner),
+               '-c', 'core.hooksPath=' + os.devnull, '-c', 'core.fsmonitor=false',
                '-c', 'protocol.ext.allow=never', '-c', 'protocol.file.allow=never', '-C', str(root), *arguments]
     try:
         result = subprocess.run(command, env=environment, input=input, capture_output=True, timeout=180)

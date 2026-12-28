@@ -9,7 +9,9 @@ from pathlib import Path
 import selectors
 import shutil
 import subprocess
+import tempfile
 import time
+import uuid
 
 from .. import ConsumerError, declaration, source
 from . import resolver
@@ -52,6 +54,9 @@ def invoke(engine: str, arguments: list[str], *, deadline=180) -> tuple[bytes, i
     except (ConsumerError, subprocess.TimeoutExpired):
         process.kill(); process.wait()
         raise ConsumerError('container engine deadline or output bound refused the operation')
+    except BaseException:
+        process.kill(); process.wait()
+        raise
     finally:
         streams.close()
         process.stdout.close(); process.stderr.close()
@@ -104,7 +109,12 @@ def inspect(engine: str, resolved: dict) -> str:
 
 
 def mount(path: Path) -> str:
-    path = declaration.physical(path)
+    if path.is_dir():
+        path = declaration.physical(path)
+    else:
+        if not declaration.regular(path):
+            raise ConsumerError('container metadata bind is not an ordinary file')
+        path = declaration.physical(path.parent) / path.name
     if any(char in str(path) for char in ',\n\r\0'):
         raise ConsumerError('container bind paths cannot contain delimiter or control aliases')
     return 'type=bind,src=' + str(path) + ',dst=' + str(path) + ',readonly'
@@ -114,28 +124,102 @@ def input_mounts(root: Path) -> list[str]:
     paths = {root}
     # A linked worktree keeps its metadata elsewhere. Preserve the real paths and
     # mount both metadata directories read-only rather than inventing a .git tree.
-    if (root / '.git').exists():
+    worktree = next((parent for parent in (root, *root.parents) if (parent / '.git').exists()), None)
+    if worktree is not None:
+        paths.add(worktree / '.git')
         for option in ('--absolute-git-dir', '--git-common-dir'):
-            raw = source.git(root, 'rev-parse', option).decode().strip()
+            raw = source.git(worktree, 'rev-parse', option).decode().strip()
             path = Path(raw)
             if not path.is_absolute():
-                path = root / path
+                path = worktree / path
             paths.add(declaration.physical(path))
     return [part for path in sorted(paths, key=str) for part in ('--mount', mount(path))]
 
 
-def run(engine: str, root: Path, resolved: dict, command: str, *, export=False) -> tuple[dict, int]:
+def run(engine: str, root: Path, resolved: dict, command: str, *, export=False,
+        stage_parent=None, plan_sha256=None) -> tuple[dict, int]:
     identifier = inspect(engine, resolved)
-    arguments = ['run', '--rm', '--pull=never', '--platform', resolved['reference']['platform'],
+    name = 'bijux-standards-' + uuid.uuid4().hex
+    arguments = ['create', '--name', name, '--pull=never', '--platform', resolved['reference']['platform'],
                  '--network=none', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
                  '--pids-limit=64', '--memory=512m', '--cpus=2', '--user=65532:65532',
-                 '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=16m', *input_mounts(root), identifier]
-    arguments += ['export-source'] if export else ['--root', str(root), command]
-    body, status = invoke(engine, arguments)
+                 '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=16m', *input_mounts(root)]
+    if stage_parent is not None:
+        parent = declaration.physical(stage_parent)
+        if any(char in str(parent) for char in ',\n\r\0'):
+            raise ConsumerError('stage output bind contains delimiter or control aliases')
+        arguments += ['--mount', 'type=bind,src=' + str(parent) + ',dst=/output']
+    arguments.append(identifier)
+    if export:
+        arguments += ['export-source']
+    elif stage_parent is not None:
+        arguments += ['--root', str(root), '--output', '/output/stage', command,
+                      '--plan-sha256', plan_sha256]
+    else:
+        arguments += ['--root', str(root), command]
+    # Creating an inert container first gives cleanup a positively owned identity.
+    # Killing an attached Docker client alone does not stop a daemon-side workload.
+    try:
+        body, status = invoke(engine, arguments)
+    except ConsumerError as error:
+        raise ConsumerError('container creation is unconfirmed; no workload was started; preserve this name: ' + name) from error
+    identifier = body.decode('ascii', errors='replace').strip()
+    if status or len(identifier) != 64 or any(char not in '0123456789abcdef' for char in identifier):
+        raise ConsumerError('container creation did not return its exact owned identity; no workload was started: ' + name)
+    try:
+        body, status = invoke(engine, ['start', '--attach', identifier])
+    finally:
+        try:
+            _, removed = invoke(engine, ['rm', '--force', identifier], deadline=30)
+        except (ConsumerError, OSError) as error:
+            raise ConsumerError('owned container cleanup is unconfirmed; preserve this identity: ' + identifier) from error
+        if removed:
+            raise ConsumerError('owned container cleanup is unconfirmed; preserve this identity: ' + identifier)
     result = decode(body)
     if not isinstance(result, dict) or status not in (0, 1, 2):
         raise ConsumerError('runtime did not return a supported machine-readable result')
     return result, status
+
+
+def stage(engine: str, root: Path, resolved: dict, record: dict, payload: dict) -> Path:
+    """Retain a separate image proposal; verify all bytes before host application."""
+    from .. import ownership, transaction
+    directory = transaction.artifact_path(root, 'artifacts/bijux-std/stages')
+    directory.mkdir(parents=True, exist_ok=True)
+    parent = Path(tempfile.mkdtemp(prefix='proposal-', dir=directory))
+    # The image stays UID65532; only this new output directory is writable by it.
+    parent.chmod(0o777)
+    result, status = run(engine, root, resolved, 'update', stage_parent=parent,
+                         plan_sha256=record['plan_sha256'])
+    output = parent / 'stage'
+    expected_files = [{'path': row['path'], **row['after']} for row in record['changes'] if row['after'] is not None]
+    expected = {'schema_version': 1, 'status': 'staged', 'plan': record,
+                'staged_files': expected_files,
+                'removed_paths': [row['path'] for row in record['changes'] if row['after'] is None]}
+    if status or ownership.canonical(result) != ownership.canonical(expected):
+        raise ConsumerError('image staged proposal differs from the independently verified host plan; retained output was not applied')
+    declaration.physical(output)
+    receipt = declaration.json_file(output / 'stage.json')
+    if ownership.canonical(receipt) != ownership.canonical(expected):
+        raise ConsumerError('staged receipt differs from the image result; no proposal was applied')
+    actual = set()
+    for path in output.rglob('*'):
+        if path.is_symlink():
+            raise ConsumerError('staged output contains an alias; no proposal was applied')
+        if path.is_dir():
+            continue
+        declaration.regular(path)
+        actual.add(path.relative_to(output).as_posix())
+    wanted = {'stage.json'} | {'after/' + item['path'] for item in expected_files}
+    if actual != wanted:
+        raise ConsumerError('staged output has omitted or unowned files; no proposal was applied')
+    for item in expected_files:
+        path = ownership.target(output / 'after', item['path'])
+        body, executable = payload[item['path']]
+        if path.read_bytes() != body or bool(path.stat().st_mode & 0o111) != executable:
+            raise ConsumerError('physical staged bytes or execute intent differ from independently verified source; no proposal was applied')
+    parent.chmod(0o755)
+    return output
 
 
 def materialize(engine: str, root: Path, resolved: dict, *, offline: bool) -> Path:

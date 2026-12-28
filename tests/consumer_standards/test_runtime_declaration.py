@@ -113,11 +113,40 @@ class RuntimeDeclarationTests(ConsumerFixture):
         resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
                                     command='check', allow_candidate=True)
         with patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
-                patch.object(engine, 'invoke', return_value=(b'{"status":"matched"}', 0)) as invoke:
+                patch.object(engine, 'invoke', side_effect=[(b'1' * 64, 0), (b'{"status":"matched"}', 0), (b'1' * 64, 0)]) as invoke:
             self.assertEqual(engine.run('docker', self.root, resolved, 'check')[1], 0)
-            arguments = invoke.call_args.args[1]
+            arguments = invoke.call_args_list[0].args[1]
             for flag in ('--network=none', '--read-only', '--cap-drop=ALL', '--pull=never', '--user=65532:65532'):
                 self.assertIn(flag, arguments)
             self.assertTrue(all('readonly' in arguments[index + 1] for index, flag in enumerate(arguments) if flag == '--mount'))
             self.assertNotIn('--env', arguments)
             self.assertNotIn('update', arguments)
+
+    def test_deadline_output_refusal_and_interruption_remove_only_owned_container_id(self):
+        resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
+                                    command='check', allow_candidate=True)
+        for error in (ConsumerError('deadline'), ConsumerError('output bound'), KeyboardInterrupt()):
+            with self.subTest(error=type(error).__name__), \
+                    patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
+                    patch.object(engine, 'invoke', side_effect=[(b'2' * 64, 0), error, (b'2' * 64, 0)]) as invoke:
+                with self.assertRaises(type(error)):
+                    engine.run('docker', self.root, resolved, 'check')
+                self.assertEqual(invoke.call_args.args[1], ['rm', '--force', '2' * 64])
+                self.assertEqual(invoke.call_args.kwargs['deadline'], 30)
+
+    def test_uncertain_create_never_starts_or_removes_an_unidentified_container(self):
+        resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
+                                    command='check', allow_candidate=True)
+        with patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
+                patch.object(engine, 'invoke', return_value=(b'unknown', 1)) as invoke:
+            with self.assertRaisesRegex(ConsumerError, 'no workload was started'):
+                engine.run('docker', self.root, resolved, 'check')
+            self.assertEqual(invoke.call_count, 1)
+
+    def test_cleanup_failure_reports_exact_identity_instead_of_a_passing_check(self):
+        resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
+                                    command='check', allow_candidate=True)
+        with patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
+                patch.object(engine, 'invoke', side_effect=[(b'3' * 64, 0), (b'{"status":"matched"}', 0), (b'', 1)]):
+            with self.assertRaisesRegex(ConsumerError, 'preserve this identity: ' + '3' * 64):
+                engine.run('docker', self.root, resolved, 'check')

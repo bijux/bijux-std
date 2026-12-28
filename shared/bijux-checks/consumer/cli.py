@@ -88,8 +88,15 @@ def execute(arguments) -> tuple[dict, int]:
     if arguments.command == 'update':
         if arguments.embedded_source is not None:
             raise ConsumerError('image input is read-only; stage its reviewed plan and apply using the host transaction interface')
+        staged = None
+        if image and record['changes'] and not record['conflicts']:
+            if arguments.plan_sha256 != record['plan_sha256']:
+                raise ConsumerError('explicit update requires the exact reviewed plan_sha256; no proposal was applied')
+            staged = engine.stage(arguments.engine, root, resolved, record, files)
         result = transaction.apply(root, record, files, expected_plan=arguments.plan_sha256,
                                    reobserve=lambda: prepare(root)[0])
+        if staged is not None:
+            result['staged_proposal'] = staged.relative_to(root).as_posix()
         return result, 0
     if arguments.command == 'check':
         return record, 2 if record['conflicts'] else 1 if record['changes'] else 0
