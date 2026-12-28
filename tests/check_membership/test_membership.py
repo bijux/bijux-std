@@ -264,6 +264,24 @@ optional:
 
 
 class NativeMakeExecutionTests(NativeMakeFixture):
+    def test_explicit_assignments_bind_receipts_at_the_same_output_path(self):
+        import json
+        makefile = self.repository(".PHONY: all\nall:\n\t@printf '%s\\n' '$(BUILD_FLAG)'\n")
+        selections, receipts = [], []
+        for value in ("alpha", "beta"):
+            graph = MAKE_GRAPH.discover(self.root, makefile, ["all"], self.root / "artifacts/selection",
+                                        make=self.make, assignments=["BUILD_FLAG=" + value])
+            result = EXECUTION.run(graph, self.root / "artifacts/execution")
+            self.assertTrue(result["complete_required_decision"])
+            selections.append(json.loads((self.root / "artifacts/execution/selection.json").read_text()))
+            receipts.append(json.loads((self.root / "artifacts/execution/receipts.json").read_text()))
+            self.assertIn(value, (self.root / "artifacts/execution/make.log").read_text())
+            (self.root / "artifacts/selection").rename(self.root / ("artifacts/selection-" + value))
+            (self.root / "artifacts/execution").rename(self.root / ("artifacts/execution-" + value))
+        self.assertNotEqual(IDENTITY.digest(selections[0]), IDENTITY.digest(selections[1]))
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            MEMBERSHIP.aggregate(selections[1], receipts[0])
+
     def execute(self, text, *, policy="fail-fast", jobs=1, timeout=None):
         makefile = self.repository(text)
         graph = MAKE_GRAPH.discover(self.root, makefile, ["all"], self.root / "artifacts/selection", make=self.make)

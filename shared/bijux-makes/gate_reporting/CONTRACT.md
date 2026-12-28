@@ -137,6 +137,16 @@ types, and every submitted member must survive in the recorded population.
 
 ## Supported boundaries and cost
 
+Make selection identities retain the explicit command-line assignments, including
+values referenced only by recipes. Receipts from another assignment population
+cannot substitute even at the same report path. Each discovered parent and child
+keeps its own `.ONESHELL` recipe count, original shell basename and shell flags.
+Cancellation vetoes success even when the child returns zero and every retained
+physical recipe passed. A single terminal source snapshot supplies both the
+verdict and its source-consistency field. Unknown physical events remain
+individually retained and veto success; classification uses their keyed native
+directory/target identity without pairwise comparisons or deduplication.
+
 Both `$(PYTEST)` and `${PYTEST}` in selected recipes require the same bound
 native session. References in quoted shell data still require evidence; a
 successful echo cannot replace native execution. Unquoted shell comments do
