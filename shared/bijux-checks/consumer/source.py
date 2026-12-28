@@ -59,11 +59,12 @@ def install_pack(root: Path, revision: str, body: bytes) -> Path:
     try:
         git(stage, 'init', '--quiet', '--object-format=sha1')
         git(stage, 'remote', 'add', 'origin', SOURCE_URL)
+        git(stage, 'sparse-checkout', 'init', '--no-cone')
+        git(stage, 'sparse-checkout', 'set', '--no-cone', '--stdin', input=b'/shared/\n/LICENSE\n/NOTICE\n')
         git(stage, 'index-pack', '--stdin', input=body)
         (stage / '.git/shallow').write_text(revision + '\n')
         git(stage, 'update-ref', 'HEAD', revision)
-        git(stage, 'reset', '--quiet', '--hard', revision)
-        git(stage, 'sparse-checkout', 'set', '--no-cone', '/shared/', '/LICENSE', '/NOTICE')
+        git(stage, 'read-tree', '--reset', '-u', revision)
         verify_identity(stage, revision)
         stage.rename(target)
     finally:

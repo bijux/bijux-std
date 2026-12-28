@@ -11,7 +11,7 @@ PLATFORMS = ('linux/amd64', 'linux/arm64')
 PROFILES = {
     'standards': {'image': 'ghcr.io/bijux/bijux-std', 'repository': 'bijux/bijux-std',
                   'repository_id': 1212849789,
-                  'commands': ('version', 'discover', 'check', 'plan', 'update', 'recover')},
+                  'commands': ('version', 'discover', 'check', 'plan', 'update')},
     'governance-read-only': {'image': 'ghcr.io/bijux/bijux-iac', 'repository': 'bijux/bijux-iac',
                              'repository_id': 1223469411,
                              'commands': ('version', 'validate', 'compare')},

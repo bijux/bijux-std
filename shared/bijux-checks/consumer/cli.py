@@ -23,6 +23,10 @@ def prepare(root: Path, *, embedded=None):
 
 
 def execute(arguments) -> tuple[dict, int]:
+    if arguments.embedded_source is not None:
+        from .runtime.contracts import PROFILES
+        if arguments.command not in PROFILES['standards']['commands']:
+            raise ConsumerError('image commands cannot invoke declaration, materialization, resolution or recovery host operations')
     if arguments.command == 'version':
         return interface.describe(arguments.interface_commands), 0
     root = declaration.physical(arguments.root)
@@ -144,7 +148,11 @@ def main(argv=None, *, embedded_source=None) -> int:
     commands.add_parser('recover', help='explicitly restore an interrupted update; refuse independently changed work')
     arguments = parser.parse_args(argv)
     arguments.embedded_source = embedded_source
-    arguments.interface_commands = tuple(commands.choices)
+    if embedded_source is None:
+        arguments.interface_commands = tuple(commands.choices)
+    else:
+        from .runtime.contracts import PROFILES
+        arguments.interface_commands = tuple(name for name in commands.choices if name in PROFILES['standards']['commands'])
     try:
         result, status = execute(arguments)
     except (ConsumerError, OSError, UnicodeError) as error:

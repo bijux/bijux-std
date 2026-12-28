@@ -172,7 +172,7 @@ def run(engine: str, root: Path, resolved: dict, command: str, *, export=False,
     # Killing an attached Docker client alone does not stop a daemon-side workload.
     try:
         body, status = invoke(engine, arguments)
-    except ConsumerError as error:
+    except (ConsumerError, KeyboardInterrupt) as error:
         raise ConsumerError('container creation is unconfirmed; no workload was started; preserve this name: ' + name) from error
     identifier = body.decode('ascii', errors='replace').strip()
     if status or len(identifier) != 64 or any(char not in '0123456789abcdef' for char in identifier):

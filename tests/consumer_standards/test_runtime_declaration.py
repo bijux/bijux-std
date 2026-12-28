@@ -1,5 +1,7 @@
 """The image selection and the old SHA contract have one reviewed ownership plan."""
 import copy
+import contextlib
+import io
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -128,6 +130,40 @@ class RuntimeDeclarationTests(ConsumerFixture):
         self.assertEqual(source.install_pack(self.root, self.revision, body), cache)
         self.assertFalse((cache / '.git/hooks').is_symlink())
 
+    def test_sparse_source_import_never_requires_omitted_nonconsumer_blobs(self):
+        (self.source / 'unshipped.txt').write_text('not part of the consumer source')
+        self.git('add', 'unshipped.txt')
+        self.commit_source()
+        objects = {self.revision, self.git('rev-parse', self.revision + '^{tree}')}
+        for row in source.git(self.source, 'ls-tree', '-rtz', '--full-tree', self.revision).split(b'\0'):
+            if not row:
+                continue
+            header, name = row.split(b'\t', 1)
+            mode, kind, oid = header.decode().split()
+            if kind == 'tree' or name.startswith(b'shared/'):
+                objects.add(oid)
+        pack = source.git(self.source, 'pack-objects', '--stdout', input=('\n'.join(sorted(objects)) + '\n').encode())
+        cache = source.install_pack(self.root, self.revision, pack)
+        source.verify_identity(cache, self.revision)
+        self.assertEqual(source.project(cache, self.value), source.project(self.source, self.value))
+        self.assertFalse((cache / 'unshipped.txt').exists())
+        with self.assertRaises(ConsumerError):
+            source.git(cache, 'cat-file', '-e', self.revision + ':unshipped.txt')
+
+    def test_embedded_api_refuses_all_host_operations_before_any_mutation(self):
+        for arguments in (['recover'], ['materialize'], ['resolve'],
+                          ['declare', '--revision', self.revision, '--capability', 'rust']):
+            output = io.StringIO()
+            with self.subTest(command=arguments[0]), contextlib.redirect_stdout(output):
+                status = cli.main(['--root', str(self.root), '--engine', 'unused', *arguments], embedded_source=self.source)
+            self.assertEqual(status, 2)
+            self.assertIn('host operations', json.loads(output.getvalue())['error'])
+            self.assertFalse((self.root / 'artifacts').exists())
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(cli.main(['version'], embedded_source=self.source), 0)
+        self.assertEqual(json.loads(output.getvalue())['interface']['commands'], ['check', 'discover', 'plan', 'update', 'version'])
+
     def test_physical_platform_config_entrypoint_and_source_are_checked_before_run(self):
         resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
                                     command='check', allow_candidate=True)
@@ -194,6 +230,11 @@ class RuntimeDeclarationTests(ConsumerFixture):
         with patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
                 patch.object(engine, 'invoke', return_value=(b'unknown', 1)) as invoke:
             with self.assertRaisesRegex(ConsumerError, 'no workload was started'):
+                engine.run('docker', self.root, resolved, 'check')
+            self.assertEqual(invoke.call_count, 1)
+        with patch.object(engine, 'inspect', return_value=resolved['configuration_digest']), \
+                patch.object(engine, 'invoke', side_effect=KeyboardInterrupt()) as invoke:
+            with self.assertRaisesRegex(ConsumerError, 'preserve this name: bijux-standards-'):
                 engine.run('docker', self.root, resolved, 'check')
             self.assertEqual(invoke.call_count, 1)
 
