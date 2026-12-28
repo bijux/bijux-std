@@ -29,8 +29,8 @@ CONTRACT_VALIDATOR_PATH = (
     REPOSITORY_ROOT
     / "shared/bijux-checks/scripts/validate-shared-contracts.sh"
 )
-STANDARD_WORKFLOW_PATH = (
-    REPOSITORY_ROOT / ".github/workflows/bijux-std.yml"
+CONSUMER_WORKFLOW_SOURCE = (
+    REPOSITORY_ROOT / ".github/standards/workflow-sources/bijux-std.yml"
 )
 TEST_ROOT = (
     REPOSITORY_ROOT
@@ -242,7 +242,7 @@ class SharedStandardCapabilityTests(unittest.TestCase):
         self.assertEqual(actual_digest, expected_digest)
 
     def test_managed_workflow_uses_consumer_contract_validator(self) -> None:
-        workflow = STANDARD_WORKFLOW_PATH.read_text(encoding="utf-8")
+        workflow = CONSUMER_WORKFLOW_SOURCE.read_text(encoding="utf-8")
 
         self.assertTrue(CONTRACT_VALIDATOR_PATH.is_file())
         self.assertIn(
@@ -260,7 +260,7 @@ class SharedStandardCapabilityTests(unittest.TestCase):
     def test_managed_workflow_checks_consumer_against_recorded_standard(
         self,
     ) -> None:
-        workflow = STANDARD_WORKFLOW_PATH.read_text(encoding="utf-8")
+        workflow = CONSUMER_WORKFLOW_SOURCE.read_text(encoding="utf-8")
 
         self.assertIn(
             'tr -d \'[:space:]\' < .github/standards/bijux-std.sha',

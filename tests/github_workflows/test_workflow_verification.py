@@ -85,18 +85,18 @@ class CanonicalWorkflowVerificationTests(unittest.TestCase):
     def test_owning_writer_enabled_pr_approval_runtime_drift_refuses(self):
         with tempfile.TemporaryDirectory() as workspace:
             root, owned, _ = self.owning_writer_fixture(workspace)
-            relative = '.github/workflows/pr-approval-policy.yml'
+            relative = '.github/workflows/review-decision.yml'
             path = root / relative
             original = path.read_bytes()
             document = owned.parse_workflow(original, relative)
-            self.assertEqual(len(document['jobs']), 1)
-            approval = next(iter(document['jobs'].values()))
+            self.assertEqual(set(document['jobs']), {'pr-approval', 'origin'})
+            approval = document['jobs']['pr-approval']
             self.assertEqual(approval['timeout-minutes'], 10)
             approval['timeout-minutes'] = 11
             _, renderer = owned.canonical_sources.owning_scripts(root)
             path.write_text(renderer.render_yaml_document(document, preserve_scalar_types=True))
             before = byte_tree(root)
-            with self.assertRaisesRegex(ValueError, 'noncanonical managed projection: ' + relative):
+            with self.assertRaisesRegex(ValueError, 'stale canonical source snapshot'):
                 owned.verify_projection(root, root, 'bijux-std')
             self.assertEqual(before, byte_tree(root))
 
