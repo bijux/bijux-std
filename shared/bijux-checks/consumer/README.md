@@ -46,9 +46,10 @@ From a fresh consumer root, choose a reviewed full SHA containing this interface
 This explicit bootstrap requires its cache destination to be absent:
 
 ```sh
+STD_REVISION=FULL_REVIEWED_LOWERCASE_STD_COMMIT_SHA
+STD_SOURCE="artifacts/bijux-std/sources/$STD_REVISION"
 (
 set -eu
-STD_REVISION=FULL_REVIEWED_LOWERCASE_STD_COMMIT_SHA
 python3 -c 'import re,sys; assert re.fullmatch("[0-9a-f]{40}", sys.argv[1])' "$STD_REVISION"
 python3 -B - "$STD_REVISION" <<'PY_BOOTSTRAP'
 import os, platform, re, shutil, subprocess, sys
@@ -94,7 +95,6 @@ except BaseException:
         shutil.rmtree(source)
     raise
 PY_BOOTSTRAP
-STD_SOURCE="artifacts/bijux-std/sources/$STD_REVISION"
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . declare --revision "$STD_REVISION" --capability rust
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . materialize --offline
 )
