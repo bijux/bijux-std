@@ -172,3 +172,49 @@ class ComponentSelectionTests(ConsumerFixture):
         with self.assertRaisesRegex(ConsumerError, 'independent documentation pin'):
             self.plan()
         self.assertEqual(pin.read_text(), 'a' * 40 + '\n')
+
+    def test_prior_receipt_scalar_types_are_exact_for_component_and_broad_modes(self):
+        for schema in (2, 1):
+            if schema == 1:
+                self.value = {'schema': 1, 'source': self.value['source'], 'capabilities': ['rust']}
+                self.write_declaration()
+            self.update()
+            ledger = self.root / ownership.LEDGER; original = ledger.read_bytes()
+            mutations = [('integer-executable', lambda value: value['files'][next(iter(value['files']))].update(executable=0)),
+                         ('float-executable', lambda value: value['files'][next(iter(value['files']))].update(executable=0.0))]
+            if schema == 2:
+                mutations += [('boolean-version', lambda value: value['effective_components'][0].update(version=True)),
+                              ('float-version', lambda value: value['effective_components'][0].update(version=1.0)),
+                              ('boolean-dependency-version', lambda value: value['effective_components'][1]['dependencies'][0].update(version=True))]
+            for name, mutation in mutations:
+                value = json.loads(original); mutation(value)
+                ledger.write_bytes(ownership.canonical(value))
+                before = self.actual()
+                with self.subTest(schema=schema, mutation=name), self.assertRaisesRegex(ConsumerError, 'membership'):
+                    self.plan()
+                self.assertEqual(self.actual(), before)
+                self.assertFalse((self.root / transaction.JOURNAL).exists())
+            ledger.write_bytes(original)
+            self.assertEqual(self.plan()[0]['status'], 'matched')
+            self.assertEqual(self.update()['status'], 'unchanged')
+
+    def test_public_cli_refuses_nonfinite_or_malformed_prior_receipts_without_writes(self):
+        self.update(); ledger = self.root / ownership.LEDGER; original = ledger.read_bytes()
+        values = []
+        for number in (float('nan'), float('inf'), float('-inf')):
+            value = json.loads(original); value['effective_components'][0]['version'] = number
+            values.append(json.dumps(value, indent=2, sort_keys=True) + '\n')
+        values += [values[1].replace('Infinity', '1e9999'), '{ malformed JSON']
+        command = [sys.executable, '-B', str(ROOT / 'shared/bijux-checks/bijux-std.py'), '--root', str(self.root)]
+        for body in values:
+            ledger.write_text(body); before = self.actual()
+            for operation in ('plan', 'update'):
+                result = subprocess.run([*command, operation], capture_output=True, text=True, timeout=30)
+                with self.subTest(body=body[:40], operation=operation):
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertEqual(json.loads(result.stdout)['status'], 'blocked')
+                    self.assertNotIn('Traceback', result.stderr)
+                self.assertEqual(self.actual(), before)
+                self.assertFalse((self.root / transaction.JOURNAL).exists())
+        ledger.write_bytes(original)
+        self.assertEqual(self.plan()[0]['status'], 'matched')

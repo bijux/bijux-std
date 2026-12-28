@@ -12,7 +12,10 @@ LEDGER = '.bijux/standards/managed.json'
 
 
 def canonical(value) -> bytes:
-    return (json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + '\n').encode()
+    try:
+        return (json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + '\n').encode()
+    except (TypeError, ValueError, UnicodeError, RecursionError) as error:
+        raise ConsumerError('managed JSON requires finite, serializable values') from error
 
 
 def digest(body: bytes) -> str:
@@ -71,7 +74,7 @@ def previous(root: Path) -> dict | None:
     if not old_source.is_dir():
         raise ConsumerError('prior verified source is required to establish ownership and rollback; retain its cache')
     files, effective = source.project(old_source, value)
-    if record != receipt(value, files, effective):
+    if canonical(record) != canonical(receipt(value, files, effective)):
         raise ConsumerError('managed receipt membership or hashes differ from its independently verified source')
     return record
 
