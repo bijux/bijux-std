@@ -232,6 +232,10 @@
       "executable": false,
       "type": "regular"
     },
+    ".github/workflows/producer-signing.yml": {
+      "executable": false,
+      "type": "regular"
+    },
     "shared/bijux-checks/bijux-std-checks.yml": {
       "executable": false,
       "type": "regular"
@@ -507,7 +511,7 @@
     ".github/automation-identity.md": "e2383f4f7108fbd4d5e0ea173e54c30b3ffe385c238a5d6f206f179735100a96",
     ".github/required-status-checks.md": "de462a41e1b8ecf4ac5b6908a18b74cd33a55d6fa4b6daf64080dfc9e062a6b1",
     ".github/rulesets/main-branch-protection.json": "a194664f7530191d4f0fb239ee5e58cf5fd9648a7ab013030e6d84c5f4bc9585",
-    ".github/scripts/build_repo_manifest.py": "64d41f7102420c1f430e601e768bf1bcd00d33cf05d29681206e7f02af7d0a48",
+    ".github/scripts/build_repo_manifest.py": "6fd0ff303d5d773db1cdc33a240c73ab9c6749806553d7e8338cd882222dd6c3",
     ".github/scripts/check_pinned_actions.py": "170321a2e8d7fc80b5dd0424f5752c53f62164ecb33e74a47f37eea680d066f9",
     ".github/scripts/check_protected_github_changes.py": "b21258b70b494cea02a045802884b25e4b688cd243412bc2a4bb4cbc2ea873b5",
     ".github/scripts/check_workflow_prerequisites.py": "14a20c0c2b1a81886cdf9b9b92d0495da9614eff4efcd82206184eaa190b4bb9",
@@ -517,7 +521,7 @@
     ".github/scripts/sync_github_standards.py": "509f10c3af59cfc08d9273ccf369a4163a2d27f278eaded17ecbbc99f88808bd",
     ".github/scripts/wait_for_ci.py": "4a3ceba414d025bc5cdf7858c007c2a7b9e07173edc3aac32d82d74eb777fae9",
     ".github/scripts/workflow_execution/__init__.py": "6db9602704a4292c5f92caf054b9f0736bad4639f8fb4d5b326212d0138ce004",
-    ".github/scripts/workflow_execution/canonical_sources.py": "f619abf588fbd192c92556ef6949bee3686d8c130a78ac3bb635d89bc9162192",
+    ".github/scripts/workflow_execution/canonical_sources.py": "cca3db3e65b86380a3ccb600641d2c36718a8edaa16fc36b06a4776cdc23e355",
     ".github/scripts/workflow_execution/dependency_prs.py": "fed3f0dd044fe47e32603569f4d1d7435b388efd9478446846e65dab0cd62d1d",
     ".github/scripts/workflow_execution/docs_routing.py": "079215c07133737bf18b68549054d38aa1c786fc961192a4c4861967a945799d",
     ".github/scripts/workflow_execution/events.py": "7dca84056f081a4279d41a2ce1e1419d9db6bf5fc8e8f79a9cdfcde15d0ec968",
@@ -533,11 +537,12 @@
     ".github/scripts/workflow_execution/verification.py": "48842b1b9d517cd5674b1c7681c7a36844ba674debdf88744b9efac57ce0ea5a",
     ".github/scripts/workflow_execution/yaml_io.py": "0ce0b2dcda55b4a1764b2e73dba510d44ff3af40961b142f91e91fed9fde68aa",
     ".github/standards/node-workspaces.json": "da7999bef94d98407795af7ff711b3de8b17b0a6403562558912c08f05255617",
-    ".github/standards/repo-config.manifest.json": "3efefac05d8ddb2b9ad3beba1171d23dc404e0a93f3fb58497228b60e0bd8ba2",
-    ".github/standards/repository-profiles.json": "054f7c10161ccae4cb99906a8bccf7cd171c17b459011fa771113502a5bf1cd3",
+    ".github/standards/repo-config.manifest.json": "643f9ddb4b5cfd085160fc09241cbd613066cb5a7c8d47f644e39771e450e28c",
+    ".github/standards/repository-profiles.json": "7ac3a5e15e21ead057d26332adb502aad24c3d29c23c50b6747a5e07d5e3871b",
     ".github/standards/workflow-inventory.json": "ea9bbe1b48edd6b4658ae57d2e8b2ce4bb7aff4cb8dec949bb79a82b3a75d08c",
     ".github/standards/workflow-sources/bijux-std.yml": "100de98a4bac7b7b43fbd3135b18aebca815021a66b1ada81f38859ad6e8d62b",
     ".github/workflows/automerge-pr.yml": "6a406ea3f222d2c36243bea74b7fdf1416052213a20312f13cd5d5caee113e12",
+    ".github/workflows/producer-signing.yml": "07be2ad3a19a070e50df5d1154403020b77b7fab90c1d4fc538ba492634e6a5e",
     "shared/bijux-checks/bijux-std-checks.yml": "6bf347d6877ab235137f5c9b2ddaf09c4befd590189b03bc3a83e5f36c58b140",
     "shared/bijux-checks/scripts/verify-accepted-source.sh": "c17426d93aa100ed63309d56fdc7fe59ba999ca65dd12317d01c74dab3127ce5",
     "shared/bijux-checks/update-bijux-std.sh": "3035acbcb0ffee33b54ee72b606e2c5e99e229c676a89a1da888f4a7601cc903",
@@ -577,7 +582,7 @@
     "shared/bijux-gh/ci/native.py": "de0af92578f7954eecfea5d0b780ed6ddd8d757d9e1d9f3b2da8a0c8d999c5e5",
     "shared/bijux-gh/ci/pack_frontend.py": "cae027244f18aa4d596ecd5824db366bf966075969dfaf77ce0dadd9588b2208",
     "shared/bijux-gh/ci/producer-signing.yml": "07be2ad3a19a070e50df5d1154403020b77b7fab90c1d4fc538ba492634e6a5e",
-    "shared/bijux-gh/ci/render_signing.py": "0939da39a8d8872d42f149d7de22120fa73f81e67d01e5ac26f7fdf4ecd00d92",
+    "shared/bijux-gh/ci/render_signing.py": "ab0a0e3cd08bdc478921adf3da1a1ae6d440cf487d79ca96c68fb7e5d901ed70",
     "shared/bijux-gh/ci/review-decision.yml": "a963bac149ee4b0e020b883ee621224989b6cd78b14e7c09c507cfdebc4d8645",
     "shared/bijux-gh/ci/standards.yml": "56c90f342710ad4783f8835fccc7c7366bca74d38d90f6f9268222e17d3fef6c",
     "shared/bijux-gh/ci/trusted_collector.py": "c2e647a808addd51a105c7d0fd9939d333b98cd225a838d9a45fa1c7b9b738b5",

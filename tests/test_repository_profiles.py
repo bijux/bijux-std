@@ -25,6 +25,18 @@ SYNC = load_script('sync_github_standards')
 
 
 class RepositoryProfileTests(unittest.TestCase):
+    def test_std_owned_workflow_profile_preserves_captured_execution_and_release_state(self):
+        existing = {
+            'name': 'bijux-std', 'workflow_allowlist': ['dependency-notice', 'github-policy'],
+            'release_env': [{'key': 'BIJUX_RELEASE_ENABLED', 'type': 'bool', 'value': False}],
+            'pinned_std_sha': 'a' * 40,
+            'workflow_execution_policy': {'schema': 1, 'main_verification': 'accepted-pull-request'},
+        }
+        profile = {'name': 'bijux-std', 'foundation_authority': {'schema': 1},
+                   'repository_owned_workflows': ['.github/workflows/producer-signing.yml']}
+        self.assertEqual(BUILDER.merge_repository_profile(existing, profile), {**existing, **profile})
+        self.assertNotIn('repository_owned_workflows', existing)
+
     def checkout(self, root):
         import subprocess
         for arguments in (("init", "-q", "-b", "main"), ("config", "user.name", "Bijux fixture"),

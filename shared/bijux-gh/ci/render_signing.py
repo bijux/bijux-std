@@ -93,11 +93,25 @@ PY_SOURCE
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check',action='store_true')
+    parser.add_argument('--output',type=Path,default=TARGET)
+    args=parser.parse_args()
+    target=args.output.absolute()
+    if any(path.is_symlink() for path in (target,*target.parents)):
+        raise ValueError('Trusted reusable output cannot contain symbolic path aliases')
+    target=target.resolve()
+    if target not in {TARGET,ROOT/'.github/workflows/producer-signing.yml'} and not target.is_relative_to(ROOT/'artifacts'):
+        raise ValueError('Trusted reusable output requires its owning source, Std workflow, or repository artifacts')
+    if target.exists() and (not target.is_file() or target.stat().st_nlink!=1):
+        raise ValueError('Trusted reusable output requires an unaliased regular file')
     body=render()
     if args.check:
-        if TARGET.read_text()!=body:raise ValueError('Trusted reusable source differs from its accepted embedded closure')
-    else:TARGET.write_text(body)
+        if not target.is_file() or target.read_text()!=body:
+            raise ValueError('Trusted reusable source differs from its accepted embedded closure')
+    else:
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_text(body)
+        target.chmod(0o644)
 
 
 if __name__=='__main__':main()

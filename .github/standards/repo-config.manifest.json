@@ -5153,7 +5153,10 @@
           "rollback": "fresh-qualified-evidence-through-frozen-interval",
           "historical_identities": "retain-projects-refs-tags-protections-and-review-evidence"
         }
-      }
+      },
+      "repository_owned_workflows": [
+        ".github/workflows/producer-signing.yml"
+      ]
     },
     {
       "name": "bijux-gnss",
