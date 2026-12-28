@@ -51,7 +51,8 @@ endef
 .PHONY: quality interrogate-report docs-links quality-clean
 
 quality:
-	@$(PYTHON) "$(QUALITY_MARKER_HELPER)" begin "$(QUALITY_OK_MARKER)"
+	@rm -f -- "$(QUALITY_OK_MARKER)" "$(QUALITY_ARTIFACTS_DIR)/vulture.result.json" \
+	  "$(QUALITY_ARTIFACTS_DIR)/interrogate.result.json" "$(QUALITY_ARTIFACTS_DIR)/interrogate.offenders.txt"
 	@echo "→ Running quality checks..."
 	@mkdir -p "$(QUALITY_ARTIFACTS_DIR)" "$(QUALITY_MYPY_CACHE_DIR)"
 	$(call run_make_targets,$(QUALITY_PRE_TARGETS),$(QUALITY_SELF_MAKE))

@@ -148,6 +148,17 @@ class ComplexityTests(QualityFixture):
         self.assertIn('current incomplete Radon diagnostic', (self.output / 'radon.log').read_text())
         self.assertEqual((self.output / 'radon-threshold.log').read_text(), '')
 
+    def test_missing_helper_runtime_cannot_retain_prior_lint_success(self):
+        benign = {'mixed.py': [next(row for row in self.payload['mixed.py'] if row['name'] == 'benign')]}
+        self.assertEqual(self.lint_command(benign).returncode, 0)
+        result = subprocess.run([self.make, '--no-print-directory', '-f', str(self.lint), 'lint-artifacts',
+                                 'PYTHON=/nonexistent/bijux-quality-python'], cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.output / '_passed').exists())
+        self.assertFalse((self.output / 'radon-json.result.json').exists())
+        self.assertFalse((self.output / 'radon-threshold.log').exists())
+        self.assertIn('bijux-quality-python', result.stderr)
+
     def test_successful_json_producer_with_no_output_is_invalid_evidence(self):
         tool = self.root / 'empty-producer.py'
         tool.write_text('raise SystemExit(0)\n')

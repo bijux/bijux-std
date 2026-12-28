@@ -45,3 +45,12 @@ class MarkerTests(QualityFixture):
         self.assertGreater(self.installed_success(), first)
         self.assertEqual(len((self.root / 'invocations.jsonl').read_text().splitlines()), 8)
         self.assertEqual(list(self.output.glob('_passed.*')), [])
+
+    def test_missing_helper_runtime_cannot_retain_prior_quality_success(self):
+        self.installed_success()
+        result = self.command('PYTHON=/nonexistent/bijux-quality-python')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.marker.exists())
+        self.assertFalse((self.output / 'vulture.result.json').exists())
+        self.assertFalse((self.output / 'interrogate.result.json').exists())
+        self.assertIn('bijux-quality-python', result.stderr)

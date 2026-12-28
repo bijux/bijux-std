@@ -1,7 +1,9 @@
 # Python quality evidence
 
-Each `quality` attempt removes its configured success marker before hooks or
-tools run. A failed or interrupted attempt retains diagnostic logs and cannot
+Each `quality` attempt removes its configured success marker and prior result
+claims with a shell filesystem operation before invoking any Python helper,
+hook or tool. A missing helper interpreter therefore cannot retain old success.
+A failed or interrupted attempt retains diagnostic logs and cannot
 reuse the prior marker. Successful completion atomically publishes a new marker
 with the compatible `OK` content after every required check, post-hook and
 requested documentation build succeeds. Marker publication failure fails Make.

@@ -73,7 +73,7 @@ lint: lint-artifacts
 	@echo "✔ Linting completed (logs in '$(LINT_ARTIFACTS_DIR)')"
 
 lint-evidence:
-	@set -e; $(PYTHON) "$(LINT_MARKER_HELPER)" begin "$(LINT_ARTIFACTS_DIR)/_passed"; \
+	@set -e; rm -f -- "$(LINT_ARTIFACTS_DIR)/_passed" "$(LINT_ARTIFACTS_DIR)/radon-json.result.json" "$(LINT_ARTIFACTS_DIR)/radon-threshold.log"; \
 	  $(PYTHON) "$(RADON_EVIDENCE_HELPER)" complexity --directory "$(LINT_ARTIFACTS_DIR)" --prepare-only
 
 lint-artifacts: lint-evidence | $(VENV_PYTHON)
