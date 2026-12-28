@@ -1,0 +1,101 @@
+"""Load the finite accepted image contract closure without ambient package aliases."""
+from __future__ import annotations
+
+import builtins
+import hashlib
+import os
+from pathlib import Path
+import stat
+import sys
+from types import ModuleType, SimpleNamespace
+import uuid
+
+CONSUMER_MODULES = ('__init__.py', 'declaration.py', 'runtime/__init__.py', 'runtime/contracts.py')
+API_MODULES = ('__init__.py', 'oci.py', 'contracts.py')
+MAX_SOURCE_BYTES = 1024 * 1024
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def captured(path):
+    for parent in (path, *path.parents):
+        require(not parent.is_symlink(), 'image API source cannot use path aliases')
+    before = path.stat()
+    require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size <= MAX_SOURCE_BYTES,
+            'image API source requires a bounded ordinary single-link file')
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as stream:
+        opened = os.fstat(stream.fileno());body = stream.read(MAX_SOURCE_BYTES + 1);closed = os.fstat(stream.fileno())
+    after = path.stat()
+    def identity(row):
+        return row.st_dev, row.st_ino, row.st_size, row.st_mtime_ns, row.st_ctime_ns
+    require(len(body) == before.st_size and identity(before) == identity(opened) == identity(closed) == identity(after),
+            'image API source changed during its captured read')
+    return body, identity(after)
+
+
+def load_api(shared_root):
+    """The caller first verifies this shared root against its accepted Std pin.
+
+    This factory records byte identity; it does not infer accepted-main membership,
+    provider authority or operator approval from the supplied directory.
+    """
+    root = Path(shared_root).absolute()
+    require(root.is_dir(), 'accepted shared source root is unavailable')
+    sources = {};states = {}
+    for folder, members in (('bijux-checks/consumer', CONSUMER_MODULES),
+                            ('bijux-gh/scripts/foundation_image', (*API_MODULES, 'source.py'))):
+        for name in members:
+            relative = folder + '/' + name
+            body, state = captured(root / relative)
+            sources[relative] = body;states[relative] = state
+    hashes = {name: hashlib.sha256(body).hexdigest() for name, body in sorted(sources.items())}
+    fingerprint = hashlib.sha256(''.join(digest + '  ' + name + '\n' for name, digest in hashes.items()).encode()).hexdigest()
+    prefix = 'bijux_foundation_' + fingerprint[:16] + '_' + uuid.uuid4().hex
+    registered = []
+
+    def execute(name, relative, *, package=False, importer=None):
+        module = ModuleType(name);module.__file__ = str(root / relative)
+        module.__package__ = name if package else name.rpartition('.')[0]
+        if package:
+            module.__path__ = []
+        if importer is not None:
+            module.__dict__['__builtins__'] = {**vars(builtins), '__import__': importer}
+        sys.modules[name] = module;registered.append(name)
+        parent, _, leaf = name.rpartition('.')
+        if parent in sys.modules:
+            setattr(sys.modules[parent], leaf, module)
+        exec(compile(sources[relative], module.__file__, 'exec'), module.__dict__)
+        return module
+
+    try:
+        api = execute(prefix, 'bijux-gh/scripts/foundation_image/__init__.py', package=True)
+        modules = {}
+        for relative in CONSUMER_MODULES:
+            suffix = relative.removesuffix('.py').replace('/', '.')
+            package = suffix.endswith('__init__')
+            suffix = suffix.removesuffix('.__init__') if suffix != '__init__' else ''
+            name = prefix + '.consumer' + ('.' + suffix if suffix else '')
+            modules['consumer' + ('.' + suffix if suffix else '')] = execute(
+                name, 'bijux-checks/consumer/' + relative, package=package)
+
+        real_import = builtins.__import__
+        def local_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if level == 0 and (name == 'consumer' or name.startswith('consumer.')):
+                require(name in modules, 'image API import is outside its finite consumer source closure')
+                return modules[name] if fromlist else modules['consumer']
+            return real_import(name, globals, locals, fromlist, level)
+
+        oci = execute(prefix + '.oci', 'bijux-gh/scripts/foundation_image/oci.py', importer=local_import)
+        contracts = execute(prefix + '.contracts', 'bijux-gh/scripts/foundation_image/contracts.py', importer=local_import)
+        for relative, expected in states.items():
+            _, observed = captured(root / relative)
+            require(observed == expected, 'image API source changed before closure completion')
+        return SimpleNamespace(api_schema_version=1, contracts=contracts, oci=oci, source_sha256=fingerprint,
+                               source_files=dict(hashes), module_prefix=prefix)
+    except BaseException:
+        for name in reversed(registered):
+            sys.modules.pop(name, None)
+        raise
