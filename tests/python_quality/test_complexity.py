@@ -95,6 +95,10 @@ class ComplexityTests(QualityFixture):
         self.assertEqual((evidence['tool_exit_code'], evidence['status'], evidence['decisions']), (0, 'passed', []))
 
     def test_failed_text_report_cannot_be_masked_by_successful_json(self):
+        benign = {'mixed.py': [next(row for row in self.payload['mixed.py'] if row['name'] == 'benign')]}
+        self.assertEqual(self.lint_command(benign).returncode, 0)
+        self.assertTrue((self.output / '_passed').exists())
+        self.assertEqual(json.loads((self.output / 'radon-json.result.json').read_text())['status'], 'passed')
         tool = self.root / 'text-producer.py'
         tool.write_text("import sys\nif '-j' in sys.argv:\n print('{}');raise SystemExit(0)\nprint('current Radon diagnostic',file=sys.stderr)\nraise SystemExit(17)\n")
         result = subprocess.run([self.make, '--no-print-directory', '-f', str(self.lint), 'lint-artifacts',
@@ -102,7 +106,31 @@ class ComplexityTests(QualityFixture):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.output / '_passed').exists())
         self.assertIn('current Radon diagnostic', (self.output / 'radon.log').read_text())
-        self.assertFalse((self.output / 'radon-json.result.json').exists())
+        self.assertEqual(json.loads((self.output / 'radon-json.result.json').read_text())['status'], 'pending')
+        self.assertEqual((self.output / 'radon-threshold.log').read_text(), '')
+
+    def test_lint_pre_hook_failure_invalidates_prior_success_and_radon_decision(self):
+        benign = {'mixed.py': [next(row for row in self.payload['mixed.py'] if row['name'] == 'benign')]}
+        self.assertEqual(self.lint_command(benign).returncode, 0)
+        with self.lint.open('a') as stream:
+            stream.write(f'SELF_MAKE := {self.make} --no-print-directory -f {self.lint}\n.PHONY: failed-hook\nfailed-hook:\n\t@echo current lint hook diagnostic; exit 17\n')
+        result = subprocess.run([self.make, '--no-print-directory', '-f', str(self.lint), 'lint-artifacts',
+                                 'LINT_PRE_TARGETS=failed-hook'], cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.output / '_passed').exists())
+        self.assertEqual(json.loads((self.output / 'radon-json.result.json').read_text())['status'], 'pending')
+        self.assertIn('current lint hook diagnostic', result.stdout)
+
+    def test_missing_lint_runtime_invalidates_evidence_before_prerequisite_failure(self):
+        benign = {'mixed.py': [next(row for row in self.payload['mixed.py'] if row['name'] == 'benign')]}
+        for parallel in (False, True):
+            self.assertEqual(self.lint_command(benign).returncode, 0)
+            result = subprocess.run([self.make, '--no-print-directory', *(['-j2'] if parallel else []),
+                                     '-f', str(self.lint), 'lint-artifacts', 'VENV_PYTHON=/nonexistent/bijux-python'],
+                                    cwd=self.root, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((self.output / '_passed').exists())
+            self.assertEqual(json.loads((self.output / 'radon-json.result.json').read_text())['status'], 'pending')
 
     def test_successful_json_producer_with_no_output_is_invalid_evidence(self):
         tool = self.root / 'empty-producer.py'

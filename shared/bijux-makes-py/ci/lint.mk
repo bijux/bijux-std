@@ -1,4 +1,5 @@
 VENV_PYTHON ?= python3
+PYTHON      ?= python3
 RUFF        ?= $(VENV_PYTHON) -m ruff
 MYPY        ?= $(VENV_PYTHON) -m mypy
 CODESPELL   ?= $(if $(ACT),$(ACT)/codespell,codespell)
@@ -36,6 +37,7 @@ MYPY_EXTENDED_TARGETS  ?=
 PYDOCSTYLE_ARGS        ?= --convention=google
 RADON_COMPLEXITY_MAX   ?=
 RADON_EVIDENCE_HELPER  := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/quality/commands.py
+LINT_MARKER_HELPER     := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/quality/marker.py
 
 ENABLE_MYPY            ?= 1
 ENABLE_CODESPELL       ?= 1
@@ -55,7 +57,7 @@ MYPY_CORE_TARGETS_ABS := $(foreach target,$(MYPY_CORE_TARGETS),$(if $(filter /%,
 MYPY_EXTENDED_CONFIG_ABS := $(if $(MYPY_EXTENDED_CONFIG),$(abspath $(MYPY_EXTENDED_CONFIG)))
 MYPY_EXTENDED_TARGETS_ABS := $(foreach target,$(MYPY_EXTENDED_TARGETS),$(if $(filter /%,$(target)),$(target),$(abspath $(target))))
 
-.PHONY: fmt fmt-artifacts lint lint-artifacts lint-file lint-dir lint-clean mypy-core mypy-extended
+.PHONY: fmt fmt-artifacts lint lint-artifacts lint-evidence lint-file lint-dir lint-clean mypy-core mypy-extended
 
 fmt: fmt-artifacts
 	@echo "✔ Formatting completed (logs in '$(FMT_LOG)')"
@@ -70,7 +72,11 @@ fmt-artifacts: | $(VENV_PYTHON)
 lint: lint-artifacts
 	@echo "✔ Linting completed (logs in '$(LINT_ARTIFACTS_DIR)')"
 
-lint-artifacts: | $(VENV_PYTHON)
+lint-evidence:
+	@set -e; $(PYTHON) "$(LINT_MARKER_HELPER)" begin "$(LINT_ARTIFACTS_DIR)/_passed"; \
+	  $(PYTHON) "$(RADON_EVIDENCE_HELPER)" complexity --directory "$(LINT_ARTIFACTS_DIR)" --prepare-only
+
+lint-artifacts: lint-evidence | $(VENV_PYTHON)
 	@mkdir -p "$(LINT_ARTIFACTS_DIR)" "$(RUFF_CACHE_DIR)" "$(MYPY_CACHE_DIR)"
 	$(call run_make_targets,$(LINT_PRE_TARGETS),$(LINT_SELF_MAKE))
 	@{ \
@@ -101,7 +107,7 @@ lint-artifacts: | $(VENV_PYTHON)
 	else \
 	  echo "→ Skipping pydocstyle" | tee "$(LINT_ARTIFACTS_DIR)/pydocstyle.log"; \
 	fi
-	@printf "OK\n" > "$(LINT_ARTIFACTS_DIR)/_passed"
+	@$(PYTHON) "$(LINT_MARKER_HELPER)" complete "$(LINT_ARTIFACTS_DIR)/_passed"
 
 lint-file:
 ifndef file

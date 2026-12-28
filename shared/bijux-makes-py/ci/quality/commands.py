@@ -9,7 +9,7 @@ import complexity
 import documentation
 
 
-def execute(kind, directory, command, maximum=None):
+def prepare(kind, directory):
     directory.mkdir(parents=True, exist_ok=True)
     prefix = {'vulture': 'vulture', 'interrogate': 'interrogate', 'complexity': 'radon-json'}[kind]
     derived = {'vulture': (), 'interrogate': ('interrogate.offenders.txt',), 'complexity': ('radon-threshold.log',)}
@@ -18,6 +18,13 @@ def execute(kind, directory, command, maximum=None):
     result_path = directory / (prefix + '.result.json')
     result_path.write_text(json.dumps({'schema': 1, 'tool': kind, 'status': 'pending', 'tool_exit_code': None}) + '\n')
     stdout_path, stderr_path = [directory / (prefix + '.' + stream + '.txt') for stream in ('stdout', 'stderr')]
+    stdout_path.write_bytes(b'')
+    stderr_path.write_bytes(b'')
+    return prefix, result_path, stdout_path, stderr_path
+
+
+def execute(kind, directory, command, maximum=None):
+    prefix, result_path, stdout_path, stderr_path = prepare(kind, directory)
     with stdout_path.open('wb') as output, stderr_path.open('wb') as errors:
         try:
             status = subprocess.run(command, stdout=output, stderr=errors).returncode
@@ -90,14 +97,18 @@ if __name__ == '__main__':
     parser.add_argument('kind', choices=('vulture', 'interrogate', 'complexity'))
     parser.add_argument('--directory', required=True, type=Path)
     parser.add_argument('--maximum', type=int)
-    if '--' not in sys.argv:
-        parser.error('separate the tool command with --')
-    boundary = sys.argv.index('--')
+    parser.add_argument('--prepare-only', action='store_true')
+    boundary = sys.argv.index('--') if '--' in sys.argv else len(sys.argv)
     args = parser.parse_args(sys.argv[1:boundary])
     command = sys.argv[boundary + 1:]
-    if not command or (args.kind == 'complexity' and (args.maximum is None or args.maximum < 0)):
+    if args.prepare_only and (args.kind != 'complexity' or command):
+        parser.error('only complexity preparation without a tool command is supported')
+    if not args.prepare_only and (not command or (args.kind == 'complexity' and (args.maximum is None or args.maximum < 0))):
         parser.error('a tool command and nonnegative complexity maximum are required')
     try:
+        if args.prepare_only:
+            prepare(args.kind, args.directory)
+            raise SystemExit(0)
         raise SystemExit(execute(args.kind, args.directory, command, args.maximum))
     except OSError as error:
         parser.exit(2, 'Quality evidence unavailable: ' + str(error) + '\n')

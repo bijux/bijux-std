@@ -41,7 +41,7 @@ def interpret(body):
             if name in {item['name'] for item in files}:
                 raise ValueError('duplicate Interrogate file')
             files.append(row)
-    if not header or (not files and (total is None or total['total'] != 0)):
+    if not header or total is None or (not files and total['total'] != 0):
         raise ValueError('Interrogate did not provide a complete supported table')
     if total is not None and any(total[key] != sum(row[key] for row in files) for key in ('total', 'missing', 'covered')):
         raise ValueError('Interrogate aggregate differs from file rows')

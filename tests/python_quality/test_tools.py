@@ -81,6 +81,20 @@ class ToolEvidenceTests(QualityFixture):
                     self.assertEqual(self.evidence('interrogate')['tool_exit_code'], tool_status)
                     self.assertEqual(self.evidence('interrogate')['status'], 'findings' if tool_status else 'passed')
 
+    def test_truncated_native_summary_or_missing_total_cannot_publish_coverage(self):
+        native = (Path(__file__).with_name('records') / 'interrogate-1.7.0-documented.txt').read_text()
+        truncated = native[:native.index('| TOTAL')]
+        mismatched = native.replace('| TOTAL                |           2', '| TOTAL                |           3')
+        for body in (truncated, DOCUMENTED[:DOCUMENTED.index('| TOTAL')], mismatched):
+            self.modes['interrogate'] = {'exit': 0, 'stdout': body}
+            for target in ('quality', 'interrogate-report'):
+                with self.subTest(target=target, body=body):
+                    result = self.command(target=target)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn('100% documented', result.stdout)
+                    self.assertFalse(self.marker.exists())
+                    self.assertEqual(self.evidence('interrogate')['status'], 'invalid')
+
     def test_coverage_findings_keep_the_original_tool_failure(self):
         self.modes['interrogate'] = {'exit': 1, 'stdout': DOCUMENTED.replace('| 0    | 1     | 100%', '| 1    | 0     | 0%  ')}
         result = self.command()
