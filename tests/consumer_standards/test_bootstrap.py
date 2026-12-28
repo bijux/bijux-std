@@ -43,3 +43,17 @@ class BootstrapTests(ConsumerFixture):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('aliased', result.stderr)
         self.assertEqual(list(outside.iterdir()), [])
+
+    def test_whole_documented_shell_recipe_stops_before_unverified_cli_execution(self):
+        document = (ROOT / 'shared/bijux-checks/consumer/README.md').read_text()
+        fragment = re.findall(r'```sh\n(.*?)\n```', document, re.S)[0]
+        for revision in (self.revision, 'main'):
+            with self.subTest(revision=revision):
+                cache = self.root / 'artifacts/bijux-std/sources' / revision
+                fake = cache / 'shared/bijux-checks/bijux-std.py'; fake.parent.mkdir(parents=True)
+                marker = self.base / ('unverified-' + revision)
+                fake.write_text('from pathlib import Path\nPath(' + repr(str(marker)) + ').write_text("executed")\n')
+                recipe = fragment.replace('FULL_REVIEWED_LOWERCASE_STD_COMMIT_SHA', revision)
+                result = subprocess.run(['/bin/sh', '-c', recipe], cwd=self.root, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(marker.exists())

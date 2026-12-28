@@ -200,7 +200,7 @@ def apply(root: Path, record: dict, payload: dict, *, expected_plan: str, reobse
                     raise ConsumerError('applied file differs from the reviewed plan')
             for relative in sorted(created, key=lambda path: (path.count('/'), path), reverse=True):
                 if (root / relative).exists():
-                    sync_directory(root / relative)
+                    sync_ancestors(root / relative, root)
             sync_directory(root)
         except Exception:
             if directory == active and (directory / 'journal.json').exists():

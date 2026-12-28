@@ -210,3 +210,24 @@ class UpdateTests(ConsumerFixture):
         with patch.object(transaction.os, 'fsync', synced):
             transaction.store(self.base / 'staged-executable', b'executable bytes\n', True)
         self.assertEqual(observed, [0o755])
+
+    def test_new_package_entry_is_durable_in_existing_parent_before_commit(self):
+        self.value['capabilities'] = ['common']; self.write_declaration(); self.update()
+        self.value['capabilities'] = ['rust']; self.write_declaration()
+        events = []; sync_directory = transaction.sync_directory
+        install = transaction.install; rename = Path.rename
+        def synced(path):
+            events.append(('directory', path.relative_to(self.root).as_posix()))
+            return sync_directory(path)
+        def installed(staged, destination):
+            events.append(('replacement', destination.relative_to(self.root).as_posix()))
+            return install(staged, destination)
+        def renamed(path, destination):
+            if path.name == 'active' and destination.name.startswith('committed-'):
+                events.append(('commit', 'retire-active-intent'))
+            return rename(path, destination)
+        with patch.object(transaction, 'sync_directory', synced), patch.object(transaction, 'install', installed), patch.object(Path, 'rename', renamed):
+            self.update()
+        replaced = events.index(('replacement', '.bijux/shared/bijux-makes-rs/contract.txt'))
+        committed = events.index(('commit', 'retire-active-intent'))
+        self.assertIn(('directory', '.bijux/shared'), events[replaced + 1:committed])
