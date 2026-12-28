@@ -83,11 +83,11 @@ def legacy_contract_schema(name: str) -> dict:
     }
 
 
-def contract_schema(name: str, schema: int = 2) -> dict:
+def contract_schema(name: str, schema: int = 3) -> dict:
     """Prospective native producers remain distinct from writer activation."""
     contract = legacy_contract_schema(name)
-    if type(schema) is not int or schema not in (1, 2):
-        raise ValueError('foundation authority supports schema 1 or 2')
+    if type(schema) is not int or schema not in (1, 2, 3):
+        raise ValueError('foundation authority supports schema 1, 2 or 3')
     if schema == 1:
         return contract
     contract['schema'] = 2
@@ -165,6 +165,18 @@ def contract_schema(name: str, schema: int = 2) -> dict:
         'read_only_validation': 'zero-writers-retained-history-custody-and-source-bound-quarantined-roots',
         'activation': 'refuse-unqualified-production-producers-or-unverified-closure',
     })
+    if schema == 3:
+        contract['schema'] = 3
+        contract['default_profile'] = 'github-owned'
+        contract['identities']['github']['role'] = 'development-and-integration-owner'
+        contract['identities']['gitlab']['role'] = 'nonexecuting-historical-source'
+        contract['historical_publication_app'] = contract.pop('current_publication_app')
+        contract['validation_bootstrap'] = {
+            'source': 'https://github.com/bijux/bijux-std.git',
+            'runtime': 'shared/bijux-ci/bijux_ci/runtime',
+            'gitlab': 'historical-replay-only',
+            'provider_settings': 'independent-live-readback-required',
+        }
     return contract
 
 
