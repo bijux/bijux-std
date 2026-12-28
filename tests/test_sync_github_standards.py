@@ -131,13 +131,15 @@ class SyncGithubStandardsTests(unittest.TestCase):
     def test_explicit_dependency_selection_gates_actual_managed_PR_jobs(self) -> None:
         manifest = copy.deepcopy(MODULE.load_manifest())
         repo = MODULE.find_repo_config(manifest, "bijux-atlas")
-        repo["workflow_allowlist"] = [entry["id"] for entry in manifest["workflow_inventory"]["managed_workflows"]]
+        repo["workflow_allowlist"] = [entry["id"] for entry in manifest["workflow_inventory"]["managed_workflows"]
+                                      if entry["id"] != "release-foundation-image"]
         repo["workflow_execution_policy"] = {"schema": 1, "dependency_pull_requests": "skip-managed-jobs"}
         with tempfile.TemporaryDirectory() as workspace:
             destination = Path(workspace)
             self.checkout(destination, 'bijux-atlas')
             with mock.patch.object(MODULE, "resolve_repository_checkout", return_value=destination):
                 MODULE.copy_repo_files("bijux-atlas", repo, manifest)
+            self.assertFalse((destination / ".github/workflows/release-foundation-image.yml").exists())
             qualified = []
             for path in (destination / ".github/workflows").glob("*.yml"):
                 actual = MODULE.WORKFLOW_EXECUTION.parse_workflow(path.read_bytes(), path.name)
