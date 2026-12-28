@@ -40,6 +40,15 @@ class NativeCompositionTests(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 COMPOSE.compose(**{field:value},include_github_policy=True)
 
+    def test_approved_browser_whole_job_budget_is_scoped_to_one_owning_matrix_row(self):
+        own = COMPOSE.compose(include_github_policy=True)
+        expression = own['jobs']['navigation-browsers']['timeout-minutes']
+        self.assertEqual(expression, "${{ (matrix.batch == 'search-modality' && matrix.engine == 'chromium' && 5) || 3 }}")
+        from bijux_ci.reporting.family import OWNING_BROWSER_JOB_LIMITS
+        self.assertEqual(OWNING_BROWSER_JOB_LIMITS, {('search-modality', 'chromium'): 300})
+        self.assertEqual(COMPOSE.compose()['jobs']['navigation-browsers']['timeout-minutes'], 3)
+        self.assertEqual(set(COMPOSE.physical_owners(own)), set(native_owners(ROOT, include_github_policy=True)))
+
     def test_exact_registry_population_and_isolated_admission(self):
         workflow=COMPOSE.compose()
         self.assertEqual(workflow['defaults']['run']['shell'],'bash')

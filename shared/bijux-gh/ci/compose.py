@@ -12,7 +12,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'shared/bijux-ci'))
-from bijux_ci.reporting.family import native_owners
+from bijux_ci.reporting.family import native_owners, OWNING_BROWSER_JOB_LIMITS
 from bijux_ci.contracts import partitioning
 from bijux_ci.runtime.toolchain import PLAYWRIGHT_BASE_IMAGE
 
@@ -240,6 +240,9 @@ PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GI
             else:steps.append(step)
         if 'steps' in job:job['steps']=steps
     if include_github_policy:
+        limits = [f"(matrix.batch == {batch!r} && matrix.engine == {engine!r} && {seconds // 60})"
+                  for (batch, engine), seconds in sorted(OWNING_BROWSER_JOB_LIMITS.items())]
+        jobs['navigation-browsers']['timeout-minutes'] = '${{ ' + ' || '.join([*limits, '3']) + ' }}'
         first_supply=next(index for index,step in enumerate(checks['steps'])
                           if step.get('id')=='runtime-supply-restore')
         checks['steps'].insert(first_supply,{

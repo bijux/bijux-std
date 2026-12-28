@@ -30,6 +30,22 @@ class NativePopulationTests(unittest.TestCase):
                     jobs=dict(total_count=3,jobs=jobs),checks=dict(total_count=3,check_runs=checks))
         return expected,native
 
+    def test_owning_search_modality_budget_is_explicit_and_other_profiles_stay_unchanged(self):
+        target = 'std / navigation search-modality / chromium'
+        old = FAMILY.native_owners(ROOT)
+        current = FAMILY.native_owners(ROOT, include_github_policy=True)
+        self.assertEqual(current[target]['timeout_seconds'], 300)
+        self.assertEqual(old[target]['timeout_seconds'], 180)
+        self.assertEqual({name: row for name, row in current.items() if name not in {target, 'policy / github'}},
+                         {name: row for name, row in old.items() if name != target})
+        expected, native = self.fixture()
+        expected['std / navigation']['timeout_seconds'] = current[target]['timeout_seconds']
+        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:05:00Z'
+        self.assertEqual(len(FAMILY.population(expected, native)), 3)
+        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:05:01Z'
+        with self.assertRaises(ValueError):
+            FAMILY.population(expected, native)
+
     def test_complete_success_and_explicit_pending_report_are_separate(self):
         expected,native=self.fixture();self.assertEqual(len(FAMILY.population(expected,native)),3)
         native['jobs']['jobs'][-1].update(status='in_progress',conclusion=None,completed_at=None)

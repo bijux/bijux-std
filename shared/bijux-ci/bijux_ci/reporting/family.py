@@ -9,12 +9,18 @@ from ..contracts.coverage import verify_coverage,validate_discovery
 from ..contracts.discovery import require
 from ..execution.graph import owners
 
+OWNING_BROWSER_JOB_LIMITS = {('search-modality', 'chromium'): 300}
+
 
 def native_owners(root,*,include_github_policy=False):
     require(type(include_github_policy) is bool,'Explicit native policy family selection required')
     result={name:dict(row) for name,row in owners(root).items() if row['operation']!='policy'}
     result['std / contract discovery']=dict(operation='discovery',stage='planning',frontend=False,args=[],paths=[],needs=[],timeout_seconds=1800)
     if include_github_policy:
+        for (batch, engine), seconds in OWNING_BROWSER_JOB_LIMITS.items():
+            owner = f'std / navigation {batch} / {engine}'
+            require(owner in result, 'Approved owning browser budget has no physical owner')
+            result[owner]['timeout_seconds'] = seconds
         result['policy / github']=dict(operation='github-policy',stage='validation',frontend=False,
             args=[],paths=[],needs=[],timeout_seconds=600)
     return result
