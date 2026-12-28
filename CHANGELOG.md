@@ -7,6 +7,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Supply only the known omitted empty candidate inputs at the GitHub transport boundary while preserving the strict request contract and promotion fields.
 - Admit the exact owning HTTPS checkout origin with or without `.git` in the source/context adapters; continue refusing foreign, multiple and aliased origins.
 - Reuse the ordinary committed sparse-source exporter for public source comparison without changing checkout metadata or fetching runtime packages.
+- Acquire the pinned verifier through the independently installed IaC controller source before parser/claim verification; ignore ambient host versions and retain a hold if the accepted capability is absent.
 - Retain the actual pre-build native failure and focused red/green input, real Git and sparse-export controls; actual corrected candidate verification follows protected source acceptance.
 
 ### [#435](https://github.com/bijux/bijux-std/pull/435) — executable foundation image publication

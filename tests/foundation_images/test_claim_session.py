@@ -89,10 +89,13 @@ class ClaimSessionTests(unittest.TestCase):
             'GITHUB_SHA':'a'*40,'GITHUB_RUN_ID':'41','GITHUB_RUN_ATTEMPT':'2','GH_TOKEN':'parent-read-only'}
         tools={'gh':'/qualified/gh','trusted_root':'/qualified/roots','environment':{'PATH':'/usr/bin:/bin'}}
         with patch.object(controller.provider,'reader',return_value=api),patch.object(controller,'checkout',return_value=self.source),\
-             patch.object(controller.proof_tools,'prepare',return_value=tools),patch.object(controller,'ClaimSession') as factory:
+             patch.object(controller,'install_verifier',return_value='/qualified/gh') as install,\
+             patch.object(controller.proof_tools,'prepare',return_value=tools) as prepare,patch.object(controller,'ClaimSession') as factory:
             factory.return_value.current=self.report
             value=controller.admission(self.standard,self.standard/'shared',env,self.root/'guard')
             self.assertEqual(value['claim'],self.report)
+            install.assert_called_once_with(self.source,self.root/'guard/verifier-installation')
+            prepare.assert_called_once_with(self.root/'guard/tools',gh='/qualified/gh')
             self.assertEqual(factory.call_args.args[2],self.root/'guard/claim-verification')
             factory.return_value.close.assert_called_once_with()
 
