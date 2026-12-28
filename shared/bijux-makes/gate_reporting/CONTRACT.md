@@ -137,6 +137,12 @@ types, and every submitted member must survive in the recorded population.
 
 ## Supported boundaries and cost
 
+Both `$(PYTEST)` and `${PYTEST}` in selected recipes require the same bound
+native session. References in quoted shell data still require evidence; a
+successful echo cannot replace native execution. Unquoted shell comments do
+not create test obligations. Other product-owned native launch spellings need
+an explicit adapter rather than an inferred successful test population.
+
 GNU Make 4.3 or later is required. Deferred dependencies, independent double-colon
 definitions, unsupported target spellings, differing child shells, repeated
 ambiguous package dispatch and unmapped recursive product commands refuse a

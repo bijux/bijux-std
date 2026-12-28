@@ -16,6 +16,17 @@ IDENTITY = importlib.import_module("gate_reporting.identity")
 
 
 class GateNativeReportTests(unittest.TestCase):
+    def test_pytest_references_preserve_quotes_escapes_and_shell_comment_boundaries(self):
+        self.graph = {"targets": {}, "goals": [], "configuration": {"rust_test_targets": "", "packages": ""}}
+        for recipe, required in [("# $(PYTEST)", False), ("@true # ${PYTEST}", False),
+                                 ("echo '# $(PYTEST)'", True), ('echo "# ${PYTEST}"', True),
+                                 (r"echo \# $(PYTEST)", True), ("echo word#word $(PYTEST)", True),
+                                 ("true;# $(PYTEST)", False), ("echo 'quoted'; ${PYTEST}", True),
+                                 ("# ignored\n${PYTEST}", True)]:
+            self.graph["targets"] = {"test": {"recipes": [recipe]}}
+            with self.subTest(recipe=recipe):
+                self.assertEqual(bool(REPORTS.expected(self.graph)), required)
+
     def setUp(self):
         root = ROOT / "artifacts/gate-membership/report-tests"
         root.mkdir(parents=True, exist_ok=True)
