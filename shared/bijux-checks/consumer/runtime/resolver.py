@@ -21,5 +21,6 @@ def resolve(value, trusted_catalogue, *, command, source_revision=None, allow_ca
             'reference': dict(ref), 'version': selected['version'], 'producer': dict(selected['producer']),
             'configuration_digest': selected['configuration_digest'],
             'manifest_digest': selected['manifest_digest'], 'evidence': dict(selected['evidence']),
+            'oci_index': selected['oci_index'], 'oci_manifest': selected['oci_manifest'],
             'command': command, 'execution_authorized': False,
             'scope': 'local-candidate' if allow_candidate else 'reviewed-release'}

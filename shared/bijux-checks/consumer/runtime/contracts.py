@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+import hashlib
+import json
 
 from .. import ConsumerError
 
@@ -35,6 +37,68 @@ def revision(value):
     return value
 
 
+def oci_json(body, expected):
+    from ..declaration import unique_object
+    require(isinstance(body, str), 'OCI identity requires retained raw JSON bytes')
+    try:
+        raw = body.encode()
+    except UnicodeError as error:
+        raise ConsumerError('OCI JSON identity is not UTF-8') from error
+    require(len(raw) <= 1024 * 1024, 'OCI identity requires bounded retained raw JSON bytes')
+    require('sha256:' + hashlib.sha256(raw).hexdigest() == expected,
+            'OCI retained bytes differ from their immutable digest')
+    try:
+        value = json.loads(body, object_pairs_hook=unique_object,
+                           parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite JSON')))
+    except (ValueError, UnicodeError, RecursionError) as error:
+        raise ConsumerError('invalid retained OCI JSON identity') from error
+    require(isinstance(value, dict) and type(value.get('schemaVersion')) is int and value['schemaVersion'] == 2,
+            'unsupported OCI document schema')
+    return value
+
+
+def oci_binding(value):
+    """Bind the exact index/platform/manifest/config graph before engine execution."""
+    manifest = oci_json(value['oci_manifest'], value['manifest_digest'])
+    require(manifest.get('mediaType') in ('application/vnd.oci.image.manifest.v1+json',
+                                         'application/vnd.docker.distribution.manifest.v2+json'),
+            'runtime leaf is not an executable image manifest')
+    config = manifest.get('config')
+    require(isinstance(config, dict) and config.get('digest') == value['configuration_digest']
+            and config.get('mediaType') in ('application/vnd.oci.image.config.v1+json',
+                                            'application/vnd.docker.container.image.v1+json')
+            and type(config.get('size')) is int and config['size'] > 0,
+            'OCI platform manifest does not bind the declared configuration')
+    layers = manifest.get('layers')
+    require(isinstance(layers, list) and 0 < len(layers) <= 64, 'OCI image has an unsupported layer population')
+    for layer in layers:
+        require(isinstance(layer, dict) and type(layer.get('size')) is int and layer['size'] > 0,
+                'OCI image has an invalid layer descriptor')
+        digest(layer.get('digest'))
+        require(layer.get('mediaType') in ('application/vnd.oci.image.layer.v1.tar',
+                                           'application/vnd.oci.image.layer.v1.tar+gzip',
+                                           'application/vnd.oci.image.layer.v1.tar+zstd',
+                                           'application/vnd.docker.image.rootfs.diff.tar.gzip'),
+                'OCI image requires ordinary distributable filesystem layers')
+    image_digest = value['reference']['image'].split('@', 1)[1]
+    if value['oci_index'] is None:
+        require(image_digest == value['manifest_digest'], 'direct image digest does not bind the declared platform leaf')
+        return
+    index = oci_json(value['oci_index'], image_digest)
+    require(index.get('mediaType') in ('application/vnd.oci.image.index.v1+json',
+                                      'application/vnd.docker.distribution.manifest.list.v2+json'),
+            'runtime index media type is unsupported')
+    members = index.get('manifests')
+    require(isinstance(members, list) and 0 < len(members) <= 32, 'OCI index has an unsupported platform population')
+    os_name, architecture = value['reference']['platform'].split('/')
+    selected = [row for row in members if isinstance(row, dict) and isinstance(row.get('platform'), dict)
+                and row['platform'].get('os') == os_name and row['platform'].get('architecture') == architecture]
+    require(len(selected) == 1 and selected[0].get('digest') == value['manifest_digest']
+            and selected[0].get('size') == len(value['oci_manifest'].encode())
+            and selected[0].get('mediaType') == manifest['mediaType'],
+            'OCI index has omitted, duplicate or mismatched platform/leaf identity')
+
+
 def reference(value) -> dict:
     require(isinstance(value, dict) and set(value) == {
         'schema_version', 'profile', 'image', 'platform', 'source_revision', 'interface'},
@@ -57,7 +121,7 @@ def reference(value) -> dict:
 def release(value) -> dict:
     require(isinstance(value, dict) and set(value) == {
         'reference', 'version', 'state', 'source_repository', 'source_repository_id', 'producer',
-        'manifest_digest', 'configuration_digest', 'evidence'},
+        'manifest_digest', 'configuration_digest', 'oci_index', 'oci_manifest', 'evidence'},
         'runtime release metadata has omitted or unexpected fields')
     ref = reference(value['reference'])
     require(isinstance(value['version'], str)
@@ -92,6 +156,7 @@ def release(value) -> dict:
         require(isinstance(producer['builder'], str) and 0 < len(producer['builder']) <= 200
                 and all(32 <= ord(char) < 127 for char in producer['builder']), 'local image builder identity is unavailable')
     digest(value['manifest_digest']); digest(value['configuration_digest'])
+    oci_binding(value)
     evidence = value['evidence']
     require(isinstance(evidence, dict) and set(evidence) == {'provenance', 'sbom', 'qualification'},
             'runtime release requires complete provenance, SBOM and qualification bindings')

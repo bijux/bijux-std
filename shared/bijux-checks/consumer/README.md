@@ -215,9 +215,13 @@ until an actual release is independently qualified and recorded. No image tag or
 registry availability is inferred. Resolution reads that reviewed catalogue
 before any engine invocation. It binds repository/owner IDs, accepted-source
 claim, producer workflow/run/App, executable interface, platform, index digest,
-platform manifest, configuration digest and retained evidence digests. The
-publisher must verify the accepted-source claim and index/platform relationship;
-these fields cannot authenticate themselves. `resolve` never authorizes execution
+platform manifest, configuration digest and retained evidence digests. Retained
+`oci_index` and `oci_manifest` strings preserve the exact original OCI JSON bytes.
+The resolver hashes both and verifies the unique platform-to-leaf-to-config
+relationship; an asserted pair of digests is insufficient. Direct platform-leaf
+references use a null index and must match the leaf exactly. The publisher must
+verify the accepted-source and producer claims; fields cannot authenticate
+themselves. `resolve` never authorizes execution
 and never writes. Missing metadata, mutable tags, partial digests, unknown
 capabilities and a disagreeing compatibility pin refuse without a fallback.
 

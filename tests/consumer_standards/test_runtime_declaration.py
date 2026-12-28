@@ -157,6 +157,24 @@ class RuntimeDeclarationTests(ConsumerFixture):
             self.assertNotIn('--env', arguments)
             self.assertNotIn('update', arguments)
 
+    def test_containerd_leaf_and_classic_configuration_ids_bind_the_same_reviewed_graph(self):
+        resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
+                                    command='check', allow_candidate=True)
+        config = {'User': '65532', 'Entrypoint': engine.ENTRYPOINT,
+                  'Labels': {'org.opencontainers.image.revision': self.revision,
+                             'org.opencontainers.image.version': '0.1.0', 'io.bijux.interface': '1'}}
+        leaf = {'Id': resolved['manifest_digest'], 'Os': 'linux', 'Architecture': 'amd64',
+                'Descriptor': {'digest': resolved['manifest_digest']}, 'Config': config}
+        with patch.object(engine, 'invoke', return_value=(json.dumps([leaf]).encode(), 0)):
+            self.assertEqual(engine.inspect('docker', resolved), resolved['manifest_digest'])
+        leaf['Descriptor']['digest'] = 'sha256:' + '0' * 64
+        with patch.object(engine, 'invoke', return_value=(json.dumps([leaf]).encode(), 0)):
+            with self.assertRaisesRegex(ConsumerError, 'physical image'):
+                engine.inspect('docker', resolved)
+        classic = {'Id': resolved['configuration_digest'], 'Os': 'linux', 'Architecture': 'amd64', 'Config': config}
+        with patch.object(engine, 'invoke', side_effect=[(b'', 1), (json.dumps([classic]).encode(), 0)]):
+            self.assertEqual(engine.inspect('docker', resolved), resolved['configuration_digest'])
+
     def test_deadline_output_refusal_and_interruption_remove_only_owned_container_id(self):
         resolved = resolver.resolve(self.row['reference'], {'schema_version': 1, 'releases': [self.row]},
                                     command='check', allow_candidate=True)

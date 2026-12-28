@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import unittest
 
 from .fixtures import ROOT
@@ -9,9 +11,32 @@ from consumer import ConsumerError
 from consumer.runtime import contracts, resolver
 
 
+def graph(platform='linux/amd64', configuration='sha256:' + 'e' * 64):
+    manifest = json.dumps({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.manifest.v1+json',
+                           'config': {'mediaType': 'application/vnd.oci.image.config.v1+json',
+                                      'digest': configuration, 'size': 100},
+                           'layers': [{'mediaType': 'application/vnd.oci.image.layer.v1.tar+gzip',
+                                       'digest': 'sha256:' + '7' * 64, 'size': 200}]}, separators=(',', ':'))
+    digest = 'sha256:' + hashlib.sha256(manifest.encode()).hexdigest()
+    os_name, architecture = platform.split('/')
+    index = json.dumps({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.index.v1+json',
+                        'manifests': [{'digest': digest, 'mediaType': 'application/vnd.oci.image.manifest.v1+json',
+                                       'size': len(manifest.encode()), 'platform': {'os': os_name, 'architecture': architecture}}]},
+                       separators=(',', ':'))
+    return {'manifest_digest': digest, 'configuration_digest': configuration,
+            'oci_index': index, 'oci_manifest': manifest}, 'sha256:' + hashlib.sha256(index.encode()).hexdigest()
+
+
+def bind_graph(row, configuration='sha256:' + 'e' * 64):
+    fields, digest = graph(row['reference']['platform'], configuration)
+    row.update(fields)
+    row['reference']['image'] = contracts.PROFILES[row['reference']['profile']]['image'] + '@' + digest
+    return row
+
+
 def reference(profile='standards', platform='linux/amd64'):
     return {'schema_version': 1, 'profile': profile,
-            'image': contracts.PROFILES[profile]['image'] + '@sha256:' + 'a' * 64,
+            'image': contracts.PROFILES[profile]['image'] + '@' + graph(platform)[1],
             'platform': platform, 'source_revision': 'b' * 40, 'interface': 1}
 
 
@@ -25,12 +50,10 @@ def release(profile='standards', *, state='released'):
     else:
         producer.update(kind='local-source-build', context_sha256='sha256:' + '9' * 64,
                         builder='Docker 29.9.2; represented local fixture')
-    return {'reference': reference(profile), 'version': '0.1.0', 'state': state,
+    return bind_graph({'reference': reference(profile), 'version': '0.1.0', 'state': state,
             'source_repository': contracts.PROFILES[profile]['repository'],
             'source_repository_id': contracts.PROFILES[profile]['repository_id'], 'producer': producer,
-            'manifest_digest': 'sha256:' + 'd' * 64,
-            'configuration_digest': 'sha256:' + 'e' * 64,
-            'evidence': {key: 'sha256:' + 'f' * 64 for key in ('provenance', 'sbom', 'qualification')}}
+            'evidence': {key: 'sha256:' + 'f' * 64 for key in ('provenance', 'sbom', 'qualification')}})
 
 
 class RuntimeResolutionTests(unittest.TestCase):
@@ -40,6 +63,7 @@ class RuntimeResolutionTests(unittest.TestCase):
                                     source_revision='2' * 40)
         current['producer']['source_revision'] = '2' * 40
         current['version'] = '0.2.0'
+        bind_graph(current, 'sha256:' + '1' * 64)
         catalogue = {'schema_version': 1, 'releases': [old, current]}
         before = copy.deepcopy(catalogue)
         for row in catalogue['releases']:
@@ -115,6 +139,31 @@ class RuntimeResolutionTests(unittest.TestCase):
                           {'schema_version': 1, 'releases': [], 'approved': True}):
             with self.assertRaises(ConsumerError):
                 contracts.catalogue(catalogue)
+
+    def test_exact_index_platform_leaf_and_configuration_graph_refuses_relabeling(self):
+        for corruption in ('index-bytes', 'manifest-bytes', 'platform', 'config', 'leaf', 'duplicate-platform'):
+            row = release()
+            if corruption == 'index-bytes':
+                row['oci_index'] += '\n'
+            elif corruption == 'manifest-bytes':
+                row['oci_manifest'] += '\n'
+            elif corruption == 'platform':
+                row['reference']['platform'] = 'linux/arm64'
+            elif corruption == 'config':
+                row['configuration_digest'] = 'sha256:' + '8' * 64
+            elif corruption == 'leaf':
+                row['manifest_digest'] = 'sha256:' + '8' * 64
+            else:
+                index = json.loads(row['oci_index'])
+                index['manifests'].append(index['manifests'][0])
+                row['oci_index'] = json.dumps(index, separators=(',', ':'))
+                row['reference']['image'] = contracts.PROFILES['standards']['image'] + '@sha256:' + hashlib.sha256(row['oci_index'].encode()).hexdigest()
+            with self.subTest(corruption=corruption), self.assertRaises(ConsumerError):
+                contracts.release(row)
+        direct = release()
+        direct['reference']['image'] = contracts.PROFILES['standards']['image'] + '@' + direct['manifest_digest']
+        direct['oci_index'] = None
+        self.assertEqual(contracts.release(direct), direct)
 
     def test_source_catalogue_does_not_claim_any_existing_release(self):
         import json

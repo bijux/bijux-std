@@ -84,8 +84,12 @@ def resolve(value: dict, *, command: str, candidate=None, profile='standards') -
 def inspect(engine: str, resolved: dict) -> str:
     """The reviewed catalogue binds index/platform/config before any image executes."""
     reference = resolved['reference']
-    identifier = resolved['configuration_digest']
-    raw, status = invoke(engine, ['image', 'inspect', identifier])
+    identifier = resolved['manifest_digest']
+    raw, status = invoke(engine, ['image', 'inspect', '--platform', reference['platform'], identifier])
+    if status:
+        # Classic Docker stores local images by config ID; containerd exposes
+        # their leaf manifest. Both are bound by the same reviewed OCI graph.
+        raw, status = invoke(engine, ['image', 'inspect', '--platform', reference['platform'], resolved['configuration_digest']])
     if status:
         raise ConsumerError('exact runtime is unavailable offline; explicitly materialize it first')
     rows = decode(raw)
@@ -95,7 +99,11 @@ def inspect(engine: str, resolved: dict) -> str:
     if not isinstance(config, dict) or not isinstance(config.get('Labels'), dict):
         raise ConsumerError('physical image has no supported executable configuration')
     labels = config['Labels']
-    if (row.get('Id') != identifier or row.get('Os') != 'linux'
+    physical = row.get('Id')
+    descriptor = row.get('Descriptor')
+    if (physical not in (identifier, resolved['configuration_digest'])
+            or (physical == identifier and (not isinstance(descriptor, dict) or descriptor.get('digest') != identifier))
+            or row.get('Os') != 'linux'
             or 'linux/' + str(row.get('Architecture')) != reference['platform']
             or config.get('User') not in ('65532', '65532:65532')
             or config.get('Entrypoint') != ENTRYPOINT
@@ -105,7 +113,7 @@ def inspect(engine: str, resolved: dict) -> str:
         raise ConsumerError('physical image configuration, platform or executable identity differs from reviewed metadata')
     if resolved['scope'] == 'reviewed-release' and reference['image'] not in (row.get('RepoDigests') or []):
         raise ConsumerError('physical image is not bound to the reviewed repository/index digest')
-    return identifier
+    return physical
 
 
 def mount(path: Path) -> str:
