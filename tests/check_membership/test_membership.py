@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import importlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -84,6 +85,31 @@ class GateMembershipTests(unittest.TestCase):
             with self.subTest(plan=plan), self.assertRaises(ValueError):
                 MEMBERSHIP.aggregate(plan, self.receipts(plan))
 
+    def test_native_test_identities_are_nonempty_strings_before_reconciliation(self):
+        invalid = [None, "", " \t", True, False, 0, 1, 1.5, [], {}]
+        for value in invalid:
+            plan = self.selection()
+            plan["obligations"][1]["tests"] = [value]
+            with self.subTest(value=value, population="selected"), self.assertRaises(ValueError):
+                MEMBERSHIP.aggregate(plan, self.receipts(plan))
+            with self.subTest(value=value, population="unexecuted"), self.assertRaises(ValueError):
+                MEMBERSHIP.aggregate(plan, [])
+            plan = self.selection()
+            receipts = self.receipts(plan)
+            receipts[1]["tests"] = [value]
+            with self.subTest(value=value, population="observed"), self.assertRaises(ValueError):
+                MEMBERSHIP.aggregate(plan, receipts)
+        plan = self.selection()
+        plan["obligations"][1]["tests"] = ["tests/path with spaces.py::test_case[λ]", "crate::native_case"]
+        self.assertTrue(MEMBERSHIP.aggregate(plan, self.receipts(plan))["complete_required_decision"])
+
+    def test_invalid_native_test_populations_cannot_hide_behind_failed_receipts(self):
+        plan = self.selection()
+        receipts = self.receipts(plan)
+        receipts[1].update(status="failed", tests=[None])
+        with self.assertRaises(ValueError):
+            MEMBERSHIP.aggregate(plan, receipts)
+
 
 class GateArtifactIdentityTests(unittest.TestCase):
     def setUp(self):
@@ -125,6 +151,46 @@ class GateArtifactIdentityTests(unittest.TestCase):
         self.assertEqual(result["status"], "available")
         self.assertIn("cargo-like:--version", result["version"])
         self.assertEqual(result["realpath"], str(native))
+
+    def test_artifact_population_rejects_normalized_and_physical_aliases(self):
+        artifact = self.root / "compiled"
+        artifact.write_bytes(b"compiled product")
+        (self.root / "nested").mkdir()
+        hardlink = self.root / "compiled-link"
+        os.link(artifact, hardlink)
+        for alias in [str(self.root) + "/./compiled", str(self.root / "nested") + "/../compiled", str(hardlink)]:
+            with self.subTest(alias=alias), self.assertRaises(ValueError):
+                IDENTITY.artifact_receipt([str(artifact), alias], self.context())
+        second = self.root / "compiled-copy"
+        second.write_bytes(artifact.read_bytes())
+        receipt = IDENTITY.artifact_receipt([artifact, second], self.context())
+        self.assertEqual(len(receipt["members"]), 2)
+        self.assertEqual(IDENTITY.verify_artifacts(receipt, self.context()), sorted([str(artifact), str(second)]))
+
+    def test_recorded_artifact_population_cannot_collapse_aliases(self):
+        artifact = self.root / "compiled"
+        artifact.write_bytes(b"compiled product")
+        receipt = IDENTITY.artifact_receipt([artifact], self.context())
+        receipt["members"][str(self.root) + "/./compiled"] = copy.deepcopy(receipt["members"][str(artifact)])
+        with self.assertRaises(ValueError):
+            IDENTITY.verify_artifacts(receipt, self.context())
+
+    def test_artifact_context_and_size_preserve_json_scalar_types(self):
+        artifact = self.root / "compiled"
+        artifact.write_bytes(b"x")
+        context = self.context()
+        context["configuration"]["enabled"] = False
+        receipt = IDENTITY.artifact_receipt([artifact], context)
+        changed = copy.deepcopy(receipt)
+        changed["context"]["configuration"]["enabled"] = 0
+        with self.assertRaises(ValueError):
+            IDENTITY.verify_artifacts(changed, context)
+        changed = copy.deepcopy(receipt)
+        changed["members"][str(artifact)]["size"] = True
+        with self.assertRaises(ValueError):
+            IDENTITY.verify_artifacts(changed, context)
+        reordered = dict(reversed(list(context.items())))
+        self.assertEqual(IDENTITY.verify_artifacts(receipt, reordered), [str(artifact)])
 
 
 class NativeMakeFixture(unittest.TestCase):

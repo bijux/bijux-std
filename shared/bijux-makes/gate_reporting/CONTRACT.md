@@ -97,6 +97,12 @@ required exclusions. `complete_workspace` requires independently selected
 workspace scope. `release_decision` is always false. Receipts establish local
 consistency; existing owner/provider admission must authenticate producer/source.
 
+Native test populations contain distinct, nonempty string identities. Invalid
+selected identities refuse before receipt reconciliation, including when a
+required session never ran; malformed observed identities cannot be hidden in
+a failed receipt. Native pytest node IDs and nextest case IDs retain their
+original strings, including meaningful spaces and Unicode.
+
 ## Compiled reuse
 
 The producer takes the existing nextest run invocation:
@@ -122,6 +128,12 @@ are included in source identity. External, broken and directory source links
 refuse before archive production or consumption.
 Absolute retained paths bind the same checkout; rewriting a receipt does not
 admit cross-machine relocation.
+
+Artifact populations are normalized to their resolved absolute file names
+before recording members. Repeated path spellings and hard-link aliases refuse
+on both production and verification. Distinct regular files with equal bytes
+remain distinct members. Context hashes and artifact sizes preserve JSON scalar
+types, and every submitted member must survive in the recorded population.
 
 ## Supported boundaries and cost
 
