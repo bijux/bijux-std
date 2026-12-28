@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 from pathlib import Path
 import shutil
 import subprocess
@@ -177,3 +179,34 @@ class UpdateTests(ConsumerFixture):
         with self.assertRaisesRegex(ConsumerError, 'changed before application'):
             transaction.apply(self.root, record, payload, expected_plan=record['plan_sha256'], reobserve=changed)
         self.assertEqual(self.snapshot(), before)
+
+    def test_recovery_intent_and_backups_are_durable_before_first_replacement(self):
+        self.update(); self.upgrade()
+        events = []
+        sync_directory = transaction.sync_directory
+        install = transaction.install
+        def synced(path):
+            events.append(('directory', path.relative_to(self.root).as_posix()))
+            return sync_directory(path)
+        def installed(staged, destination):
+            events.append(('replacement', destination.relative_to(self.root).as_posix()))
+            return install(staged, destination)
+        with patch.object(transaction, 'sync_directory', synced), patch.object(transaction, 'install', installed):
+            self.update()
+        boundary = next(index for index, event in enumerate(events) if event[0] == 'replacement')
+        durable = [path for kind, path in events[:boundary] if kind == 'directory']
+        self.assertTrue(any(path.endswith('/before') for path in durable))
+        self.assertTrue(any(path.endswith('/after') for path in durable))
+        self.assertEqual(durable[-4:], ['artifacts/bijux-std/transactions', 'artifacts/bijux-std', 'artifacts', '.'])
+        self.assertTrue(any('/preparing-' in path and path.rsplit('/', 1)[-1].startswith('preparing-') for path in durable))
+
+    def test_staged_file_execute_metadata_precedes_its_durable_file_sync(self):
+        observed = []; fsync = os.fsync
+        def synced(descriptor):
+            info = os.fstat(descriptor)
+            if stat.S_ISREG(info.st_mode):
+                observed.append(info.st_mode & 0o777)
+            return fsync(descriptor)
+        with patch.object(transaction.os, 'fsync', synced):
+            transaction.store(self.base / 'staged-executable', b'executable bytes\n', True)
+        self.assertEqual(observed, [0o755])

@@ -45,18 +45,31 @@ def store(path: Path, body: bytes, executable=False, *, mode=None):
     with path.open('xb') as stream:
         stream.write(body)
         stream.flush()
+        os.fchmod(stream.fileno(), mode if mode is not None else 0o755 if executable else 0o644)
         os.fsync(stream.fileno())
-    path.chmod(mode if mode is not None else 0o755 if executable else 0o644)
+    sync_directory(path.parent)
+
+
+def sync_directory(path: Path):
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def sync_ancestors(path: Path, root: Path):
+    for directory in (path, *path.parents):
+        sync_directory(directory)
+        if directory == root:
+            return
+    raise ConsumerError('durability boundary does not contain the consumer root')
 
 
 def install(staged: Path, destination: Path):
     destination.parent.mkdir(parents=True, exist_ok=True)
     os.replace(staged, destination)
-    descriptor = os.open(destination.parent, os.O_RDONLY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+    sync_directory(destination.parent)
 
 
 def recover_locked(root: Path) -> dict:
@@ -98,6 +111,7 @@ def recover_locked(root: Path) -> dict:
             continue
         if change['before'] is None:
             destination.unlink()
+            sync_directory(destination.parent)
         else:
             restore = directory / 'restore' / str(index)
             if restore.exists():
@@ -114,7 +128,13 @@ def recover_locked(root: Path) -> dict:
                 path.rmdir()
             except OSError:
                 pass  # A concurrently created consumer file is retained.
-    shutil.rmtree(directory)
+            else:
+                sync_directory(path.parent)
+    sync_ancestors(root / 'artifacts/bijux-std/transactions', root)
+    restored_directory = directory.with_name('restored-' + uuid.uuid4().hex)
+    directory.rename(restored_directory)
+    sync_directory(restored_directory.parent)
+    shutil.rmtree(restored_directory)
     return {'schema': 1, 'status': 'restored', 'restored_paths': sorted(restored)}
 
 
@@ -163,22 +183,25 @@ def apply(root: Path, record: dict, payload: dict, *, expected_plan: str, reobse
             # All backups and the intent are durable before the first replacement.
             directory.rename(active)
             directory = active
-            descriptor = os.open(directory, os.O_RDONLY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+            # Persist the renamed intent and every newly created ancestor before
+            # a target can outlive its recovery record after a filesystem crash.
+            sync_ancestors(directory.parent, root)
             for index, change in enumerate(changes):
                 if ownership.observe(root, change['path']) != change['before']:
                     raise ConsumerError('consumer changed during application; explicit recovery may be required')
                 destination = ownership.target(root, change['path'])
                 if change['after'] is None:
                     destination.unlink()
+                    sync_directory(destination.parent)
                 else:
                     install(directory / 'after' / str(index), destination)
             for change in changes:
                 if ownership.observe(root, change['path']) != change['after']:
                     raise ConsumerError('applied file differs from the reviewed plan')
+            for relative in sorted(created, key=lambda path: (path.count('/'), path), reverse=True):
+                if (root / relative).exists():
+                    sync_directory(root / relative)
+            sync_directory(root)
         except Exception:
             if directory == active and (directory / 'journal.json').exists():
                 recover_locked(root)
@@ -188,6 +211,7 @@ def apply(root: Path, record: dict, payload: dict, *, expected_plan: str, reobse
         # Publish completion atomically before removing disposable backup files.
         committed = directory.with_name('committed-' + uuid.uuid4().hex)
         directory.rename(committed)
+        sync_directory(committed.parent)
         shutil.rmtree(committed)
     return {'schema': 1, 'status': 'updated', 'plan_sha256': record['plan_sha256'],
             'changed_paths': [change['path'] for change in changes]}

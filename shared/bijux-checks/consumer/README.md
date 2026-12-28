@@ -48,14 +48,51 @@ This explicit bootstrap requires its cache destination to be absent:
 ```sh
 STD_REVISION=FULL_REVIEWED_LOWERCASE_STD_COMMIT_SHA
 python3 -c 'import re,sys; assert re.fullmatch("[0-9a-f]{40}", sys.argv[1])' "$STD_REVISION"
+python3 -B - "$STD_REVISION" <<'PY_BOOTSTRAP'
+import os, platform, re, shutil, subprocess, sys
+from pathlib import Path
+revision = sys.argv[1]
+if not re.fullmatch('[0-9a-f]{40}', revision):
+    raise SystemExit('Bootstrap requires a full reviewed lowercase commit SHA')
+if (sys.version_info < (3, 11) or platform.system() not in ('Darwin', 'Linux')
+        or platform.machine().lower() not in ('arm64', 'aarch64', 'x86_64', 'amd64')):
+    raise SystemExit('Bootstrap requires Python >=3.11 on Linux/macOS amd64/arm64')
+root = Path.cwd()
+source = root / 'artifacts/bijux-std/sources' / revision
+for member in (source, *source.parents):
+    if member.is_symlink() or (member.exists() and not member.is_dir()):
+        raise SystemExit('Bootstrap refuses aliased or non-directory cache paths')
+if source.exists():
+    raise SystemExit('Bootstrap refuses an existing destination; use verified materialize')
+environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+environment.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_TERMINAL_PROMPT='0', GIT_NO_REPLACE_OBJECTS='1', GIT_OPTIONAL_LOCKS='0')
+def git(*arguments):
+    result = subprocess.run(['git', '-c', 'core.hooksPath=' + os.devnull,
+        '-c', 'core.fsmonitor=false', '-c', 'protocol.ext.allow=never',
+        '-c', 'protocol.file.allow=never', '-C', str(source), *arguments],
+        env=environment, capture_output=True, timeout=180)
+    if result.returncode:
+        raise RuntimeError('Exact public bootstrap failed; no source fallback was selected')
+    return result.stdout.decode().strip()
+source.mkdir(parents=True)
+identity = (source.stat().st_dev, source.stat().st_ino)
+try:
+    git('init', '--quiet')
+    git('remote', 'add', 'origin', 'https://github.com/bijux/bijux-std.git')
+    git('fetch', '--quiet', '--depth', '1', 'origin', revision)
+    git('checkout', '--quiet', '--detach', 'FETCH_HEAD')
+    if ((source / '.git').is_symlink() or not (source / '.git').is_dir()
+            or git('rev-parse', '--show-toplevel') != str(source)
+            or git('rev-parse', 'HEAD') != revision
+            or git('config', '--get-all', 'remote.origin.url') != 'https://github.com/bijux/bijux-std.git'):
+        raise RuntimeError('Bootstrap physical repository, origin or commit identity differs')
+except BaseException:
+    if not source.is_symlink() and source.exists() and (source.stat().st_dev, source.stat().st_ino) == identity:
+        shutil.rmtree(source)
+    raise
+PY_BOOTSTRAP
 STD_SOURCE="artifacts/bijux-std/sources/$STD_REVISION"
-test ! -e "$STD_SOURCE"
-mkdir -p "$STD_SOURCE"
-git init --quiet "$STD_SOURCE"
-git -C "$STD_SOURCE" remote add origin https://github.com/bijux/bijux-std.git
-git -C "$STD_SOURCE" fetch --depth 1 origin "$STD_REVISION"
-git -C "$STD_SOURCE" checkout --detach FETCH_HEAD
-test "$(git -C "$STD_SOURCE" rev-parse HEAD)" = "$STD_REVISION"
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . declare --revision "$STD_REVISION" --capability rust
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . materialize --offline
 ```
