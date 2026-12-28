@@ -46,8 +46,8 @@ class FakeAPI(NativeAPI):
 
 
 class TrustedCollectorTests(unittest.TestCase):
-    def fixture(self):
-        expected=native_owners(ROOT);jobs=[];checks=[]
+    def fixture(self,*,include_github_policy=False):
+        expected=native_owners(ROOT,include_github_policy=include_github_policy);jobs=[];checks=[]
         for index,name in enumerate([*expected,'std / origin / execution origin'],1):
             pending=name=='std / origin / execution origin';url='https://api.github.com/repos/owner/repository/check-runs/'+str(index)
             jobs.append(dict(id=index,name=name,run_id=12,run_attempt=1,head_sha='b'*40,check_run_url=url,
@@ -93,6 +93,36 @@ class TrustedCollectorTests(unittest.TestCase):
         self.assertEqual(len(value['native_owners']),84);self.assertEqual(value['unit_coverage']['executed_cases'],24)
         self.assertEqual(value['frontend_coverage']['executed_cases'],1);self.assertEqual(api.requests,31)
         self.assertFalse(value['publication_authorization'])
+
+    def test_owning_policy_is_authenticated_without_borrowing_legacy_family_success(self):
+        native,artifacts,config=self.fixture(include_github_policy=True)
+        value=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+        self.assertEqual(len(value['native_owners']),85)
+        self.assertIn('policy / github',{row['owner'] for row in value['native_owners']})
+        for outcome in ['failure','cancelled','skipped',None,'missing']:
+            changed=copy.deepcopy(native)
+            if outcome=='missing':
+                changed['jobs']['jobs']=[row for row in changed['jobs']['jobs'] if row['name']!='policy / github']
+                changed['jobs']['total_count']-=1
+            else:
+                for row in changed['jobs']['jobs']:
+                    if row['name']=='policy / github':row['conclusion']=outcome
+                for row in changed['checks']['check_runs']:
+                    if row['name']=='policy / github':row['conclusion']=outcome
+            with self.subTest(outcome=outcome),self.assertRaises(ValueError):
+                TRUSTED.standard(FakeAPI(changed,artifacts),changed,config,'a'*40)
+        old_native,old_artifacts,_=self.fixture()
+        with self.assertRaises(ValueError):
+            TRUSTED.standard(FakeAPI(old_native,old_artifacts),old_native,config,'a'*40)
+
+    def test_owned_signer_embeds_the_stronger_closed_namespace_and_owner_population(self):
+        legacy=json.loads(RENDER.source_inputs()['accepted-contract.json'])
+        owned=json.loads(RENDER.source_inputs(include_github_policy=True)['accepted-contract.json'])
+        self.assertEqual((legacy['schema_version'],len(legacy['owners'])),(1,84))
+        self.assertEqual((owned['schema_version'],len(owned['owners'])),(2,85))
+        self.assertEqual(owned['family_profile'],'standards-with-github-policy')
+        self.assertEqual(set(owned['admissions']),{'bijux/bijux-std'})
+        self.assertIn('policy / github',owned['owners'])
 
     def test_complete_historical_check_and_artifact_pages_fit_the_same_family_budget(self):
         native,artifacts,config=self.fixture()
