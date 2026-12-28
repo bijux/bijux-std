@@ -5,13 +5,14 @@ across Bijux projects. It publishes versioned documentation infrastructure,
 Make libraries, GitHub governance, and validation tooling so repositories can
 adopt the same contracts without maintaining independent copies.
 
-Development, merge requests and CI are hosted at
-[bijux-oss/bijux-std on GitLab](https://gitlab.com/bijux-oss/bijux-std).
-[GitHub](https://github.com/bijux/bijux-std) and the
-[personal GitLab namespace](https://gitlab.com/bijux/bijux-std) are publication
-mirrors of accepted commits. Submit changes through the canonical GitLab merge
-requests. The [publication runbook](shared/bijux-gitlab/publication/README.md)
-describes the protected publisher and its activation requirements.
+Development, pull requests and required CI run on
+[GitHub](https://github.com/bijux/bijux-std). Submit changes as GitHub pull
+requests against protected `main`. The former
+[canonical GitLab project](https://gitlab.com/bijux-oss/bijux-std) and
+[personal GitLab project](https://gitlab.com/bijux/bijux-std) retain historical
+commits and pipeline evidence; they do not publish new commits to GitHub. The
+[GitLab publication runbook](shared/bijux-gitlab/publication/README.md)
+describes the historical publisher.
 
 This repository is infrastructure for repositories, not a product runtime. Its
 purpose is to make a shared engineering decision once, verify it here, and let
@@ -161,7 +162,7 @@ supplied to the projection, avoiding a self-reference in authored contract bytes
 A candidate receipt labels acceptance unverified: configured transport identity,
 recognized checkout layout and an App-published immutable GitHub snapshot do not
 establish development authority or live qualification. Native candidate contexts
-expect GitHub Actions App `15368`; current GitLab publication uses App `5768636`.
+expect GitHub Actions App `15368`; historical GitLab publication used App `5768636`.
 Workflow declarations record source ownership, runtime path, event population and
 source-ref meaning without claiming those jobs have qualified.
 
@@ -192,18 +193,13 @@ The prospective IaC policy requires its existing seven contexts plus
 IaC owns its infrastructure, common and review roots and their separate callees;
 the declaration grants no production trust to an isolated fixture.
 
-Source delivery does not change contributor routing: GitLab remains the
-development and publication owner until the protected handover is accepted.
-During a zero-writer interval, the operator must first retain the provider
-before-images and history, quarantine historical roots, and qualify the actual
-production roots against their exact accepted source and callee closure. Current
-PR/review inputs, complete physical job/check populations and final signers must
-pass maintained origin verification before any native policy is applied. The
-operator records the independent transition decision and provider readbacks;
-the source candidate cannot supply that decision. GitHub contributor routing
-and writer ownership become effective only after that accepted transition.
-Mixed-provider IaC work continues to consume an exact accepted GitHub Std SHA
-without granting GitHub integration authority to either foundation.
+GitHub is the development and integration authority for both Std and IaC.
+The live Std ruleset requires the six GitHub Actions contexts above and retains
+history protection; the former GitLab publisher no longer writes GitHub `main`.
+The authority profiles are declarations, not live provider readbacks. Some
+repository defaults still describe the earlier GitLab-owned state; do not infer
+current ownership from those defaults or apply them to restore an old writer.
+GitLab history remains available for earlier revisions.
 
 IaC's infrastructure declaration admits `pull_request` and `workflow_dispatch`
 for read-only validation of `iac / contracts`, `iac / plan` and
@@ -212,15 +208,11 @@ revision. The manual event declares a supported qualification route; it grants n
 or publication authority and does not enable execution. IaC owns the validation
 adapter and its actual producer qualification.
 
-A protected handover requires fresh qualified review, producer and provider
-readback evidence, a zero-writer frozen interval, controller continuity and
-verified cutover and rollback. Std precedes IaC; an IaC-only preview grants no
-exception. IaC retains `common` and `gitlab` runtime capabilities while the mixed
-provider dependency remains unresolved. The current GitLab publisher requires
-Actions disabled, so enabling Actions while relying on that publisher is not a
-valid qualification rehearsal. Rollback needs fresh evidence through another
-frozen interval; a profile edit cannot restore an old writer. Retain all historical
-projects, refs, tags, protections and review evidence throughout.
+The historical GitLab publisher required Actions disabled and is no longer the
+active integration route. Some `gitlab` runtime capabilities and historical
+provider fixtures remain in the source while their replacement is developed.
+Preserve historical projects, refs, tags and review evidence; a profile edit alone
+cannot restore a former writer or establish the state of a live provider.
 
 ## System Model
 
