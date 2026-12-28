@@ -117,13 +117,21 @@ jobs keep their existing payloads and events.
 
 The reviewed repository profiles contain a closed `foundation_authority` schema
 for Std and IaC. Its default remains `gitlab-owned`. The `github-qualification`,
-`frozen` and `github-owned` profiles describe prospective states; selecting a
+`frozen`, `github-validation` and `github-owned` profiles describe prospective states; selecting a
 candidate never records observed ownership, activates a writer, enables Actions,
 or makes a candidate check required. The frozen state has no integration or
 publication writer. Each identity includes its provider, host, exact project or
 repository ID and path; personal GitLab mirrors remain nonexecuting. Canonical
 GitLab projects retain their identities and become nonexecuting only in the
-prospective frozen or GitHub-owned states.
+prospective frozen, read-only validation or GitHub-owned states.
+
+The schema-2 `github-validation` state separates enabled, read-only GitHub
+qualification from writer activation. It has no development owner, integration
+writer, publication writer or applied required contexts; both GitLab execution
+paths are prohibited. Its use requires retained history custody and quarantined,
+source-bound workflow roots. The frozen state continues to describe disabled
+execution. Schema-1 inputs retain their exact historical four/seven-context
+meaning and cannot select the added state.
 
 Generate each foundation separately into a fresh directory under `artifacts/`:
 
@@ -156,6 +164,30 @@ establish development authority or live qualification. Native candidate contexts
 expect GitHub Actions App `15368`; current GitLab publication uses App `5768636`.
 Workflow declarations record source ownership, runtime path, event population and
 source-ref meaning without claiming those jobs have qualified.
+
+Std owns the complete native standard and review roots and the checkout-free
+`producer-signing.yml` callee. Both roots pin an earlier immutable Std commit
+containing that callee; they do not depend on a temporary qualification repository.
+The prospective Std policy requires the four policy/standard/report contexts plus
+`std / origin / execution origin` and `policy / origin / execution origin`.
+The prospective IaC policy requires its existing seven contexts plus
+`iac / origin / execution origin`, `common / origin / execution origin` and
+`review / origin / execution origin`. Every context is bound to App `15368`.
+IaC owns its infrastructure, common and review roots and their separate callees;
+the declaration grants no production trust to an isolated fixture.
+
+Source delivery does not change contributor routing: GitLab remains the
+development and publication owner until the protected handover is accepted.
+During a zero-writer interval, the operator must first retain the provider
+before-images and history, quarantine historical roots, and qualify the actual
+production roots against their exact accepted source and callee closure. Current
+PR/review inputs, complete physical job/check populations and final signers must
+pass maintained origin verification before any native policy is applied. The
+operator records the independent transition decision and provider readbacks;
+the source candidate cannot supply that decision. GitHub contributor routing
+and writer ownership become effective only after that accepted transition.
+Mixed-provider IaC work continues to consume an exact accepted GitHub Std SHA
+without granting GitHub integration authority to either foundation.
 
 IaC's infrastructure declaration admits `pull_request` and `workflow_dispatch`
 for read-only validation of `iac / contracts`, `iac / plan` and
