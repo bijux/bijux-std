@@ -221,19 +221,32 @@ class PublicationAdmissionTests(unittest.TestCase):
         pull = copy.deepcopy(self.pull())
         for branch in ('base', 'head'):
             pull[branch]['repo']['full_name'] = 'bijux/bijux-std'
+        contexts = {'policy / github', 'policy / pr approval', 'std / standard', 'std / report',
+                    'std / origin / execution origin', 'policy / origin / execution origin'}
+        complete = [{"id": index + 1, "name": name, "head_sha": HEAD, "app": {"id": 15368},
+                     "status": "completed", "conclusion": "success"}
+                    for index, name in enumerate(sorted(contexts))]
         def reader(path):
             if path == 'repos/bijux/bijux-std':
                 return {'visibility': 'public'}
+            if '/rules/branches/main' in path:
+                return [{"type": "required_status_checks", "parameters": {"required_status_checks": [
+                    {"context": name, "integration_id": 15368} for name in sorted(bound)]}}]
             return pull if '/pulls/' in path else self.api(path)
-        for runs in (self.runs(), []):
-            with self.subTest(runs=runs), patch.object(MODULE, 'api') as credential_read, \
+        for bound, runs, failure in ((contexts, complete, None), (contexts, [], 'unhealthy'),
+                                     (contexts, self.runs(), 'unhealthy'),
+                                     (contexts - {'std / origin / execution origin'}, complete, 'canonical product check bindings'),
+                                     (contexts - {'policy / origin / execution origin'}, complete, 'canonical product check bindings')):
+            with self.subTest(bound=bound, runs=runs), patch.object(MODULE, 'api') as credential_read, \
                     patch.object(MODULE, 'public_api', side_effect=reader), \
                     patch.object(MODULE, 'public_associated_pulls', return_value=[pull]), \
                     patch.object(MODULE, 'public_check_runs', return_value=runs):
-                if runs:
-                    self.assertEqual(MODULE.admit(env, public_source=True)['verification_commit'], HEAD)
+                if failure is None:
+                    receipt = MODULE.admit(env, public_source=True)
+                    self.assertEqual(receipt['verification_commit'], HEAD)
+                    self.assertEqual(set(receipt['required_commit_checks']), contexts)
                 else:
-                    with self.assertRaisesRegex(ValueError, 'unhealthy'):
+                    with self.assertRaisesRegex(ValueError, failure):
                         MODULE.admit(env, public_source=True)
                 credential_read.assert_not_called()
 
