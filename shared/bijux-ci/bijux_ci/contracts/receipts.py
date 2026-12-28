@@ -26,6 +26,14 @@ def fingerprint(value):
     return value.st_dev,value.st_ino,value.st_size,value.st_mtime_ns,value.st_ctime_ns
 
 
+def same_content_identity(before,after):
+    # Publication retires a second link after the complete final member becomes
+    # visible. That changes ctime without changing bytes; other ctime changes
+    # still refuse, including a rewrite that restores the prior modification time.
+    return (fingerprint(before)[:4]==fingerprint(after)[:4]
+            and (before.st_ctime_ns==after.st_ctime_ns or (before.st_nlink,after.st_nlink)==(2,1)))
+
+
 def read_receipt(path):
     """Read an explicitly supplied ordinary member within the transport bound."""
     path=ordinary_path(path);limit=member_limit();metadata=path.lstat()
@@ -34,11 +42,19 @@ def read_receipt(path):
     descriptor=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
     with os.fdopen(descriptor,'rb') as stream:
         before=os.fstat(stream.fileno())
-        if not stat.S_ISREG(before.st_mode) or fingerprint(before)!=fingerprint(metadata):
+        if not stat.S_ISREG(before.st_mode) or not same_content_identity(metadata,before):
             raise ValueError('Receipt identity changed before reading')
         body=stream.read(limit+1);after=os.fstat(stream.fileno())
-    if not 0<len(body)<=limit or fingerprint(before)!=fingerprint(after) or fingerprint(after)!=fingerprint(path.lstat()):
-        raise ValueError('Receipt changed or exceeded its transport bound while reading')
+        selected=path.lstat()
+        if (not 0<len(body)<=limit or not same_content_identity(before,after)
+                or not same_content_identity(after,selected)):
+            raise ValueError('Receipt changed or exceeded its transport bound while reading')
+        if any(fingerprint(left)!=fingerprint(right) for left,right in
+               ((metadata,before),(before,after),(after,selected))):
+            stream.seek(0);confirmed=stream.read(limit+1);final=os.fstat(stream.fileno())
+            if (confirmed!=body or not same_content_identity(selected,final)
+                    or not same_content_identity(final,path.lstat())):
+                raise ValueError('Receipt bytes changed during publication link retirement')
     ordinary_path(path)
     def unique(pairs):
         value={}

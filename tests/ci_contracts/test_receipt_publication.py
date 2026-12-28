@@ -54,6 +54,36 @@ class ReceiptPublicationTests(unittest.TestCase):
         self.assertEqual(events,['file-sync','final-link','directory-sync','directory-sync'])
         self.assertEqual(RECEIPTS.read_receipt(self.output),{'status':'passed'})
 
+    def test_pending_link_retirement_preserves_complete_reader_bytes(self):
+        self.output.write_text('{"status":"passed"}')
+        pending=self.root/'.receipt.json.pending-owned';os.link(self.output,pending)
+        original=RECEIPTS.os.fstat;calls=[]
+        def observe(descriptor):
+            calls.append(descriptor)
+            if len(calls)==2:
+                time.sleep(.001);pending.unlink()
+            return original(descriptor)
+        with patch.object(RECEIPTS.os,'fstat',side_effect=observe):
+            self.assertEqual(RECEIPTS.read_receipt(self.output),{'status':'passed'})
+        self.assertGreaterEqual(len(calls),3)
+        self.assertFalse(pending.exists())
+        os.link(self.output,pending);os.link(self.output,self.root/'extra-link')
+        calls.clear()
+        with patch.object(RECEIPTS.os,'fstat',side_effect=observe):
+            with self.assertRaises(ValueError):RECEIPTS.read_receipt(self.output)
+
+    def test_same_size_rewrite_with_restored_mtime_still_refuses(self):
+        self.output.write_text('{"value":"old"}')
+        metadata=self.output.stat();original=RECEIPTS.os.fstat;calls=[]
+        def observe(descriptor):
+            calls.append(descriptor)
+            if len(calls)==2:
+                time.sleep(.001);self.output.write_text('{"value":"new"}')
+                os.utime(self.output,ns=(metadata.st_atime_ns,metadata.st_mtime_ns))
+            return original(descriptor)
+        with patch.object(RECEIPTS.os,'fstat',side_effect=observe):
+            with self.assertRaises(ValueError):RECEIPTS.read_receipt(self.output)
+
     def test_real_killed_writer_leaves_only_pending_evidence_and_final_path_can_retry(self):
         marker=self.root/'writing';script=r'''
 import json,sys,time
