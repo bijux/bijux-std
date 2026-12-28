@@ -6,7 +6,8 @@ Repository changes are recorded by pull request or merge request, newest first.
 
 - Disable active GitLab CI includes and require exact, explicit historical source replay while preserving archived projects, runtime locks and archive adapters.
 - Default current foundation declarations to GitHub and preserve earlier versioned contracts unchanged.
-- Require GitLab-unavailable cold bootstrap and real retained IaC consumer checks in the existing native jobs, preserving tool pins, partition coverage and signer identity.
+- Verify GitLab-unavailable cold bootstrap and the real retained IaC consumer only in the existing standard owner, preserving other jobs, tool pins, partition coverage and signer identity.
+- Keep desired GitHub publication ownership separate from its currently inactive writer, and refuse mutable tag channels during historical replay.
 
 ### [#430](https://github.com/bijux/bijux-std/pull/430) — GitHub contributor routing
 

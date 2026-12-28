@@ -70,6 +70,9 @@ selected_directories="$(read_selected_directories)"
 
 case "${std_git_url}" in
   https://gitlab.com/*|git@gitlab.com:*|ssh://git@gitlab.com/*|ssh://git@gitlab.com:22/*)
+    [[ "${update_channel}" == 'branch' ]] || {
+      echo 'ERROR: historical GitLab replay requires the branch update channel with an exact commit SHA; tag selection is unavailable' >&2; exit 1;
+    }
     [[ "${BIJUX_STD_HISTORICAL_GITLAB_SOURCE:-0}" == '1' && "${std_ref}" =~ ^[a-f0-9]{40}$ ]] || {
       echo 'ERROR: GitLab source is historical replay only; require BIJUX_STD_HISTORICAL_GITLAB_SOURCE=1 and an exact BIJUX_STD_REF' >&2; exit 1;
     } ;;

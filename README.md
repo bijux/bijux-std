@@ -118,7 +118,9 @@ jobs keep their existing payloads and events.
 
 The reviewed repository profiles contain a closed `foundation_authority` schema
 for Std and IaC. Schema 3 defaults to `github-owned` with GitLab execution prohibited.
-Schemas 1 and 2 retain their exact earlier declarations for historical replay. The `github-qualification`,
+GitHub publication ownership is desired; its active writer remains `none` until
+separate qualified publication control enables it. Schemas 1 and 2 retain their
+exact earlier declarations for historical replay. The `github-qualification`,
 `frozen`, `github-validation` and `github-owned` profiles describe prospective states; selecting a
 candidate never records observed ownership, activates a writer, enables Actions,
 or makes a candidate check required. The frozen state has no integration or

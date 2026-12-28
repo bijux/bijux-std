@@ -171,6 +171,11 @@ def contract_schema(name: str, schema: int = 3) -> dict:
         contract['identities']['github']['role'] = 'development-and-integration-owner'
         contract['identities']['gitlab']['role'] = 'nonexecuting-historical-source'
         contract['historical_publication_app'] = contract.pop('current_publication_app')
+        contract['profiles']['github-owned']['publication_writer'] = 'none'
+        contract['publication'] = {
+            'desired_owner': 'github', 'active_writer': 'none',
+            'activation': 'separate-qualified-publication-control',
+        }
         contract['validation_bootstrap'] = {
             'source': 'https://github.com/bijux/bijux-std.git',
             'runtime': 'shared/bijux-ci/bijux_ci/runtime',

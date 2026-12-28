@@ -45,6 +45,10 @@ class FoundationAuthorityTests(unittest.TestCase):
             self.assertNotIn('current_publication_app', current)
             self.assertEqual(current['historical_publication_app']['id'], 5768636)
             self.assertEqual(current['validation_bootstrap']['gitlab'], 'historical-replay-only')
+            self.assertEqual(current['publication'], {
+                'desired_owner': 'github', 'active_writer': 'none',
+                'activation': 'separate-qualified-publication-control'})
+            self.assertEqual(current['profiles']['github-owned']['publication_writer'], 'none')
             self.assertEqual(current['profiles'][current['default_profile']]['canonical_gitlab_execution'], 'prohibited')
 
     def test_iac_manual_validation_retains_exact_source_and_inactive_profile(self):

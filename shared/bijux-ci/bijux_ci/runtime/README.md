@@ -31,7 +31,8 @@ audit evidence. No production provider setting changes with this package.
 
 ## Validation with the retired provider unavailable
 
-The owning Std root runs `isolation` before its runtime bootstrap. It maps the
+The existing `std / standard` matrix owner runs `isolation` before its runtime
+bootstrap. Other validation owners keep their ordinary execution. The proof maps the
 fixed GitLab source, registry and SSH endpoints to loopback inside that job's
 Linux container, refuses ambient proxies, verifies actual resolver and connection
 refusal, and independently refuses a real GitLab Git query. This changes only

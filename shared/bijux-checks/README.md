@@ -132,7 +132,9 @@ BIJUX_STD_REF=FULL_RETAINED_COMMIT_SHA bash shared/bijux-checks/update-bijux-std
 ```
 
 Replace `FULL_RETAINED_COMMIT_SHA` with the retained 40-character lowercase
-commit identity. Branches and tags cannot select historical supply. The exact
+commit identity. The update channel must remain `branch` with that exact SHA; tag mode is
+refused even if a full SHA was also supplied. Branches and tags cannot select
+historical supply. The exact
 canonical HTTPS/SSH origins still identify `bijux-oss/bijux-std`, project
 88948041; personal mirrors, other projects and lookalike hosts refuse. Replay
 independently fetches the exact object and requires clean source bytes. Its

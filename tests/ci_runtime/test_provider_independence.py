@@ -32,17 +32,16 @@ class ProviderIndependenceTests(unittest.TestCase):
 
     def test_owning_bootstrap_denies_gitlab_before_supply_and_retains_real_consumer_evidence(self):
         current = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_text())
-        for name, job in current['jobs'].items():
-            steps = job.get('steps', [])
-            bootstrap_steps = [i for i, row in enumerate(steps)
-                               if row.get('name') == 'Bootstrap independently locked tool and system supply']
-            if not bootstrap_steps:
-                continue
-            with self.subTest(job=name):
-                denial = [i for i, row in enumerate(steps) if '-m bijux_ci.runtime.isolation ' in row.get('run', '')]
-                self.assertEqual(len(denial), 1)
-                self.assertLess(denial[0], bootstrap_steps[0])
-                self.assertNotIn('if', steps[denial[0]])
+        denials = [(name, index, step) for name, job in current['jobs'].items()
+                   for index, step in enumerate(job.get('steps', []))
+                   if '-m bijux_ci.runtime.isolation ' in step.get('run', '')]
+        self.assertEqual(len(denials), 1)
+        job, index, step = denials[0]
+        self.assertEqual(job, 'checks')
+        self.assertEqual(step['if'], "${{ matrix.check == 'standard' }}")
+        bootstrap_index = next(i for i, row in enumerate(current['jobs']['checks']['steps'])
+                               if row.get('name') == 'Bootstrap independently locked tool and system supply')
+        self.assertLess(index, bootstrap_index)
         checks = current['jobs']['checks']['steps']
         consumer = next(row for row in checks if row.get('name') == 'Verify real retained IaC consumer without GitLab')
         self.assertEqual(consumer['if'], "${{ matrix.check == 'standard' }}")

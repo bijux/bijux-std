@@ -89,6 +89,14 @@ exec git-upload-pack "$BIJUX_TEST_SOURCE"
                 self.assertIn('historical replay only', result.stderr)
                 self.assertFalse(self.transport_log.exists())
 
+    def test_historical_full_sha_cannot_select_mutable_tag_update_channel(self):
+        consumer = self.consumer()
+        result = self.refresh(consumer, BIJUX_STD_UPDATE_CHANNEL='tag')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('branch update channel', result.stderr)
+        self.assertFalse(self.transport_log.exists())
+        self.assertEqual((consumer / '.bijux/shared/shared-dir-sha256.txt').read_text(), 'previous manifest\n')
+
     def test_unknown_origins_are_refused_before_fetch_even_with_matching_head(self):
         for origin in (
             'https://gitlab.com/bijux/bijux-std.git',

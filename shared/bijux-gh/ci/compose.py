@@ -240,14 +240,12 @@ PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.bootstrap --root \"$GI
             else:steps.append(step)
         if 'steps' in job:job['steps']=steps
     if include_github_policy:
-        for job in jobs.values():
-            steps=[]
-            for step in job.get('steps',[]):
-                if step.get('id')=='runtime-supply-restore':
-                    steps.append({'name':'Prove retired GitLab services unavailable before bootstrap',
-                        'run':'PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.isolation --root "$GITHUB_WORKSPACE"'})
-                steps.append(step)
-            if 'steps' in job:job['steps']=steps
+        first_supply=next(index for index,step in enumerate(checks['steps'])
+                          if step.get('id')=='runtime-supply-restore')
+        checks['steps'].insert(first_supply,{
+            'name':'Prove retired GitLab services unavailable before bootstrap',
+            'if':"${{ matrix.check == 'standard' }}",
+            'run':'PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.runtime.isolation --root "$GITHUB_WORKSPACE"'})
         checks['steps'].insert(-1,{'name':'Verify real retained IaC consumer without GitLab',
             'if':"${{ matrix.check == 'standard' }}",'run':"""set -euo pipefail
 PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.execution.bootstrap_contracts

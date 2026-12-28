@@ -5057,7 +5057,7 @@
           "github-owned": {
             "development_owner": "github",
             "integration_writer": "github",
-            "publication_writer": "github",
+            "publication_writer": "none",
             "github_execution": "prospective",
             "required_contexts": [
               "policy / github",
@@ -5194,6 +5194,11 @@
         "historical_publication_app": {
           "id": 5768636,
           "context": "gitlab / validation"
+        },
+        "publication": {
+          "desired_owner": "github",
+          "active_writer": "none",
+          "activation": "separate-qualified-publication-control"
         },
         "validation_bootstrap": {
           "source": "https://github.com/bijux/bijux-std.git",
@@ -5920,7 +5925,7 @@
           "github-owned": {
             "development_owner": "github",
             "integration_writer": "github",
-            "publication_writer": "github",
+            "publication_writer": "none",
             "github_execution": "prospective",
             "required_contexts": [
               "policy / github",
@@ -6089,6 +6094,11 @@
         "historical_publication_app": {
           "id": 5768636,
           "context": "gitlab / validation"
+        },
+        "publication": {
+          "desired_owner": "github",
+          "active_writer": "none",
+          "activation": "separate-qualified-publication-control"
         },
         "validation_bootstrap": {
           "source": "https://github.com/bijux/bijux-std.git",
