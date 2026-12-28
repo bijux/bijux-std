@@ -21,7 +21,7 @@ _TOOLING = {
     'standards': {
         'context': {'kind': 'directory', 'command': ['python3', '-I', 'images/standards/context.py'],
                     'revision_argument': '--revision', 'output_argument': '--output'},
-        'source_version': ['python3', '-I', 'shared/bijux-checks/bijux-std.py', 'version'],
+        'source_version': ['python3', '-E', '-s', '-B', 'shared/bijux-checks/bijux-std.py', 'version'],
         'entrypoint': ['python', '-I', '/opt/bijux-std/entrypoint.py'],
         'license_paths': ['/usr/share/licenses/bijux-std/LICENSE', '/usr/share/licenses/bijux-std/NOTICE'],
     },

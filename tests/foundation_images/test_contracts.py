@@ -2,6 +2,7 @@
 import copy
 import json
 import sys
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -25,6 +26,12 @@ def promotion():
 
 
 class FoundationImageContractTests(unittest.TestCase):
+    def test_source_version_command_imports_its_owned_adjacent_consumer(self):
+        result = subprocess.run(contracts.profile('bijux/bijux-std')['source_version'],
+                                cwd=ROOT, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual(json.loads(result.stdout)['version'], '0.1.0')
+
     def test_exact_pair_profiles_are_derived_and_return_independent_closed_values(self):
         for name,repo_id in [('bijux/bijux-std',1212849789),('bijux/bijux-iac',1223469411)]:
             p=contracts.profile(name,repo_id);self.assertEqual(p['source_url'],'https://github.com/'+name)
