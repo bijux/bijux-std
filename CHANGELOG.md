@@ -10,6 +10,13 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Acquire the pinned verifier through the independently installed IaC controller source before parser/claim verification; ignore ambient host versions and retain a hold if the accepted capability is absent.
 - Retain the actual pre-build native failure and focused red/green input, real Git and sparse-export controls; actual corrected candidate verification follows protected source acceptance.
 
+### [#437](https://github.com/bijux/bijux-std/pull/437) — shared release and Rust tooling actions
+
+- Update the shared GitHub release publisher and Rust tooling installer to reviewed action versions.
+- Update the shared OpenAPI Generator and Redocly toolchain pins.
+- Refresh managed checksums and verify the generated workflow projection.
+- Wait for restored reader content after browser Back before checking its unchanged source and keyboard access.
+
 ### [#435](https://github.com/bijux/bijux-std/pull/435) — executable foundation image publication
 
 - Add a distinct two-repository executable OCI workflow while retaining existing product ORAS publishers and version namespaces.

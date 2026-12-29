@@ -777,7 +777,7 @@ class RenderRepoConfigsTests(unittest.TestCase):
         wrapper = MODULE.prepare_workflow_wrappers(repo, repo["workflow_execution_policy"])["ci"]
         steps = wrapper["jobs"]["audit"]["steps"]
         install = next(step for step in steps if step["name"] == "Install Rust audit tools")
-        self.assertEqual(install["uses"], "taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a")
+        self.assertEqual(install["uses"], "taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908")
         self.assertEqual(install["with"], {
             "tool": "cargo-deny@${{ env.CARGO_DENY_VERSION }},cargo-audit@${{ env.CARGO_AUDIT_VERSION }}",
             "checksum": "true", "fallback": "none",
