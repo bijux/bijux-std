@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#445](https://github.com/bijux/bijux-std/pull/445) — complete independent review label history
+
+- Census label and unlabel events independently of unrelated timeline nodes that GitHub omits for inline-only reviews.
+- Preserve complete pagination and exact independent event IDs, strict review/comment populations, and current-head owner signoff controls.
+- Regenerate the committed signer source, pinned native callers and canonical snapshots; no registry operation or publication retry is performed.
+
 ### [#441](https://github.com/bijux/bijux-std/pull/441) — independent README presentation
 
 - Select a repository presentation component that derives package facts from native metadata and preserves authored README content.
