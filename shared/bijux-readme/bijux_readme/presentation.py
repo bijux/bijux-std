@@ -44,7 +44,7 @@ def block(config, packages, *, observe=None):
         url = link(url); require(url is not None and url not in seen, 'Duplicate or missing presentation destination')
         seen.add(url)
         state = 'planned' if planned else 'unverified'
-        if observe is not None:
+        if observe is not None and not planned:
             state = observe(url)
             require(state in STATES, 'Availability reader returned an unknown state')
         observations[url] = state; groups[group].append(badge(label, url, state))
