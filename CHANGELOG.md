@@ -2,6 +2,14 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#443](https://github.com/bijux/bijux-std/pull/443) — digest-addressable image publication
+
+- Project the exact tested OCI parent into a digest-addressable ORAS transport without rebuilding or changing payload bytes; resolve it with the approved tool before protected copy.
+- Validate downloaded transport descriptors, retire only empty ingestion state and preserve complete strict OCI graph verification.
+- Retain bounded failure operation/stage/status diagnostics without command streams or credential configuration.
+- Expose an exact-source technical pre-copy classifier and bounded layout extraction for independent IaC reconciliation; saved results do not release a lease or authorize replay.
+- Verify native ARM64 offline ORAS graph parity and focused source checks; the prior claim remains held and actual registry/public-release acceptance stays open.
+
 ### [#445](https://github.com/bijux/bijux-std/pull/445) — complete independent review label history
 
 - Census label and unlabel events independently of unrelated timeline nodes that GitHub omits for inline-only reviews.

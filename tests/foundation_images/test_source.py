@@ -97,6 +97,8 @@ class ImageSourceTests(unittest.TestCase):
             for file in SOURCE.EXTERNAL_FILES:
                 target=root/file;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/'shared'/file,target)
             api=SOURCE.load_api(root,expected_source_files=expected(root))
+            self.assertTrue(callable(api.recovery.pre_copy_refusal))
+            self.assertTrue(callable(api.recovery.extract_layout))
             lock=root/'bijux-gh/scripts/archive_release/oras.lock.json';original=lock.read_bytes();lock.write_text('{}')
             tool=sys.modules[api.module_prefix+'.oras_tool'];observed=[]
             def qualify(path,**kwargs):

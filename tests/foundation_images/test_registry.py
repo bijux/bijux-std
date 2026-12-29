@@ -27,11 +27,15 @@ class RegistryTests(unittest.TestCase):
         self.target = fixture.target;self.package = self.request['destination']
         self.calls = [];self.qualifications = [];self.tags = b'v0.1.0\nv0.0.1\n';self.tags_status = 0
         self.cp_status = 0;self.root_bodies = [];self.graph_error = False
+        self.local_resolve_status = 0
+        self.ingest = 'absent'
         self.token = 'fixture-secret-value'
         tool = SimpleNamespace(qualify=self.qualify_tool)
         self.tool_patch = patch.object(MODULE, 'approved_tool', return_value=tool);self.tool_patch.start();self.addCleanup(self.tool_patch.stop)
         self.graph_patch = patch.object(MODULE.oci, 'inspect_layout', side_effect=self.graph);self.graph_patch.start();self.addCleanup(self.graph_patch.stop)
         self.local = self.root / 'local-layout';self.local.mkdir()
+        (self.local / 'index.json').write_bytes(self.body)
+        (self.local / 'oci-layout').write_bytes(evidence.canonical({'imageLayoutVersion': '1.0.0'}))
 
     def qualify_tool(self, executable):
         self.qualifications.append(str(executable))
@@ -42,7 +46,10 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(kwargs['expected_repository'], self.request['repository'])
         self.assertEqual(kwargs['expected_source'], self.request['source_revision'])
         if self.graph_error:raise ValueError('partial, substituted or foreign executable graph')
-        return {'status': 'verified', 'image_digest': self.digest,
+        return {'status': 'verified', 'image_digest': self.digest, 'index_json': self.body.decode(),
+                'members': {name: {'size': (self.local / name).stat().st_size,
+                    'sha256': 'sha256:' + evidence.sha256((self.local / name).read_bytes())}
+                    for name in ('index.json', 'oci-layout')},
                 'platforms': {name: {'manifest_digest': digest} for name, digest in self.request['platform_manifests'].items()}}
 
     def runner(self, argv, *, cwd, env, timeout, input_bytes=None):
@@ -62,13 +69,20 @@ class RegistryTests(unittest.TestCase):
         if argv[1:3] == ['manifest', 'fetch']:
             output = Path(argv[argv.index('--output') + 1])
             output.write_bytes(self.root_bodies.pop(0) if self.root_bodies else self.body)
-            return b'', b'', 0
+            return b'', b'', self.local_resolve_status if '--oci-layout' in argv else 0
         if argv[1] == 'cp':
             if '--to-oci-layout' in argv:
                 self.assertIn('--from-registry-config', argv)
                 self.assertEqual(argv[-2], self.package + '@' + self.digest)
                 target = Path(argv[-1].removesuffix(':subject'));target.mkdir()
-                (target / 'index.json').write_bytes(b'{}')
+                (target / 'blobs/sha256').mkdir(parents=True)
+                (target / 'blobs/sha256' / self.digest.split(':')[1]).write_bytes(self.body)
+                (target / 'index.json').write_bytes(evidence.canonical({'schemaVersion': 2, 'manifests': [{
+                    'mediaType': 'application/vnd.oci.image.index.v1+json', 'digest': self.digest,
+                    'size': len(self.body)}, *evidence.decode(self.body)['manifests']]}))
+                if self.ingest != 'absent':
+                    (target / 'ingest').mkdir()
+                    if self.ingest == 'unfinished':(target / 'ingest/pending').write_bytes(b'incomplete')
             else:
                 self.assertIn('--from-oci-layout', argv);self.assertIn('--to-registry-config', argv)
                 self.assertTrue(argv[-2].endswith('@' + self.digest))
@@ -107,6 +121,16 @@ class RegistryTests(unittest.TestCase):
         fact = registry.read(self.root / 'partial')
         self.assertEqual(fact['state'], 'present');self.assertFalse(fact['complete'])
         with self.assertRaises(ValueError):promotion.registry_fact(fact, self.request)
+
+    def test_only_empty_ordinary_oras_ingestion_directory_can_be_retired(self):
+        registry = self.registry();self.ingest = 'empty'
+        fact = registry.read(self.root / 'completed-ingest')
+        self.assertTrue(fact['complete'])
+        self.assertFalse((self.root / 'completed-ingest/layout/ingest').exists())
+        self.ingest = 'unfinished'
+        fact = registry.read(self.root / 'unfinished-ingest')
+        self.assertFalse(fact['complete'])
+        self.assertEqual((self.root / 'unfinished-ingest/layout/ingest/pending').read_bytes(), b'incomplete')
 
     def test_foreign_tag_digest_is_present_nonaccepting_not_absent(self):
         registry = self.registry();self.body = b'{"foreign":"archive"}'
@@ -192,6 +216,16 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(ValueError):registry.copy_content(self.local, self.digest, authorize=lambda _: True)
         self.assertEqual(len([call for call in self.calls if '--from-oci-layout' in call['argv']]), 1)
 
+    def test_actual_tool_source_resolution_must_succeed_before_protected_copy(self):
+        registry = self.registry();self.local_resolve_status = 1
+        with self.assertRaises(ValueError):registry.copy_content(self.local, self.digest, authorize=lambda _: True)
+        self.assertFalse(any('--from-oci-layout' in call['argv'] for call in self.calls))
+        failure,commands = registry.failure_diagnostics(ValueError('opaque'))
+        self.assertEqual(failure['stage'], 'local-source-resolution')
+        self.assertEqual(failure['outcome'], 'not-attempted');self.assertFalse(failure['command_started'])
+        self.assertEqual(commands['commands'][-1]['operation'], 'resolve-local-source')
+        self.assertEqual(commands['commands'][-1]['exit_status'], 1)
+
     def test_copy_exception_and_unconfirmed_content_readback_remain_unknown(self):
         registry = self.registry();real = self.runner
         def uncertain(argv, **kwargs):
@@ -211,6 +245,25 @@ class RegistryTests(unittest.TestCase):
         registry._runner = partial
         with self.assertRaises(ValueError):registry.copy_content(self.local, self.digest, authorize=lambda _: True)
         self.assertEqual(json.loads((registry.home / 'copy-content.json').read_bytes())['state'], 'unknown')
+
+    def test_failed_admission_is_distinguished_from_a_started_unknown_copy_without_raw_errors(self):
+        registry = self.registry();count = []
+        def refuse_final(_):
+            count.append(None)
+            if len(count) > 1:raise ValueError(self.token + ' reflected signed URL')
+            return True
+        with self.assertRaises(ValueError):registry.copy_content(self.local, self.digest, authorize=refuse_final)
+        failure,commands = registry.failure_diagnostics(ValueError(self.token))
+        self.assertEqual(failure['stage'], 'copy-source-admission')
+        self.assertFalse(failure['command_started']);self.assertEqual(failure['outcome'], 'not-attempted')
+        self.assertFalse(failure['retry_authorized'])
+        self.assertNotIn(self.token, json.dumps([failure,commands]))
+        registry = self.registry(home=self.root / 'failed-command-home');self.cp_status = 23
+        with self.assertRaises(ValueError):registry.copy_content(self.local, self.digest, authorize=lambda _: True)
+        failure,commands = registry.failure_diagnostics(ValueError('provider reflected ' + self.token))
+        self.assertTrue(failure['command_started']);self.assertEqual(failure['outcome'], 'unknown')
+        self.assertEqual(commands['commands'][-1]['exit_status'], 23)
+        self.assertNotIn(self.token, json.dumps([failure,commands]))
 
     def test_local_layout_mutation_after_initial_admission_refuses_before_copy(self):
         registry = self.registry();count = []

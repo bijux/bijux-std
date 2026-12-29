@@ -649,7 +649,7 @@
     "shared/bijux-gh/workflows/pr-approval-policy.yml": "2b078d61f8d12a89d594bbc801683c68304b670e29bda656d8af5a20ab1db5fd",
     "shared/bijux-gh/workflows/release-artifacts.yml": "2d634a27fa2513cec7f58ca1a80a7eb60d57d2f9b85b011cc3ca73e699f2ebdb",
     "shared/bijux-gh/workflows/release-crates.yml": "8a37669b9faaa5801084e4723e4356a41c9aa74c0a5e99e5b8a8b698c184e426",
-    "shared/bijux-gh/workflows/release-foundation-image.yml": "040b84c21b8c9cb8f93e3b9fd33b7cabe82d8921affeb5d17b189fb258808b82",
+    "shared/bijux-gh/workflows/release-foundation-image.yml": "35a741f47b886e8246b43a6b7865a38831e281f5be6be01f92cccd006cf5d628",
     "shared/bijux-gh/workflows/release-ghcr.yml": "7d878b9b5b6395adb4ca13b94326ca881c4c74a8adec643c1e94a2e1dcbe3be5",
     "shared/bijux-gh/workflows/release-github.yml": "654455f2c57b2d92056190f52a7e2ac437c0e2e0242fe359aa2c93c9bf445bd6",
     "shared/bijux-gh/workflows/release-npm.yml": "9d83f7b919d3cbc14c9a9a5d9300993a9d7fb389dca6dc51ccbf376b902f2dbc",
