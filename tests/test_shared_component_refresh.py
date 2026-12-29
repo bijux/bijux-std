@@ -103,6 +103,80 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertEqual((self.consumer / ".git/index").read_bytes(), before_index)
         self.assertEqual(self.git(self.consumer, "ls-files", "-v", "--", relative).stdout, before_flags)
 
+    def select_default_inventory(self):
+        for name in ('bijux-gitlab', 'bijux-readme'):
+            directory = self.source / 'shared' / name
+            directory.mkdir()
+            (directory / 'contract.txt').write_text('available component\n')
+        self.write_manifest()
+        manifest = self.source / 'shared/shared-dir-sha256.txt'
+        with manifest.open('a') as stream:
+            for name in ('bijux-gitlab', 'bijux-readme'):
+                stream.write(f"{self.digest(self.source / 'shared' / name)} shared/{name}\n")
+        self.git(self.source, 'add', 'shared')
+        self.git(self.source, 'commit', '-qm', 'test(std): define complete source inventory')
+        self.env['BIJUX_STD_REF'] = self.git(self.source, 'rev-parse', 'HEAD').stdout.strip()
+        self.env.pop('BIJUX_STD_CAPABILITIES')
+        self.env['BIJUX_STD_UPDATE_PRESERVE_UNSELECTED'] = '0'
+
+    def test_legacy_default_still_refreshes_docs(self):
+        self.select_default_inventory()
+        shutil.rmtree(self.consumer / '.bijux/shared/bijux-docs')
+        manifest = self.consumer / '.bijux/shared/shared-dir-sha256.txt'
+        manifest.write_text(''.join(row for row in manifest.read_text().splitlines(keepends=True)
+                                    if row.split()[-1:] != ['shared/bijux-docs']))
+        self.commit_consumer()
+        result = self.refresh()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.consumer / '.bijux/shared/bijux-docs/contract.txt').read_text(), 'new component\n')
+
+    def test_ui_pin_default_removes_docs_and_does_not_restore_it(self):
+        self.select_default_inventory()
+        (self.consumer / '.github/standards/bijux-ui.sha').write_text('a' * 40 + '\n')
+        self.commit_consumer()
+        before = self.snapshot()
+        plan = self.refresh(BIJUX_STD_UPDATE_DRY_RUN='1')
+        self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
+        self.assertIn('Remove unselected managed directory .bijux/shared/bijux-docs', plan.stdout)
+        self.assertEqual(self.snapshot(), before)
+        result = self.refresh()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.consumer / '.bijux/shared/bijux-docs').exists())
+        self.assertFalse((self.consumer / '.bijux/shared/bijux-gitlab').exists())
+        self.assertFalse((self.consumer / '.bijux/shared/bijux-readme').exists())
+        self.assertTrue((self.consumer / '.bijux/shared/bijux-makes-rs').is_dir())
+        self.assertTrue((self.consumer / '.bijux/shared/bijux-makes-node').is_dir())
+        self.assertNotIn('shared/bijux-docs', (self.consumer / '.bijux/shared/shared-dir-sha256.txt').read_text())
+        self.commit_consumer()
+        first = self.snapshot()
+        result = self.refresh()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.snapshot(), first)
+        self.assertFalse((self.consumer / '.bijux/shared/bijux-docs').exists())
+
+    def test_ui_pin_preserves_explicit_legacy_docs_selection(self):
+        (self.consumer / '.github/standards/bijux-ui.sha').write_text('a' * 40 + '\n')
+        self.commit_consumer()
+        result = self.refresh(BIJUX_STD_CAPABILITIES='docs', BIJUX_STD_UPDATE_PRESERVE_UNSELECTED='0')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.consumer / '.bijux/shared/bijux-docs/contract.txt').read_text(), 'new component\n')
+
+    def test_malformed_or_untracked_ui_pin_refuses_refresh(self):
+        pin = self.consumer / '.github/standards/bijux-ui.sha'
+        pin.write_text('not-a-commit\n')
+        result = self.assert_refusal_preserves_inputs()
+        self.assertIn('tracked pin', result.stderr)
+        self.git(self.consumer, 'add', '.github/standards/bijux-ui.sha')
+        self.git(self.consumer, 'commit', '-qm', 'test(std): retain invalid ui pin')
+        result = self.assert_refusal_preserves_inputs()
+        self.assertIn('full lowercase SHA', result.stderr)
+        pin.unlink()
+        target = self.base / 'ui-pin'
+        target.write_text('a' * 40 + '\n')
+        pin.symlink_to(target)
+        result = self.assert_refusal_preserves_inputs()
+        self.assertIn('tracked pin', result.stderr)
+
     def test_assume_unchanged_selected_component_is_refused(self):
         self.assert_hidden_index_input_preserved("--assume-unchanged", ".bijux/shared/bijux-gh/contract.txt")
 
