@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#449](https://github.com/bijux/bijux-std/pull/449) — immutable mapping release recovery
+
+- Observe a newly created release by its acknowledged ID with bounded reads; preserve immutable assets and never retry a write or overwrite an existing asset.
+- Repair the recorded Std mapping with a fresh accepted-code signer and live mapping-only claim while preserving the original image, source, promotion receipt and exact mapping bytes; execute no image build or registry copy.
+- Retain signed origin files after later asset-publication failure and preserve seven scoped jobs; actual protected recovery requires separately accepted IaC admission and a successful fresh native signer.
+
 ### [#447](https://github.com/bijux/bijux-std/pull/447) — digest-only public image bootstrap
 
 - Finish immutable namespace bootstrap before assigning a version, with a strict request/claim-bound receipt and no release mapping.
