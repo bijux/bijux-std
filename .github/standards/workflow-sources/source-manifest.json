@@ -303,6 +303,10 @@
       "executable": false,
       "type": "regular"
     },
+    "shared/bijux-ci/bijux_ci/contracts/requirements.lock": {
+      "executable": false,
+      "type": "regular"
+    },
     "shared/bijux-ci/bijux_ci/execution/__init__.py": {
       "executable": false,
       "type": "regular"
@@ -596,8 +600,9 @@
     "shared/bijux-ci/bijux_ci/contracts/partitioning.py": "aa1dd8dac91eabb8c0aa24cd92af4dcb9b4d57d2ccba1a396ed0efd30aaa1f10",
     "shared/bijux-ci/bijux_ci/contracts/population.py": "40bb0ee5a4b6e961e378acc1298a81e00b059d1b9fb4828b3eb584be1d9a76f9",
     "shared/bijux-ci/bijux_ci/contracts/receipts.py": "a0da41b063e3f0f8d3b12007ffa9e93d6280cc94974e9a202780234420360e24",
+    "shared/bijux-ci/bijux_ci/contracts/requirements.lock": "d4cdd37b29fe850acd6e33b72ba74695efcda07d2f57c44fe014acd85e1791d1",
     "shared/bijux-ci/bijux_ci/execution/__init__.py": "00c629f08c57a85b7f10c5f44aef6a44b1f5a466bf16f2405c419f5430674bbc",
-    "shared/bijux-ci/bijux_ci/execution/bootstrap_contracts.py": "3e452af36dbc88c7fdcc091ad13d7ef2d0ca276700b26a5bfe1d70ba0d8af879",
+    "shared/bijux-ci/bijux_ci/execution/bootstrap_contracts.py": "3c7f75077d64841694f78b352acd3426220aa644e9b588757963065b507e9e26",
     "shared/bijux-ci/bijux_ci/execution/commands.py": "1688dd262183b7ffec4f56f7878a3668a5339d725d15e68ec7f1cd8d7110941e",
     "shared/bijux-ci/bijux_ci/execution/environment.py": "9d161532a41b2476aae6b5463a118bbcb3b0643224a6d36a461231a1be413792",
     "shared/bijux-ci/bijux_ci/execution/graph.py": "344ea5b039ba47f198d4a3806377abdf5a12c9639ddb16563a268f87bd557923",
