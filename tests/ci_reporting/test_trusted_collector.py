@@ -86,6 +86,61 @@ class TrustedCollectorTests(unittest.TestCase):
         artifacts['native-producer-report-12-1']=zipped({'family.json':candidate,'inputs.json':inputs,'discovery.json':discovery})
         return native,artifacts,dict(owners=expected,runtime_contract=dict(supply_lock_sha256='c'*64))
 
+    def standards_only_fixture(self):
+        native,artifacts,config=self.fixture(include_github_policy=True)
+        expected={name:row for name,row in config['owners'].items() if not row['frontend']}
+        keep=set(expected)|{'std / origin / execution origin'}
+        native['jobs']['jobs']=[row for row in native['jobs']['jobs'] if row['name'] in keep]
+        native['checks']['check_runs']=[row for row in native['checks']['check_runs'] if row['name'] in keep]
+        native['jobs']['total_count']=len(native['jobs']['jobs'])
+        native['checks']['total_count']=len(native['checks']['check_runs'])
+        with zipfile.ZipFile(io.BytesIO(artifacts['native-producer-report-12-1'])) as archive:
+            files={name:json.loads(archive.read(name)) for name in archive.namelist()}
+        inputs=files['inputs.json']
+        plain=TRUSTED.without_signer(copy.deepcopy(native),'std / origin / execution origin')
+        next(row for row in plain['jobs']['jobs'] if row['name']=='std / report').update(status='in_progress',conclusion=None,completed_at=None)
+        next(row for row in plain['checks']['check_runs'] if row['name']=='std / report').update(status='in_progress',conclusion=None)
+        candidate=report(expected,plain,source='a'*40,discovery=inputs['discovery'],
+                         repeated_discovery=inputs['repeated_discovery'],partitions=inputs['partitions'],frontend=None)
+        candidate['artifacts']=[row for row in files['family.json']['artifacts'] if row['owner']!='std / navigation']
+        reduced={key:inputs[key] for key in ('discovery','partitions','repeated_discovery')}
+        artifacts.pop('frontend-coverage-12-1')
+        artifacts['native-producer-report-12-1']=zipped({'family.json':candidate,'inputs.json':reduced,'discovery.json':inputs['repeated_discovery']})
+        return native,artifacts,{**config,'standards_only_enabled':True}
+
+    def test_standards_only_signer_verifies_complete_units_without_claiming_frontend(self):
+        native,artifacts,config=self.standards_only_fixture()
+        value=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+        self.assertEqual(value['frontend_coverage'],{'status':'not-owned'})
+        self.assertEqual(value['unit_coverage']['executed_cases'],24)
+        self.assertFalse(value['publication_authorization'])
+        self.assertFalse(any(row['owner']=='std / navigation' for row in value['native_owners']))
+
+    def test_compatible_signer_still_requires_existing_frontend_evidence(self):
+        native,artifacts,config=self.fixture(include_github_policy=True)
+        config['standards_only_enabled']=True
+        value=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+        self.assertEqual(value['frontend_coverage']['executed_cases'],1)
+        artifacts.pop('frontend-coverage-12-1')
+        with self.assertRaises(ValueError):
+            TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+
+    def test_standards_only_requires_accepted_profile_and_complete_owners(self):
+        native,artifacts,config=self.standards_only_fixture()
+        with self.assertRaises(ValueError):
+            TRUSTED.standard(FakeAPI(native,artifacts),native,{**config,'standards_only_enabled':False},'a'*40)
+        missing=copy.deepcopy(native)
+        missing['jobs']['jobs']=[row for row in missing['jobs']['jobs'] if row['name']!='std / standard']
+        missing['jobs']['total_count']=len(missing['jobs']['jobs'])
+        with self.assertRaises(ValueError):
+            TRUSTED.standard(FakeAPI(missing,artifacts),missing,config,'a'*40)
+        with zipfile.ZipFile(io.BytesIO(artifacts['native-producer-report-12-1'])) as archive:
+            files={name:json.loads(archive.read(name)) for name in archive.namelist()}
+        files['family.json']['frontend_coverage']={'status':'passed'}
+        artifacts['native-producer-report-12-1']=zipped(files)
+        with self.assertRaises(ValueError):
+            TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+
     def test_original_physical_inputs_and_complete_85_job_frame_fit_one_budget(self):
         native,artifacts,config=self.fixture();api=FakeAPI(native,artifacts)
         value=TRUSTED.standard(api,api.snapshot(12),config,'a'*40)
@@ -121,6 +176,7 @@ class TrustedCollectorTests(unittest.TestCase):
         self.assertEqual((legacy['schema_version'],len(legacy['owners'])),(1,84))
         self.assertEqual((owned['schema_version'],len(owned['owners'])),(2,85))
         self.assertEqual(owned['family_profile'],'standards-with-github-policy')
+        self.assertIs(owned['standards_only_enabled'],True)
         self.assertEqual(set(owned['admissions']),{'bijux/bijux-std'})
         self.assertIn('policy / github',owned['owners'])
 
