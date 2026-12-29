@@ -121,6 +121,11 @@ class SharedComponentRefreshTests(unittest.TestCase):
 
     def test_legacy_default_still_refreshes_docs(self):
         self.select_default_inventory()
+        shutil.rmtree(self.consumer / '.bijux/shared/bijux-docs')
+        manifest = self.consumer / '.bijux/shared/shared-dir-sha256.txt'
+        manifest.write_text(''.join(row for row in manifest.read_text().splitlines(keepends=True)
+                                    if row.split()[-1:] != ['shared/bijux-docs']))
+        self.commit_consumer()
         result = self.refresh()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((self.consumer / '.bijux/shared/bijux-docs/contract.txt').read_text(), 'new component\n')
