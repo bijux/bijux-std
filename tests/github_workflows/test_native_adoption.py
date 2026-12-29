@@ -21,7 +21,7 @@ class NativeAdoptionTests(unittest.TestCase):
         standard = self.repositories['bijux-std']; configuration = standard['native_workflows']
         body = subprocess.check_output(['git', 'show', configuration['signer_revision'] + ':.github/workflows/producer-signing.yml'], cwd=ROOT)
         self.assertEqual(hashlib.sha256(body).hexdigest(), configuration['signer_sha256'])
-        self.assertEqual(body, (ROOT / '.github/workflows/producer-signing.yml').read_bytes())
+        self.assertEqual(body, (ROOT / MODULE.native_workflows.ACCEPTED_SIGNER).read_bytes())
         policy = MODULE.validate_manifest(self.manifest, ['bijux-std'])['bijux-std']
         expected = MODULE.native_workflows.prepare(ROOT, standard, policy)
         for relative, body in expected.items():
@@ -46,6 +46,33 @@ class NativeAdoptionTests(unittest.TestCase):
                          MODULE.dependency_prs.UNVERIFIED_JOB_PREFIX + 'policy / github')
         self.assertIn(MODULE.dependency_prs.DEPENDENCY_PR_EXCLUSION,
                       workflow['jobs']['github-policy']['if'])
+
+    def test_candidate_signer_does_not_replace_the_accepted_callee(self):
+        import tempfile
+        from .policy_fixtures import source_fixture
+        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
+            source, owned = source_fixture(directory)
+            manifest=json.loads((source / '.github/standards/repo-config.manifest.json').read_text())
+            standard=next(row for row in manifest['repositories'] if row['name']=='bijux-std')
+            accepted=source / owned.native_workflows.ACCEPTED_SIGNER
+            candidate=source / owned.native_workflows.SIGNER
+            candidate.write_bytes(b'future signer source')
+            script="""import json,sys
+from pathlib import Path
+from tests.github_workflows.policy_fixtures import MODULE
+source=Path(sys.argv[1]); manifest=json.loads((source/'.github/standards/repo-config.manifest.json').read_text())
+standard=next(row for row in manifest['repositories'] if row['name']=='bijux-std')
+policy=MODULE.validate_manifest(manifest,['bijux-std'])['bijux-std']
+result=MODULE.native_workflows.prepare(source,standard,policy)
+print(MODULE.parse_workflow(result[MODULE.native_workflows.STANDARD],'standard')['jobs']['origin']['uses'])
+"""
+            result=subprocess.run([sys.executable,'-B','-c',script,str(source)],cwd=ROOT,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertTrue(result.stdout.strip().endswith('@'+standard['native_workflows']['signer_revision']))
+            accepted.write_bytes(b'changed accepted signer')
+            result=subprocess.run([sys.executable,'-B','-c',script,str(source)],cwd=ROOT,capture_output=True,text=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('signer bytes',result.stderr)
 
     def test_native_policy_has_exact_app_bound_six_and_ten_contexts(self):
         for name, count in [('bijux-std', 6), ('bijux-iac', 10)]:
