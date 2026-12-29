@@ -72,6 +72,7 @@ class RegistryTransportTests(unittest.TestCase):
         fixture,digest,graph = self.fixture(True)
         index = evidence.decode((fixture.root / 'index.json').read_bytes())
         index.pop('mediaType')
+        index['manifests'][0]['annotations'] = {'org.opencontainers.image.ref.name': 'subject'}
         index['manifests'].extend(evidence.decode(graph['index_json'].encode())['manifests'])
         (fixture.root / 'index.json').write_bytes(evidence.canonical(index))
         return fixture,digest,graph,index
@@ -88,14 +89,19 @@ class RegistryTransportTests(unittest.TestCase):
         self.assertFalse((fixture.root / 'ingest').exists())
 
     def test_foreign_repeated_or_changed_download_descriptors_are_never_discarded(self):
-        for mutation in ('foreign', 'duplicate', 'size', 'metadata', 'missing-parent'):
+        for mutation in ('foreign', 'duplicate', 'size', 'metadata', 'missing-parent',
+                         'child-annotation', 'root-annotation', 'unknown-child-key', 'unknown-root-key'):
             with self.subTest(mutation=mutation):
                 fixture,digest,_,index = self.download()
                 if mutation == 'foreign':index['manifests'][-1]['digest'] = 'sha256:' + 'f' * 64
                 elif mutation == 'duplicate':index['manifests'][-1] = copy.deepcopy(index['manifests'][0])
                 elif mutation == 'size':index['manifests'][-1]['size'] += 1
                 elif mutation == 'metadata':index['subject'] = {}
-                else:index['manifests'].pop(0)
+                elif mutation == 'missing-parent':index['manifests'].pop(0)
+                elif mutation == 'child-annotation':index['manifests'][-1]['annotations'] = {'unrecognized.example/foreign': 'value'}
+                elif mutation == 'root-annotation':index['manifests'][0]['annotations'] = {'org.opencontainers.image.ref.name': 'other'}
+                elif mutation == 'unknown-child-key':index['manifests'][-1]['unexpected'] = None
+                else:index['manifests'][0]['platform'] = None
                 raw = evidence.canonical(index);(fixture.root / 'index.json').write_bytes(raw)
                 with self.assertRaises(ValueError):registry.complete_download(fixture.root, digest)
                 self.assertEqual((fixture.root / 'index.json').read_bytes(), raw)

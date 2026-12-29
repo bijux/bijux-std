@@ -103,8 +103,16 @@ def complete_download(output, digest):
         oci.descriptor(row, media_types=oci.INDEX_TYPES | oci.MANIFEST_TYPES)
         expected = allowed.get(row['digest'])
         require(expected is not None and row['digest'] not in seen
+                and set(row) <= (set(expected) | ({'annotations'} if row['digest'] == digest else set()))
                 and all(row.get(key) == expected.get(key) for key in ('mediaType', 'digest', 'size', 'platform')),
                 'registry transport index contains a foreign or repeated descriptor')
+        if row['digest'] == digest:
+            require('annotations' not in row or evidence.equal(row['annotations'],
+                    {'org.opencontainers.image.ref.name': 'subject'}),
+                    'registry transport parent has unrecognized annotations')
+        else:
+            require(evidence.equal(row.get('annotations'), expected.get('annotations')),
+                    'registry transport platform annotations differ from the tested parent')
         seen.add(row['digest'])
     require(digest in seen, 'registry transport index omits its independently requested parent')
     wrapper = evidence.canonical({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.index.v1+json',
