@@ -17,8 +17,9 @@ consumer root. Duplicate normalized names, aliases, missing inheritance and
 malformed publication selections refuse. Private packages and custom-only Cargo
 registries do not acquire a public distribution. Missing repository or docs
 metadata remains absent. Container destinations are never inferred.
-Python registry links are limited to the selected existing catalogue's
-`badge_packages`; with no such explicit selection, no PyPI link is inferred.
+Python registry links follow the selected existing catalogue's `badge_packages`
+or its existing target/docs-package fallback; without an authoritative
+catalogue selection, no PyPI link is inferred.
 
 The returned availability is always `unverified`: a manifest describes a
 package, and does not prove that a registry version, image or public site exists.
@@ -27,7 +28,9 @@ responsibilities.
 
 `bijux_readme.discovery.discover` resolves native Cargo or Python workspace
 membership, including native exclusions and an explicitly selected existing
-Python catalogue. A README declaration never stores package names. Missing,
+Python catalogue. Cargo membership also includes bounded in-workspace path
+dependencies, including inherited workspace dependencies. Excluded manifests
+are not read. A README declaration never stores package names. Missing,
 recursive, escaping and aliased member selections refuse.
 
 `bijux_readme.presentation.plan` returns proposed README bytes and a digest-bound
