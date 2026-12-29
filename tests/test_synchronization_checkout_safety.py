@@ -292,6 +292,74 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         )
         self.assertEqual((before, index), (self.tree(target), self.index_state(target)))
 
+    def test_lf_auto_refuses_attribute_change_before_staging_without_filter(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        relative = ".github/generated.yml"
+        reviewed = {relative: (b"reviewed bytes\n", False)}
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        safety.admit_reviewed_bytes(target, reviewed)
+        sentinel = self.root / "filter-invoked"
+        self.git(target, "config", "filter.proof.clean", f"touch '{sentinel}'")
+        (target / ".git/info/attributes").write_text(relative + " filter=proof\n")
+        (target / relative).write_bytes(reviewed[relative][0])
+        index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "transforming Git attribute"):
+            safety.commit_paths(target, {relative}, "chore(github): adopt reviewed governance", reviewed=reviewed)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
+        self.assertEqual((target / relative).read_bytes(), reviewed[relative][0])
+
+    def test_lf_auto_refuses_hidden_edit_after_preflight_before_staging(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        relative = ".github/generated.yml"
+        reviewed = {relative: (b"reviewed bytes\n", False)}
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        safety.admit_checkout(target, "bijux-atlas", branch="main")
+        safety.admit_reviewed_bytes(target, reviewed)
+        (target / relative).write_bytes(reviewed[relative][0])
+        readme = target / "README.md"
+        readme.write_bytes(readme.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.git(target, "diff", "--name-only"), "")
+        index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "raw tracked bytes"):
+            safety.commit_paths(target, {relative}, "chore(github): adopt reviewed governance", reviewed=reviewed)
+        self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
+        self.assertEqual((target / relative).read_bytes(), reviewed[relative][0])
+
+    def test_attribute_change_after_fleet_preflight_refuses_before_writer(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        admit = safety.admit_checkout
+        calls = 0
+        sentinel = self.root / "filter-invoked"
+        self.git(target, "config", "filter.proof.clean", f"touch '{sentinel}'")
+        before, index = self.tree(target), self.index_state(target)
+
+        def change_after_preflight(root, repository, *, branch=None):
+            nonlocal calls
+            if repository == "bijux-atlas":
+                calls += 1
+                if calls == 2:
+                    (target / ".git/info/attributes").write_text(".github/CODEOWNERS filter=proof\n")
+            return admit(root, repository, branch=branch)
+
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(sys, "argv", [str(SCRIPT), "--repo", "bijux-atlas"]), \
+             mock.patch.object(safety, "admit_checkout", side_effect=change_after_preflight):
+            with self.assertRaisesRegex(ValueError, "transforming Git attribute"):
+                self.sync["main"]()
+        self.assertGreaterEqual(calls, 2)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual((before, index), (self.tree(target), self.index_state(target)))
+
     def test_lf_auto_refuses_generated_crlf_before_any_target_write(self):
         target = self.targets["bijux-atlas"]
         (target / ".gitattributes").write_text("* text=auto eol=lf\n")
