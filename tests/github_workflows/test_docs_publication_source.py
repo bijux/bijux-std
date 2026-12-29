@@ -40,3 +40,25 @@ class DocumentationPublicationSourceTests(unittest.TestCase):
                 self.assertEqual(MODULE.project_publication_entrypoints(
                     'deploy-docs', projected, repo['workflow_execution_policy']), projected)
         self.assertEqual(source, original)
+
+    def test_main_only_policy_admits_only_the_exact_ui_wrapper(self):
+        source = MODULE.parse_workflow(
+            (ROOT / 'shared/bijux-gh/workflows/deploy-docs.yml').read_bytes(), 'deploy-docs'
+        )
+        policy = {'schema': 1, 'publication_entrypoints': {
+            'deploy-docs': {'mode': 'manual-only', 'refs': 'main-only'}
+        }}
+        projected = MODULE.project_publication_entrypoints('deploy-docs', source, policy)
+        self.assertEqual(projected['jobs'], source['jobs'])
+        for key, value in [
+            ('needs', 'unrelated'),
+            ('if', '${{ always() }}'),
+            ('uses', 'bijux/bijux-ui/.github/workflows/deploy-documentation.yml@main'),
+            ('permissions', {'contents': 'write'}),
+            ('with', {'accepted_commit': 'main'}),
+        ]:
+            with self.subTest(key=key):
+                changed = copy.deepcopy(source)
+                changed['jobs']['publish'][key] = value
+                with self.assertRaisesRegex(ValueError, 'admitted UI publication wrapper'):
+                    MODULE.project_publication_entrypoints('deploy-docs', changed, policy)

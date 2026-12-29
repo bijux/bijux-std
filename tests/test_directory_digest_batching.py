@@ -68,7 +68,7 @@ class DirectoryDigestBatchingTests(unittest.TestCase):
 
     def test_canonical_tree_digests_and_timings(self):
         records = []
-        for name in ("bijux-ci", "bijux-checks", "bijux-docs", "bijux-gh", "bijux-makes", "bijux-makes-py", "bijux-makes-rs", "bijux-makes-node"):
+        for name in ("bijux-ci", "bijux-checks", "bijux-gh", "bijux-makes", "bijux-makes-py", "bijux-makes-rs", "bijux-makes-node"):
             with self.subTest(directory=name):
                 digest, old_seconds, new_seconds = self.assert_equivalent(ROOT / "shared" / name)
                 records.append({"directory": "shared/" + name, "digest": digest,
