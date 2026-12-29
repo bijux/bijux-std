@@ -74,3 +74,29 @@ class ReleaseCommandTests(unittest.TestCase):
                 self.assertEqual(child['GH_TOKEN'],'explicit-read-write-job-token')
                 self.assertNotIn('GITHUB_TOKEN',child)
                 self.assertEqual(child['GH_HOST'],'github.com')
+
+    def test_native_candidate_context_supplies_only_omitted_empty_promotion_fields(self):
+        observed={'operation':'candidate','accepted_commit':'a'*40,'release_tag':'v0.1.0'}
+        env={'GITHUB_REPOSITORY':'bijux/bijux-std','GITHUB_REPOSITORY_ID':'1212849789',
+            'GITHUB_REPOSITORY_OWNER_ID':'222414480','GITHUB_EVENT_NAME':'workflow_dispatch',
+            'GITHUB_REF':'refs/heads/main','GITHUB_SHA':'a'*40,'FOUNDATION_INPUTS_JSON':json.dumps(observed)}
+        full={**{name:'' for name in contracts.PROMOTION_FIELDS},**observed}
+        self.assertEqual(controller.request(env),contracts.inputs(full,'bijux/bijux-std'))
+        with self.assertRaises(ValueError):contracts.inputs(observed,'bijux/bijux-std')
+        for change in ({'operation':'promote'},{'candidate_run':'1'},{'candidate_run':None},
+                       {'candidate_run':False},{'extra':''},{'accepted_commit':''},{'release_tag':''}):
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                controller.request({**env,'FOUNDATION_INPUTS_JSON':json.dumps({**observed,**change})})
+
+    def test_source_comparison_exports_real_canonical_git_without_mutating_checkout(self):
+        import tempfile
+        from consumer import source
+        owner=ROOT/'artifacts/foundation-images/source-comparison-controls';owner.mkdir(parents=True,exist_ok=True)
+        revision=controller.git(ROOT,'rev-parse','HEAD').decode().strip()
+        before=controller.git(ROOT,'config','--null','--get-all','remote.origin.url')
+        with tempfile.TemporaryDirectory(dir=owner) as directory:
+            exported=release.comparison_source(ROOT,revision,Path(directory))
+            source.verify_identity(exported,revision)
+            self.assertEqual(source.git(exported,'config','--null','--get-all','remote.origin.url'),
+                             (source.SOURCE_URL+'\0').encode())
+            self.assertEqual(controller.git(ROOT,'config','--null','--get-all','remote.origin.url'),before)

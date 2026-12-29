@@ -198,6 +198,26 @@ def execute(command,root,shared,environment):
     finally:session.close()
 
 
+def comparison_source(root,revision,output):
+    """Reuse the committed source exporter without changing checkout metadata or fetching runtime."""
+    contracts.revision(revision)
+    path=root/'images/standards/context.py'
+    record=controller.git(root,'ls-tree',revision,'--','images/standards/context.py').split()
+    require(len(record)>=3 and record[0]==b'100644' and record[1]==b'blob',
+            'source comparison requires its ordinary committed exporter')
+    body=controller.git(root,'cat-file','blob',record[2].decode())
+    require(0<len(body)<=contracts.MAX_EVIDENCE_BYTES,'source comparison exporter exceeds its finite source bound')
+    specification=importlib.util.spec_from_file_location('bijux_image_source_comparison',path)
+    module=importlib.util.module_from_spec(specification)
+    exec(compile(body,str(path),'exec'),module.__dict__)
+    selected,objects,_=module.source_files(root,revision)
+    target=output/'source-comparison'
+    require(not target.exists() and not target.is_symlink() and target==target.resolve(),
+            'source comparison requires a fresh physical destination')
+    module.export_source(root,revision,target,selected,objects)
+    return target
+
+
 def source_observer(root,shared,request,output):
     """Run the independently accepted source with no image or credential authority."""
     owned=contracts.profile(request['repository']);counter=0
@@ -215,11 +235,12 @@ def source_observer(root,shared,request,output):
         return evidence.decode(raw),status
     version,_=run(owned['source_version'],0)
     qualification.source_identity(version,request['repository'],request['version'])
+    embedded=comparison_source(root,request['source_revision'],output) if owned['profile']=='standards' else None
     def observe(command,fixture):
         if owned['profile']=='standards':
             program=('from pathlib import Path\nimport sys\nsys.path.insert(0,'+repr(str(shared/'bijux-checks'))+
                 ')\nfrom consumer import cli\nraise SystemExit(cli.main('+repr(['--root',str(fixture),command])+
-                ',embedded_source=Path('+repr(str(root))+')))\n')
+                ',embedded_source=Path('+repr(str(embedded))+')))\n')
             return run([sys.executable,'-I','-B','-c',program],1 if command=='check' else 0)
         argv=[*owned['source_version'][:-1],command,'--profile',str(fixture/'profile.json')]
         if command=='compare':

@@ -185,3 +185,13 @@ signatures. A new process, changed native attempt, expired copy window or uncert
 reader completion cannot inherit authority from a serialized result. The initial
 reader waits boundedly for the exact controller claim artifact and successful
 issuer, avoiding a race with the target job that the controller just dispatched.
+
+
+The guard verifies the independently installed controller source and its exact Std
+pin before running that source's fixed verifier-only installer. It does not assume
+the hosted runner's ambient GitHub CLI is the approved version. The installer uses
+its existing source-owned archive/executable lock, receives no token or private
+inputs, and returns a no-writer result bound to one physical executable hash. Only
+then does the guard qualify the parser and start the maintained claim reader.
+Missing accepted installer capability remains unavailable; no ambient fallback or
+duplicate verifier lock is introduced.

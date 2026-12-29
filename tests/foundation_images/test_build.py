@@ -245,3 +245,19 @@ class BuildTests(unittest.TestCase):
             MODULE.run_bounded([sys.executable, '-I', '-c', 'print("x"*1000)'], cwd=self.root, env=env, timeout=5)
         with self.assertRaises((ValueError, subprocess.TimeoutExpired)):
             MODULE.run_bounded([sys.executable, '-I', '-c', 'import time;time.sleep(5)'], cwd=self.root, env=env, timeout=0.02)
+
+    def test_native_exact_https_origin_accepts_checkout_suffix_forms_only(self):
+        for repository in ('bijux/bijux-std','bijux/bijux-iac'):
+            request=self.request_for(repository)
+            for suffix in ('','.git'):
+                with self.subTest(repository=repository,suffix=suffix):
+                    self.git('remote','set-url','origin','https://github.com/'+repository+suffix)
+                    self.assertEqual(MODULE.admit_source(self.root,request)['commit'],self.revision)
+        for origin in ('https://github.com/other/bijux-std','https://github.com/bijux/bijux-std/',
+                       'https://github.com/bijux/bijux-std.git.git','http://github.com/bijux/bijux-std',
+                       'https://user@github.com/bijux/bijux-std','https://github.com:443/bijux/bijux-std'):
+            self.git('remote','set-url','origin',origin)
+            with self.subTest(origin=origin),self.assertRaises(ValueError):MODULE.admit_source(self.root,self.request)
+        self.git('remote','set-url','origin','https://github.com/bijux/bijux-std')
+        self.git('config','--add','remote.origin.url','https://github.com/bijux/bijux-std.git')
+        with self.assertRaises(ValueError):MODULE.admit_source(self.root,self.request)
