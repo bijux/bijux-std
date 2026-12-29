@@ -51,7 +51,7 @@
     "origin": {
       "name": "${{ (github.event.pull_request.user.login == 'dependabot[bot]' || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.ref == 'automation/dependency-lock-refresh')) && 'unverified dependency / ' || '' }}policy / origin",
       "needs": "pr-approval",
-      "uses": "bijux/bijux-std/.github/workflows/producer-signing.yml@1075748ef90252779b858f3a846c0f43b774a348",
+      "uses": "bijux/bijux-std/.github/workflows/producer-signing.yml@63cfc89be330b248d579d80d48950bde798c871c",
       "permissions": {
         "contents": "read",
         "actions": "read",
