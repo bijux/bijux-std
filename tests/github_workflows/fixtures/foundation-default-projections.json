@@ -351,5 +351,13 @@
     "bijux-proteomics": {
       ".github/workflows/release-github.yml": "0fb20087002a3f8550489222ba271c09d0b3a63054db05948ba624186a5df5ea"
     }
+  },
+  "current_head_consumer_reviews": {
+    "bijux-core": {
+      ".github/workflows/pr-approval-policy.yml": "32bdd36dfad844226e1d993c7a3a69390ff3d534df4586996c156a72e972fcf7"
+    },
+    "bijux-gnss": {
+      ".github/workflows/pr-approval-policy.yml": "32bdd36dfad844226e1d993c7a3a69390ff3d534df4586996c156a72e972fcf7"
+    }
   }
 }
