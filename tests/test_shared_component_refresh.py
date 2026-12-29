@@ -169,6 +169,12 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.git(self.consumer, 'commit', '-qm', 'test(std): retain invalid ui pin')
         result = self.assert_refusal_preserves_inputs()
         self.assertIn('full lowercase SHA', result.stderr)
+        pin.unlink()
+        target = self.base / 'ui-pin'
+        target.write_text('a' * 40 + '\n')
+        pin.symlink_to(target)
+        result = self.assert_refusal_preserves_inputs()
+        self.assertIn('tracked pin', result.stderr)
 
     def test_assume_unchanged_selected_component_is_refused(self):
         self.assert_hidden_index_input_preserved("--assume-unchanged", ".bijux/shared/bijux-gh/contract.txt")
