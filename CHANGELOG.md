@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#456](https://github.com/bijux/bijux-std/pull/456) — current-head consumer review projection
+
+- Select the accepted read-only current-head evaluator for Core and GNSS at their existing approval path.
+- Preserve other consumer projections; actual downstream execution and historical missing checks remain unverified.
+
 ### [#455](https://github.com/bijux/bijux-std/pull/455) — standards-owned native CI
 
 - Run standards and policy checks without the UI browser and renderer job matrix.

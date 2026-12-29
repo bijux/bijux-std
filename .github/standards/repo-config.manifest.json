@@ -2370,7 +2370,8 @@
         },
         "dependency_pull_requests": "notification-only",
         "dependency_merge": "owner-consolidation",
-        "main_verification": "accepted-pull-request"
+        "main_verification": "accepted-pull-request",
+        "review_decision": "current-head"
       }
     },
     {
@@ -5630,7 +5631,8 @@
         },
         "dependency_pull_requests": "notification-only",
         "dependency_merge": "owner-consolidation",
-        "main_verification": "accepted-pull-request"
+        "main_verification": "accepted-pull-request",
+        "review_decision": "current-head"
       }
     },
     {
