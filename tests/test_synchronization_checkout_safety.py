@@ -338,7 +338,10 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         path = target / "README.md"
         safety = self.sync["WORKFLOW_EXECUTION"].synchronization
         original_open = os.open
+        original_fstat = os.fstat
+        original_info = path.lstat()
         index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+        reused_identity = False
 
         def replace_before_open(name, flags, *args, **kwargs):
             if Path(name) == path:
@@ -347,9 +350,21 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
                 os.mkfifo(path)
             return original_open(name, flags, *args, **kwargs)
 
-        with mock.patch.object(safety.os, "open", side_effect=replace_before_open):
+        def reuse_removed_file_identity(descriptor):
+            nonlocal reused_identity
+            observed = original_fstat(descriptor)
+            if stat.S_ISFIFO(observed.st_mode):
+                values = list(observed)
+                values[1:3] = [original_info.st_ino, original_info.st_dev]
+                observed = os.stat_result(values)
+                reused_identity = True
+            return observed
+
+        with mock.patch.object(safety.os, "open", side_effect=replace_before_open), \
+             mock.patch.object(safety.os, "fstat", side_effect=reuse_removed_file_identity):
             with self.assertRaisesRegex(ValueError, "raw tracked bytes changed"):
                 safety.admit_raw_tracked_bytes(target)
+        self.assertTrue(reused_identity)
         self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
 
     def test_attribute_change_after_fleet_preflight_refuses_before_writer(self):
