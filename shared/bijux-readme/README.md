@@ -1,0 +1,24 @@
+# Repository presentation metadata
+
+`metadata.py` reads package presentation facts from native manifests without
+contacting a registry or modifying the consumer. Rust callers supply their
+existing Cargo package catalogue and workspace manifest; Python callers supply
+the manifests selected by their existing workspace or package catalogue. This
+module does not maintain a second editable package inventory.
+
+- `rust(root, manifests, workspace='Cargo.toml')` resolves supported inherited
+  repository and documentation fields from the native Cargo workspace.
+- `python(root, manifests)` reads native Python project names and URL fields.
+- `documentation(repository, site)` represents a documentation-only consumer
+  without inventing package or container destinations.
+
+Selected manifests must be distinct bounded ordinary files within the physical
+consumer root. Duplicate normalized names, aliases, missing inheritance and
+malformed publication selections refuse. Private packages and custom-only Cargo
+registries do not acquire a public distribution. Missing repository or docs
+metadata remains absent. Container destinations are never inferred.
+
+The returned availability is always `unverified`: a manifest describes a
+package, and does not prove that a registry version, image or public site exists.
+Rendering, availability observation and changing an authored README are separate
+responsibilities.
