@@ -12,7 +12,7 @@ class NativeComponentTests(ConsumerFixture):
     def setUp(self):
         super().setUp()
         self.directories = tuple('bijux-' + name for name in
-                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'docs', 'gitlab', 'readme'))
+                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'gitlab', 'readme'))
         for name in self.directories:
             path = self.source / 'shared' / name
             if name in ('bijux-makes', 'bijux-makes-rs', 'bijux-ci', 'bijux-gh', 'bijux-readme'):

@@ -204,8 +204,9 @@ class SyncGithubStandardsTests(unittest.TestCase):
             self.assertEqual(actual, MODULE.WORKFLOW_EXECUTION.project_publication_entrypoints(
                 "deploy-docs", source, repo["workflow_execution_policy"]
             ))
-            self.assertEqual(actual["jobs"]["build"]["steps"][0]["name"], "Validate publication event and ref")
-            self.assertIn("github.ref == 'refs/heads/main'", actual["jobs"]["deploy"]["if"])
+            self.assertEqual(actual["jobs"]["publish"]["needs"], "publication_admission")
+            self.assertIn("needs.publication_admission.result == 'success'", actual["jobs"]["publish"]["if"])
+            self.assertIn("github.ref == 'refs/heads/main'", actual["jobs"]["publish"]["if"])
             self.assertEqual((destination / ".bijux/shared/bijux-gh/workflows/deploy-docs.yml").read_bytes(),
                              (MODULE.STD_REPO / "shared/bijux-gh/workflows/deploy-docs.yml").read_bytes())
 
@@ -226,7 +227,7 @@ class SyncGithubStandardsTests(unittest.TestCase):
                     predicate = next(line for line in original.splitlines() if line.startswith("    if: "))
                     changed = original.replace(predicate, "    if: false", 1)
                 else:
-                    changed = original.replace("name: Validate publication event and ref", "name: Unreviewed guard", 1)
+                    changed = original.replace("name: Authorize authenticated exact-commit publication", "name: Unreviewed guard", 1)
                 self.assertNotEqual(original, changed)
                 source.write_text(changed)
                 destination = Path(workspace) / "publication-fixture"

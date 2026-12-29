@@ -21,6 +21,8 @@ class CandidateEnvironmentTests(unittest.TestCase):
             actual=environment.candidate_environment(Path(directory),original)
             self.assertEqual(actual['GITHUB_RUN_ID'],'123')
             self.assertEqual(actual['PATH'],'/usr/bin')
+            self.assertEqual(actual['EXPECTED_FRONTEND'],'false')
+            self.assertNotIn('PLAYWRIGHT_BROWSERS_PATH',actual)
             self.assertEqual(actual['BIJUX_STD_REPO'],str(Path(directory).resolve()))
             self.assertEqual(actual['HOME'],str(Path(directory)/'artifacts/ci/home'))
             self.assertTrue(set(secrets).isdisjoint(actual))

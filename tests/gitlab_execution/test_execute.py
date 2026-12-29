@@ -35,9 +35,6 @@ def contract_fixture(root):
     shutil.copytree(ROOT / 'shared/bijux-ci', root / 'shared/bijux-ci')
     shutil.copyfile(ROOT / 'shared/bijux-gitlab/contracts.py', runner)
     shutil.copyfile(ROOT / 'shared/bijux-gitlab/contract-partition-layout.json', runner.with_name('contract-partition-layout.json'))
-    diagrams = root / 'shared/bijux-docs/tooling/diagrams/Makefile'
-    diagrams.parent.mkdir(parents=True)
-    diagrams.write_text('.PHONY: diagrams-install\ndiagrams-install:\n\t@:\n')
     (root / 'Makefile').write_text('include ' + str(ROOT / 'makes/contracts.mk') + '\n')
     subprocess.run(['git', 'init', '--quiet', str(root)], check=True)
     subprocess.run(['git', '-C', str(root), 'remote', 'add', 'origin', 'https://gitlab.com/bijux-oss/bijux-std.git'], check=True)
@@ -130,32 +127,6 @@ class ExecutionHarnessTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'version differs'):
                     execute['image_node'](root, environment, {'commands':[]}, runtime)
 
-    def test_navigation_qualifies_evidence_without_bootstrapping_node(self):
-        from types import SimpleNamespace
-        from unittest.mock import patch, Mock
-        execute = module()
-        namespace = execute['execute_job'].__globals__
-        identity = {'job_id': '456', 'commit_sha': 'a' * 40}
-        admission = {'selected_jobs': {'fixture': {'job_id': '123'}}}
-        bootstrap = Mock(side_effect=AssertionError('navigation must not download Node'))
-        collector = Mock(return_value=admission)
-        commands = Mock(return_value=[['python3', '-B', 'qualify.py']])
-        executed = []
-        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
-            root = Path(directory)
-            with patch.object(execute['PIPELINE'], 'job_contracts', return_value={
-                    'std / navigation': {'operation': 'navigation', 'args': []}}), \
-                    patch.dict(namespace, {'validate_context': lambda *args: identity,
-                        'bootstrap_node': bootstrap,
-                        'source_module': lambda *args: SimpleNamespace(collect=collector),
-                        'result_flags': lambda *args: {}, 'operation_commands': commands,
-                        'run_command': lambda argv, *args, **kwargs: executed.append(argv)}):
-                receipt = execute['execute_job'](root, 'std / navigation')
-        bootstrap.assert_not_called()
-        collector.assert_called_once_with(root, exclude_operations={'navigation', 'report'})
-        self.assertEqual(executed[-1], ['python3', '-B', 'qualify.py'])
-        self.assertEqual(receipt['status'], 'passed')
-        self.assertEqual(receipt['admitted_jobs'], {'fixture': '123'})
 
     def test_contracts_use_owned_standalone_python_and_hashlocked_catalogue_environment(self):
         from unittest.mock import patch
@@ -166,17 +137,21 @@ class ExecutionHarnessTests(unittest.TestCase):
             root=Path(directory)
             standalone=root/'artifacts/standalone/bin/python';standalone.parent.mkdir(parents=True)
             standalone.write_bytes(b'owned standalone interpreter fixture')
-            lock=root/'tests/bijux-docs/catalogue/requirements.lock.txt';lock.parent.mkdir(parents=True)
+            lock=root/'shared/bijux-ci/bijux_ci/contracts/requirements.lock';lock.parent.mkdir(parents=True)
             lock.write_bytes(b'owned hash-locked dependency fixture\n')
             selected=root/'artifacts/gitlab/contracts/python/bin/python'
             receipt={'commands':[],'runtimes':{'python':{'version':'3.11.2'},
                 'standalone_python':{'prefix':str(standalone.parents[1])}}}
             environment={'PATH':'/existing/node/bin:/usr/bin'}
             def run(argv,working,child,record,*,capture=False):
-                if argv[:2]==['make','ui-test-install-catalogue']:
-                    self.assertIn('UI_CATALOGUE_BASE_PYTHON='+str(standalone),argv)
-                    self.assertIn('UI_CATALOGUE_PYTHON_DIR='+str(selected.parents[1]),argv)
+                if argv == ['uv','--version']:
+                    return 'uv 0.11.17\n'
+                if argv[:4] == [str(standalone),'-B','-m','venv']:
                     selected.parent.mkdir(parents=True);selected.symlink_to(standalone)
+                    return None
+                if argv[:3] == ['uv','pip','sync']:
+                    self.assertIn('--require-hashes',argv)
+                    self.assertEqual(argv[-1],str(lock))
                     return None
                 self.assertEqual(argv[0],str(selected))
                 return json.dumps({'version':[3,14,4],'implementation':'cpython','executable':str(selected),
@@ -204,8 +179,10 @@ class ExecutionHarnessTests(unittest.TestCase):
                 standalone.parent.mkdir(parents=True);standalone.write_bytes(b'owned interpreter fixture')
                 selected=root/'artifacts/gitlab/contracts/python/bin/python'
                 def run(argv,*args,**kwargs):
-                    if argv[0]=='make':
+                    if argv == ['uv','--version']:return 'uv 0.11.17\n'
+                    if argv[:4] == [str(standalone),'-B','-m','venv']:
                         selected.parent.mkdir(parents=True);selected.symlink_to(standalone);return
+                    if argv[:3] == ['uv','pip','sync']:return
                     return json.dumps({'version':[3,14,4],'implementation':'cpython','executable':str(selected),
                         'prefix':str(selected.parents[1]),'base_prefix':str(standalone.parents[1]),'data_filter':True,
                         'yaml_version':'6.0.3','yaml_file':str(selected.parents[1]/'lib/python3.14/site-packages/yaml/__init__.py'),**change})
@@ -251,7 +228,7 @@ class ExecutionHarnessTests(unittest.TestCase):
             self.assertTrue(any(name.endswith('.pyc') for name in installed), 'Exercise pip explicit compilation rather than disabling it')
             self.assertFalse(any('..' in Path(name).parts for name in installed),installed)
 
-    def test_contract_test_child_runs_legacy_receipt_fixtures_without_inherited_ci_identity(self):
+    def test_contract_test_child_runs_standards_cases_without_inherited_ci_identity(self):
         from unittest.mock import patch
         execute = module()
         namespace = execute['execute_job'].__globals__
@@ -263,10 +240,10 @@ class ExecutionHarnessTests(unittest.TestCase):
                         'project_path':'bijux-oss/bijux-std','commit_sha':'a'*40,'pipeline_id':'123','job_id':'456'}
             native = {'GITLAB_CI':'true','CI_SERVER_URL':'https://gitlab.com','CI_PROJECT_ID':'88948041',
                       'CI_PROJECT_PATH':'bijux-oss/bijux-std','CI_PIPELINE_ID':'123','CI_JOB_ID':'456',
-                      'CI_COMMIT_SHA':'a'*40,'PYTHONPATH':str(ROOT),'PATH':os.environ.get('PATH','')}
+                      'CI_COMMIT_SHA':'a'*40,'PYTHONPATH':str(ROOT)+os.pathsep+str(ROOT/'shared/bijux-ci'),'PATH':os.environ.get('PATH','')}
             representative = [sys.executable,'-B','-m','unittest',
-                'tests.test_docs_publication_execution.PublicationExecutionTests.test_exact_parser_fixture_qualifies_only_verification_scope',
-                'tests.test_docs_renderer_controls.RendererControlReceiptTests.test_real_native_events_and_complete_controlled_accounting_pass']
+                'tests.ci_context.test_identity.ProviderIdentityTests.test_gitlab_retains_actual_job_and_pipeline_as_distinct_identities',
+                'tests.ci_execution.test_contract_bootstrap.ContractBootstrapTests.test_existing_environment_is_preserved']
             with patch.dict(os.environ,native,clear=True), \
                     patch.object(execute['PIPELINE'],'job_contracts',return_value={'std / contracts':{'operation':'contracts','args':[]}}), \
                     patch.dict(namespace,{'validate_context':lambda *args:identity,'bootstrap_node':lambda *args:None,
@@ -289,18 +266,18 @@ class ExecutionHarnessTests(unittest.TestCase):
         self.assertEqual(original['CI_JOB_ID'],'456')
         self.assertEqual(original['BIJUX_GITLAB_READ_TOKEN'],'fixture-read-token')
 
-    def test_frontend_and_other_native_operations_keep_real_provider_environment(self):
+    def test_non_contract_native_operations_keep_real_provider_environment(self):
         execute = module()
         self.assertTrue('operation_environment' in execute,'Contract tests need an explicit child environment boundary')
         original = {'GITLAB_CI':'true','CI_JOB_ID':'456','CI_PIPELINE_ID':'123','BIJUX_GITLAB_READ_TOKEN':'fixture-read-token'}
-        for operation in ('fixtures','browser','renderer','catalogue','navigation','report','plan','standard','policy'):
+        for operation in ('report','plan','standard','policy'):
             with self.subTest(operation=operation):
                 self.assertIs(execute['operation_environment'](operation,original),original)
 
     def test_every_physical_job_has_a_native_argv_plan(self):
         execute = module()
         jobs = execute['PIPELINE'].job_contracts(ROOT)
-        self.assertEqual(len(jobs), 84)
+        self.assertEqual(len(jobs), 10)
         for name, contract in jobs.items():
             with self.subTest(job=name):
                 commands = execute['operation_commands'](ROOT, contract,
@@ -314,14 +291,6 @@ class ExecutionHarnessTests(unittest.TestCase):
                     self.assertFalse(any(part in {'--accepted-proof', '--selection-only', '--consumer-platform', '--package-container'}
                                          for part in command))
 
-    def test_diagram_qualification_builds_and_checks_the_same_candidate(self):
-        execute = module()
-        job = execute['PIPELINE'].job_contracts(ROOT)['std / diagram dependency qualification']
-        commands = execute['operation_commands'](ROOT, job, job_id='456')
-        self.assertEqual(commands[0], ['make', 'ui-test-install'])
-        self.assertEqual(commands[1][-2:], ['diagrams-install', 'diagrams-build'])
-        self.assertIn('artifacts/website-security/dependencies/renderer/mermaid-11.17.2.min.js', commands[2])
-        self.assertIn('artifacts/website-security/dependencies/browser-corpus.json', commands[2])
 
     def test_contract_partitions_dispatch_complete_checks_and_owned_unit_receipts(self):
         execute = module()
@@ -335,22 +304,7 @@ class ExecutionHarnessTests(unittest.TestCase):
             with self.subTest(args=args, job=job), self.assertRaises(ValueError):
                 execute['operation_commands'](ROOT, {'operation': 'contracts', 'args': args}, job_id=job)
 
-    def test_fixture_producer_preserves_real_native_packaging_without_docker(self):
-        commands = module()['operation_commands'](ROOT, {'operation':'fixtures','args':[]})
-        flattened = json.dumps(commands)
-        self.assertIn('renderer_fingerprints.py', flattened)
-        self.assertIn('contrast-generated', flattened)
-        self.assertIn(['python3','-B','tests/bijux-docs/execution/browser_gate.py','prepare'], commands)
-        self.assertNotIn('--package-container', flattened)
-        self.assertNotIn('docker', flattened)
 
-    def test_catalogue_uses_owned_interpreter_and_locked_make_targets(self):
-        commands = module()['operation_commands'](ROOT, {'operation':'catalogue','args':['tracked-entrypoint']},
-            catalogue_python=ROOT / 'artifacts/catalogue-cpython/bin/python', job_id='456')
-        self.assertIn('ui-test-install-catalogue', json.dumps(commands))
-        self.assertIn('ui-test-install-catalogue-default', json.dumps(commands))
-        self.assertIn('UI_CATALOGUE_GROUP=tracked-entrypoint', json.dumps(commands))
-        self.assertIn('UI_CATALOGUE_BASE_PYTHON=' + str(ROOT / 'artifacts/catalogue-cpython/bin/python'), json.dumps(commands))
 
     def test_unknown_operation_is_blocked(self):
         for operation in ('release', 'observe', 'retained-proof', 'unknown'):
@@ -390,8 +344,8 @@ class ExecutionHarnessTests(unittest.TestCase):
         flags = execute['result_flags'](ROOT, {'status':'passed','selected_jobs':selected}, {'navigation','report'})
         self.assertEqual(flags['PLAN_RESULT'], 'success')
         self.assertEqual(flags['CHECK_RESULT'], 'success')
-        self.assertEqual(flags['FAULT_BROWSER_RESULT'], 'success')
-        self.assertEqual(flags['EXPECTED_FRONTEND'], 'true')
+        self.assertNotIn('FAULT_BROWSER_RESULT', flags)
+        self.assertEqual(flags['EXPECTED_FRONTEND'], 'false')
         for mutate in (lambda rows: rows.pop('std / standard'),
                        lambda rows: rows['std / standard']['raw_job'].update(status='failed'),
                        lambda rows: rows['std / standard']['raw_job'].update(allow_failure=True)):
@@ -576,7 +530,7 @@ class ExecutionHarnessTests(unittest.TestCase):
                     patch.dict(os.environ,{'CI_PIPELINE_SOURCE':'push','CI_COMMIT_REF_NAME':'feature',
                         'CI_COMMIT_REF_PROTECTED':'false'}), \
                     contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError,'native proof'):
-                execute['execute_job'](root,'std / navigation')
+                execute['execute_job'](root,'std / report')
             receipt=json.loads((root/'artifacts/gitlab/jobs/456/runtime.json').read_text())
             self.assertEqual(receipt['status'],'failed')
             self.assertEqual(len(receipt['commands']),1)

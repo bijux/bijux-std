@@ -95,7 +95,7 @@
         {
           "name": "Select fresh complete independently owned workload",
           "id": "decision",
-          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B - <<'PY_PLAN'\nimport json,os\nfrom pathlib import Path\nfrom bijux_ci.contracts.discovery import source_head\nfrom bijux_ci.reporting.family import native_owners\nrecord={'schema_version':1,'source_head':source_head(Path.cwd()),'selection':'standards-current-execution',\n        'owners':sorted(native_owners(Path.cwd(),include_github_policy=True,standards_only=True)),'retained_proof':'unavailable'}\noutput=Path('artifacts/ci/input-plan.json');output.parent.mkdir(parents=True,exist_ok=True)\noutput.write_text(json.dumps(record,indent=2)+'\\n')\nwith open(os.environ['GITHUB_OUTPUT'],'a') as stream:stream.write('frontend=false\\n')\nPY_PLAN\n"
+          "run": "set -euo pipefail\nPYTHONPATH=shared/bijux-ci python3 -B - <<'PY_PLAN'\nimport json,os\nfrom pathlib import Path\nfrom bijux_ci.contracts.discovery import source_head\nfrom bijux_ci.reporting.family import native_owners\nrecord={'schema_version':1,'source_head':source_head(Path.cwd()),'selection':'standards-current-execution',\n        'owners':sorted(native_owners(Path.cwd(),include_github_policy=True)),'retained_proof':'unavailable'}\noutput=Path('artifacts/ci/input-plan.json');output.parent.mkdir(parents=True,exist_ok=True)\noutput.write_text(json.dumps(record,indent=2)+'\\n')\nwith open(os.environ['GITHUB_OUTPUT'],'a') as stream:stream.write('frontend=false\\n')\nPY_PLAN\n"
         },
         {
           "name": "Retain exact current-attempt native-input-plan",
@@ -334,6 +334,14 @@
           "run": "PYTHONPATH=shared/bijux-ci python3 -B -m bijux_ci.execution.bootstrap_contracts"
         },
         {
+          "name": "Require standards checks",
+          "env": {
+            "CHECK_RESULT": "${{ needs.checks.result }}",
+            "RUNTIME_CACHE_HIT": "${{ steps.runtime-supply-restore.outputs.cache-hit }}"
+          },
+          "run": "set -euo pipefail\ntest \"$CHECK_RESULT\" = success\n"
+        },
+        {
           "name": "Run standards report",
           "shell": "bash",
           "run": "set -euo pipefail\nif [[ -x \".bijux/shared/bijux-checks/scripts/run-bijux-check-suite.sh\" ]]; then\n  bash .bijux/shared/bijux-checks/scripts/run-bijux-check-suite.sh \\\n    --consumer .bijux/checks.consumer.json \\\n    --artifacts-dir artifacts/checks\nelif [[ -x \"shared/bijux-checks/scripts/run-bijux-check-suite.sh\" ]]; then\n  bash shared/bijux-checks/scripts/run-bijux-check-suite.sh \\\n    --consumer .bijux/checks.consumer.json \\\n    --artifacts-dir artifacts/bijux-checks\nelse\n  echo \"ERROR: unable to locate bijux checks runner script\" >&2\n  exit 1\nfi\n",
@@ -354,7 +362,7 @@
           "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
             "name": "bijux-checks-report-${{ github.sha }}-${{ github.run_attempt }}",
-            "path": "artifacts/checks\nartifacts/bijux-checks\nartifacts/bijux-docs/input-plan\nartifacts/bijux-docs/job-budget\n",
+            "path": "artifacts/checks\nartifacts/bijux-checks\n",
             "if-no-files-found": "error"
           }
         },

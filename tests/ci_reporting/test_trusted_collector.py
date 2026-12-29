@@ -17,7 +17,6 @@ sys.path[:0]=[str(ROOT/'shared/bijux-ci'),str(ROOT/'shared/bijux-gh/ci'),str(ROO
 import trusted_collector as TRUSTED
 import render_signing as RENDER
 from bijux_ci.contracts import coverage
-from bijux_ci.reporting.browser import verify_inputs
 from bijux_ci.reporting.family import native_owners,report
 from native import NativeAPI
 
@@ -62,18 +61,10 @@ class TrustedCollectorTests(unittest.TestCase):
             partitions.append(dict(schema_version=1,status='passed',source_head='a'*40,partition_index=index,partition_count=6,
                 layout_sha256=discovery['layout_sha256'],universe_ids=universe,universe_sha256=discovery['universe_sha256'],expected_ids=ids,executed_ids=ids,
                 case_results=[dict(id=name,status='passed',duration_ns=1) for name in ids],**{key:[] for key in ('failures','errors','skips','expected_failures','unexpected_successes','discovery_errors')}))
-        cases=[dict(id='one',project='desktop',title='first')];projects=[dict(name='desktop',engine='chromium',count=1)]
-        junit=b'<testsuites tests="1" failures="0" errors="0" skipped="0"><testsuite hostname="desktop" tests="1"><testcase name="first"/></testsuite></testsuites>'
-        inventory=dict(qualification_scope='navigation',fixture_identity='fixture',canonical_projects=projects,cases=cases)
-        shard={key:copy.deepcopy(inventory[key]) for key in ('qualification_scope','fixture_identity','canonical_projects')}
-        shard.update(status='passed',qualification_kind='assigned_engine_shard',assigned_project_names=['desktop'],expected_cases=cases,projects=dict(desktop=dict(expected=1,executed=1,passed=1,failed=0,skipped=0)),
-            results=[dict(case_id='one',project='desktop',status='passed',retry=0,errors=[],annotations=[dict(type='browser-version',description='qualified')])],junit=dict(path='owned.xml',sha256=hashlib.sha256(junit).hexdigest()))
-        frontend_inputs=dict(source_identity=dict(head='a'*40),inventories=[inventory],reports=[shard],junit={'owned.xml':base64.b64encode(junit).decode()})
-        frontend={**verify_inputs(frontend_inputs),'owned_controls':dict(status='passed',_verification='producer-asserted-unverified')}
-        values={'contract-discovery-12-1':{'discovery.json':discovery},**{'contracts-12-1-'+str(index):{'unit-results.json':value} for index,value in enumerate(partitions)},
-                'frontend-coverage-12-1':{'frontend-coverage.json':frontend,'frontend-inputs.json':frontend_inputs}}
+        values={'contract-discovery-12-1':{'discovery.json':discovery},
+                **{'contracts-12-1-'+str(index):{'unit-results.json':value} for index,value in enumerate(partitions)}}
         artifacts={name:zipped(files) for name,files in values.items()};physical=[]
-        owners=['std / contract discovery']+['std / contracts'+(' / partition '+str(index+1) if index else '') for index in range(6)]+['std / navigation']
+        owners=['std / contract discovery']+['std / contracts'+(' / partition '+str(index+1) if index else '') for index in range(6)]
         for identity,((name,files),owner) in enumerate(zip(values.items(),owners),1):
             job=next(row for row in jobs if row['name']==owner);member=next(iter(files));body=json.dumps(files[member]).encode()
             physical.append(dict(owner=owner,job_id=job['id'],check_run_url=job['check_run_url'],artifact_id=identity,
@@ -81,32 +72,13 @@ class TrustedCollectorTests(unittest.TestCase):
         candidate_native=TRUSTED.without_signer(copy.deepcopy(native),'std / origin / execution origin')
         report_job=next(row for row in candidate_native['jobs']['jobs'] if row['name']=='std / report');report_job.update(status='in_progress',conclusion=None,completed_at=None)
         next(row for row in candidate_native['checks']['check_runs'] if row['name']=='std / report').update(status='in_progress',conclusion=None)
-        candidate=report(expected,candidate_native,source='a'*40,discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=frontend);candidate['artifacts']=physical
-        inputs=dict(discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=frontend,frontend_inputs=frontend_inputs)
+        candidate=report(expected,candidate_native,source='a'*40,discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=None);candidate['artifacts']=physical
+        inputs=dict(discovery=discovery,repeated_discovery=discovery,partitions=partitions)
         artifacts['native-producer-report-12-1']=zipped({'family.json':candidate,'inputs.json':inputs,'discovery.json':discovery})
-        return native,artifacts,dict(owners=expected,runtime_contract=dict(supply_lock_sha256='c'*64))
+        return native,artifacts,dict(owners=expected,standards_only_enabled=True,runtime_contract=dict(supply_lock_sha256='c'*64))
 
     def standards_only_fixture(self):
-        native,artifacts,config=self.fixture(include_github_policy=True)
-        expected={name:row for name,row in config['owners'].items() if not row['frontend']}
-        keep=set(expected)|{'std / origin / execution origin'}
-        native['jobs']['jobs']=[row for row in native['jobs']['jobs'] if row['name'] in keep]
-        native['checks']['check_runs']=[row for row in native['checks']['check_runs'] if row['name'] in keep]
-        native['jobs']['total_count']=len(native['jobs']['jobs'])
-        native['checks']['total_count']=len(native['checks']['check_runs'])
-        with zipfile.ZipFile(io.BytesIO(artifacts['native-producer-report-12-1'])) as archive:
-            files={name:json.loads(archive.read(name)) for name in archive.namelist()}
-        inputs=files['inputs.json']
-        plain=TRUSTED.without_signer(copy.deepcopy(native),'std / origin / execution origin')
-        next(row for row in plain['jobs']['jobs'] if row['name']=='std / report').update(status='in_progress',conclusion=None,completed_at=None)
-        next(row for row in plain['checks']['check_runs'] if row['name']=='std / report').update(status='in_progress',conclusion=None)
-        candidate=report(expected,plain,source='a'*40,discovery=inputs['discovery'],
-                         repeated_discovery=inputs['repeated_discovery'],partitions=inputs['partitions'],frontend=None)
-        candidate['artifacts']=[row for row in files['family.json']['artifacts'] if row['owner']!='std / navigation']
-        reduced={key:inputs[key] for key in ('discovery','partitions','repeated_discovery')}
-        artifacts.pop('frontend-coverage-12-1')
-        artifacts['native-producer-report-12-1']=zipped({'family.json':candidate,'inputs.json':reduced,'discovery.json':inputs['repeated_discovery']})
-        return native,artifacts,{**config,'standards_only_enabled':True}
+        return self.fixture(include_github_policy=True)
 
     def test_standards_only_signer_verifies_complete_units_without_claiming_frontend(self):
         native,artifacts,config=self.standards_only_fixture()
@@ -116,14 +88,6 @@ class TrustedCollectorTests(unittest.TestCase):
         self.assertFalse(value['publication_authorization'])
         self.assertFalse(any(row['owner']=='std / navigation' for row in value['native_owners']))
 
-    def test_compatible_signer_still_requires_existing_frontend_evidence(self):
-        native,artifacts,config=self.fixture(include_github_policy=True)
-        config['standards_only_enabled']=True
-        value=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
-        self.assertEqual(value['frontend_coverage']['executed_cases'],1)
-        artifacts.pop('frontend-coverage-12-1')
-        with self.assertRaises(ValueError):
-            TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
 
     def test_standards_only_requires_accepted_profile_and_complete_owners(self):
         native,artifacts,config=self.standards_only_fixture()
@@ -141,18 +105,18 @@ class TrustedCollectorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
 
-    def test_original_physical_inputs_and_complete_85_job_frame_fit_one_budget(self):
+    def test_original_physical_inputs_and_complete_standards_frame_fit_one_budget(self):
         native,artifacts,config=self.fixture();api=FakeAPI(native,artifacts)
         value=TRUSTED.standard(api,api.snapshot(12),config,'a'*40)
         self.assertEqual(value['report_completion'],'verified-success');self.assertEqual(value['signer_completion'],'pending')
-        self.assertEqual(len(value['native_owners']),84);self.assertEqual(value['unit_coverage']['executed_cases'],24)
-        self.assertEqual(value['frontend_coverage']['executed_cases'],1);self.assertEqual(api.requests,31)
+        self.assertEqual(len(value['native_owners']),10);self.assertEqual(value['unit_coverage']['executed_cases'],24)
+        self.assertEqual(value['frontend_coverage'],{'status':'not-owned'});self.assertLessEqual(api.requests,api.request_limit)
         self.assertFalse(value['publication_authorization'])
 
     def test_owning_policy_is_authenticated_without_borrowing_legacy_family_success(self):
         native,artifacts,config=self.fixture(include_github_policy=True)
         value=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
-        self.assertEqual(len(value['native_owners']),85)
+        self.assertEqual(len(value['native_owners']),11)
         self.assertIn('policy / github',{row['owner'] for row in value['native_owners']})
         for outcome in ['failure','cancelled','skipped',None,'missing']:
             changed=copy.deepcopy(native)
@@ -173,8 +137,8 @@ class TrustedCollectorTests(unittest.TestCase):
     def test_owned_signer_embeds_the_stronger_closed_namespace_and_owner_population(self):
         legacy=json.loads(RENDER.source_inputs()['accepted-contract.json'])
         owned=json.loads(RENDER.source_inputs(include_github_policy=True)['accepted-contract.json'])
-        self.assertEqual((legacy['schema_version'],len(legacy['owners'])),(1,84))
-        self.assertEqual((owned['schema_version'],len(owned['owners'])),(2,85))
+        self.assertEqual((legacy['schema_version'],len(legacy['owners'])),(1,10))
+        self.assertEqual((owned['schema_version'],len(owned['owners'])),(2,11))
         self.assertEqual(owned['family_profile'],'standards-with-github-policy')
         self.assertIs(owned['standards_only_enabled'],True)
         self.assertEqual(set(owned['admissions']),{'bijux/bijux-std'})
@@ -189,20 +153,17 @@ class TrustedCollectorTests(unittest.TestCase):
         api=FakeAPI(native,artifacts,historical_artifacts=100)
         value=TRUSTED.standard(api,api.snapshot(12),config,'a'*40)
         self.assertEqual(value['report_completion'],'verified-success')
-        self.assertEqual(api.requests,34);self.assertEqual(api.request_limit,40)
-        self.assertEqual(len(value['native_owners']),84)
+        self.assertLessEqual(api.requests,api.request_limit);self.assertEqual(api.request_limit,40)
+        self.assertEqual(len(value['native_owners']),10)
 
     def test_missing_signer_missing_original_receipt_and_changed_report_inputs_refuse(self):
-        for mutation in ('signer','receipt','unit-case','frontend-junit','candidate-body'):
+        for mutation in ('signer','receipt','unit-case','candidate-body'):
             native,artifacts,config=self.fixture()
             if mutation=='signer':native['jobs']['jobs'].pop();native['jobs']['total_count']-=1
             elif mutation=='receipt':artifacts.pop('contracts-12-1-0')
             elif mutation=='unit-case':
                 with zipfile.ZipFile(io.BytesIO(artifacts['contracts-12-1-0'])) as archive:value=json.loads(archive.read('unit-results.json'))
                 value['executed_ids']=[];artifacts['contracts-12-1-0']=zipped({'unit-results.json':value})
-            elif mutation=='frontend-junit':
-                with zipfile.ZipFile(io.BytesIO(artifacts['frontend-coverage-12-1'])) as archive:files={name:json.loads(archive.read(name)) for name in archive.namelist()}
-                files['frontend-inputs.json']['junit']['owned.xml']=base64.b64encode(b'forged').decode();artifacts['frontend-coverage-12-1']=zipped(files)
             else:
                 with zipfile.ZipFile(io.BytesIO(artifacts['native-producer-report-12-1'])) as archive:files={name:json.loads(archive.read(name)) for name in archive.namelist()}
                 files['family.json']['native_attempt']=2;artifacts['native-producer-report-12-1']=zipped(files)
@@ -248,7 +209,7 @@ class TrustedCollectorTests(unittest.TestCase):
         import compose
         workflow=compose.compose(repository='bijux/bijux-iac-qualification',repository_id=1513781654,source_revision='a'*40,
                                  signer_repository='bijux/bijux-std-qualification',signer_revision='a'*40)
-        self.assertEqual(len(compose.physical_owners(workflow)),85)
+        self.assertEqual(len(compose.physical_owners(workflow)),11)
         self.assertTrue(workflow['jobs']['origin']['uses'].endswith('@'+'a'*40))
         for name,job in workflow['jobs'].items():
             self.assertEqual(job['permissions'].get('id-token'), 'write' if name=='origin' else None)

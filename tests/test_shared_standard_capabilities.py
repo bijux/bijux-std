@@ -242,7 +242,8 @@ class SharedStandardCapabilityTests(unittest.TestCase):
         self.assertEqual(actual_digest, expected_digest)
 
     def test_managed_workflow_uses_consumer_contract_validator(self) -> None:
-        workflow = CONSUMER_WORKFLOW_SOURCE.read_text(encoding="utf-8")
+        document = json.loads(CONSUMER_WORKFLOW_SOURCE.read_text(encoding="utf-8"))
+        workflow = next(step['run'] for step in document['jobs']['checks']['steps'] if step.get('name') == 'Run matrix check')
 
         self.assertTrue(CONTRACT_VALIDATOR_PATH.is_file())
         self.assertIn(
@@ -260,7 +261,8 @@ class SharedStandardCapabilityTests(unittest.TestCase):
     def test_managed_workflow_checks_consumer_against_recorded_standard(
         self,
     ) -> None:
-        workflow = CONSUMER_WORKFLOW_SOURCE.read_text(encoding="utf-8")
+        document = json.loads(CONSUMER_WORKFLOW_SOURCE.read_text(encoding="utf-8"))
+        workflow = next(step['run'] for step in document['jobs']['checks']['steps'] if step.get('name') == 'Run matrix check')
 
         self.assertIn(
             'tr -d \'[:space:]\' < .github/standards/bijux-std.sha',
@@ -291,19 +293,24 @@ class SharedStandardCapabilityTests(unittest.TestCase):
             },
         )
 
-    def test_docs_python_selection_combines_capabilities_once(self) -> None:
-        result = self.resolve(
-            "--select",
-            str(CONFIG_PATH),
-            "docs python common",
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        directories = result.stdout.splitlines()
+    def test_docs_selection_explains_ui_migration(self) -> None:
+        result = self.resolve("--select", str(CONFIG_PATH), "docs python common")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("documentation moved to bijux-ui", result.stderr)
+        self.assertIn("historical bijux-std pin", result.stderr)
 
-        self.assertIn("shared/bijux-docs", directories)
-        self.assertIn("shared/bijux-makes-py", directories)
-        self.assertNotIn("shared/bijux-makes-rs", directories)
-        self.assertEqual(len(directories), len(set(directories)))
+    def test_legacy_docs_refresh_requires_ui_pin_and_preserves_content(self) -> None:
+        consumer = TEST_ROOT / "legacy-consumer"
+        docs = consumer / ".bijux/shared/bijux-docs"
+        docs.mkdir(parents=True)
+        marker = docs / "local.txt"
+        marker.write_text("preserve", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=consumer, check=True)
+        result = subprocess.run([str(UPDATER_PATH)], cwd=consumer, text=True, capture_output=True,
+                                env={**os.environ, "BIJUX_STD_SELF_REPO_MODE": "off"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("documentation moved to bijux-ui", result.stderr)
+        self.assertEqual(marker.read_text(), "preserve")
 
     def test_unknown_capability_fails_closed(self) -> None:
         result = self.resolve("--select", str(CONFIG_PATH), "unknown")
@@ -315,8 +322,8 @@ class SharedStandardCapabilityTests(unittest.TestCase):
         )
 
     def test_selection_normalizes_tabs_repeated_spaces_and_duplicates(self):
-        expected = self.resolve("--select", str(CONFIG_PATH), "docs python").stdout
-        for selection in ("docs\tpython", "  docs   python  ", "docs docs\tpython common common"):
+        expected = self.resolve("--select", str(CONFIG_PATH), "rust python").stdout
+        for selection in ("rust\tpython", "  rust   python  ", "rust rust\tpython common common"):
             with self.subTest(selection=selection):
                 actual = self.resolve("--select", str(CONFIG_PATH), selection)
                 self.assertEqual(actual.returncode, 0, actual.stderr)
@@ -339,7 +346,7 @@ class SharedStandardCapabilityTests(unittest.TestCase):
             "bijux-checks",
             "bijux-gh",
         )
-        unselected_directories = ("bijux-docs", "bijux-makes-py")
+        unselected_directories = ("bijux-makes-py",)
         for directory in (*selected_directories, *unselected_directories):
             target = standard_source / "shared" / directory
             target.mkdir(parents=True)
@@ -380,9 +387,6 @@ class SharedStandardCapabilityTests(unittest.TestCase):
             "",
             encoding="utf-8",
         )
-        stale_docs = managed_root / "bijux-docs"
-        stale_docs.mkdir()
-        (stale_docs / "stale.txt").write_text("stale\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q"], cwd=consumer, check=True)
 
         result = subprocess.run(

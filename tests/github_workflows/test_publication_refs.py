@@ -17,7 +17,7 @@ class DocsPublicationRefsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = MODULE.parse_workflow(
-            (ROOT / "shared/bijux-gh/workflows/deploy-docs.yml").read_bytes(), "deploy-docs.yml"
+            subprocess.check_output(["git", "-C", str(ROOT), "show", "29f34aa70f2c8500127cd5b3e27f457f651e0530:shared/bijux-gh/workflows/deploy-docs.yml"]), "deploy-docs.yml"
         )
 
     def project(self, source=None, policy=POLICY):

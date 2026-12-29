@@ -129,7 +129,7 @@ class PullRequestSourceRangeTests(unittest.TestCase):
             gather = self.gather_script(workflow)
             self.assertIn('requires complete checkout history', gather)
             self.assertIn('${PR_BASE_SHA}...${PR_HEAD_SHA}', gather)
-        legacy = {'input-plan', 'checks', 'report', 'navigation'}
+        legacy = {'input-plan', 'checks', 'report'}
         native = {'input-plan', 'checks', 'report', 'contract-discovery', 'github-policy'}
         for workflow, owners, filtered in (
                 ('.github/standards/workflow-sources/bijux-std.yml', legacy, legacy),

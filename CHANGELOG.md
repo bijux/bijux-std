@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#458](https://github.com/bijux/bijux-std/pull/458) — documentation ownership in bijux-ui
+
+- Delegate documentation rendering, assets, Python Make targets and publication to the accepted bijux-ui source; keep standards and publication admission in Std.
+- Remove the editable Std renderer and UI-specific checks while retaining historical source pins and migration guidance.
+- Core and GNSS publication cutovers remain unverified; the existing runtime image still contains browser tooling.
+
 ### [#457](https://github.com/bijux/bijux-std/pull/457) — standalone product governance boundary
 
 - Remove the RO-Crate product from Std generation, synchronization and managed Node registration.

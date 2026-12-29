@@ -1,8 +1,8 @@
 # bijux-std
 
 `bijux-std` is the canonical source for repository engineering standards shared
-across Bijux projects. It publishes versioned documentation infrastructure,
-Make libraries, GitHub governance, and validation tooling so repositories can
+across Bijux projects. It publishes versioned Make libraries, GitHub governance,
+and validation tooling so repositories can
 adopt the same contracts without maintaining independent copies.
 
 Development, pull requests and required CI run on
@@ -254,7 +254,6 @@ The managed inventory is declared in
 | [`shared/bijux-makes`](shared/bijux-makes) | Language-neutral Make entry points, artifact containment, documentation execution, help, and gate composition |
 | [`shared/bijux-makes-py`](shared/bijux-makes-py) | Python-specific formatting, linting, testing, packaging, and environment targets |
 | [`shared/bijux-makes-rs`](shared/bijux-makes-rs) | Rust and Cargo gates, nextest lanes, slow-test selection, and pinned-source full-suite execution |
-| [`shared/bijux-docs`](shared/bijux-docs) | MkDocs shell, visual assets, navigation registry, synchronization, and documentation checks |
 | [`shared/bijux-checks`](shared/bijux-checks) | Capability selection, remote synchronization, digest validation, and standards reporting |
 | [`shared/bijux-gh`](shared/bijux-gh) | Canonical GitHub workflows, templates, policy scripts, and repository governance sources |
 
@@ -273,16 +272,15 @@ language-neutral Make behavior form the baseline contract.
 | Capability | Managed content |
 | --- | --- |
 | `common` | `bijux-ci`, `bijux-makes`, `bijux-checks`, and `bijux-gh` |
-| `docs` | `bijux-docs` |
 | `python` | `bijux-makes-py` |
 | `rust` | `bijux-makes-rs` |
 | `node` | `bijux-makes-node` |
 
-For example, a Rust repository with a documentation site adopts:
+For example, a Rust repository adopts:
 
 ```bash
 BIJUX_STD_REF=<accepted-commit-sha> \
-BIJUX_STD_CAPABILITIES="docs rust" \
+BIJUX_STD_CAPABILITIES="rust" \
 make bijux-std-update
 ```
 
@@ -355,15 +353,10 @@ Run these commands from the repository root.
 | `make contract-tests` | Exercise synchronization, capability, checksum, Make, and policy contracts |
 | `make bijux-std-update` | Refresh managed standards from the configured canonical source |
 | `make bijux-std` | Run the standard compliance check entry point |
-| `make ui-test` | Run viewport-aware regression checks for the shared documentation shell |
-| `make ui-test-navigation` | Exercise shared navigation journeys |
-| `make ui-test-release-gate` | Run the complete documentation-shell release gate |
 
-Live documentation navigation can be checked against deployed sites with:
-
-```bash
-BIJUX_LIVE_E2E=1 make ui-test-live-navigation
-```
+Documentation rendering, assets and browser verification belong to
+[bijux-ui](https://github.com/bijux/bijux-ui). Consumers that have not migrated
+can retain their historical immutable Std pin until they adopt UI.
 
 The shared Make contracts document additional configuration and extension
 points:
@@ -461,10 +454,7 @@ This repository is licensed under the [MIT License](LICENSE).
 
 ### Local contract runtime
 
-The native renderer contracts use Node 24.21.0 and Bash 4 or later. Select those
-runtimes before running `make contract-tests`; the default macOS Bash 3.2 lacks
-required shell syntax. Install the exact Python fixture graph from
-`tests/bijux-docs/generated/requirements.lock.txt` into an environment under
-`artifacts/` and select that environment's `python3`. System Python without this
-graph cannot load all contracts. The Make target installs its pinned diagram
-runtime under `artifacts/website-security/dependencies`.
+The standards contract suite uses a locked Python environment under `artifacts/`.
+The native CI bootstrap owns its dependency lock at
+`shared/bijux-ci/bijux_ci/contracts/requirements.lock`. Bash 4 or later is
+required for the shared shell contracts.

@@ -109,14 +109,18 @@ class OpenapiRuntimeTests(unittest.TestCase):
                     shutil.rmtree(self.directory)
 
     def test_contract_python_bootstrap_exposes_the_admitted_validator_runtime(self):
-        catalogue = self.root / 'tests/bijux-docs/catalogue/requirements.lock.txt'
+        catalogue = self.root / 'shared/bijux-ci/bijux_ci/contracts/requirements.lock'
         catalogue.parent.mkdir(parents=True)
         catalogue.write_bytes(b'catalogue remains separately locked\n')
         selected = self.root / 'artifacts/gitlab/contracts/python/bin/python'
         def run(argv, *args, **kwargs):
-            if argv[:2] == ['make','ui-test-install-catalogue']:
+            if argv == ['uv', '--version']:
+                return 'uv 0.11.17\n'
+            if argv[:4] == [str(self.base), '-B', '-m', 'venv']:
                 selected.parent.mkdir(parents=True)
                 selected.symlink_to(self.base)
+                return None
+            if argv[:3] == ['uv', 'pip', 'sync']:
                 return None
             if argv[0] == str(selected):
                 return json.dumps({'version':[3,14,4], 'implementation':'cpython',

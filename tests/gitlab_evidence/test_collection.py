@@ -46,24 +46,12 @@ class SourceOwnedCollectionTests(unittest.TestCase):
                 self.qualify({'artifacts/bijux-docs/producer-envelope.json':
                               json.dumps({'ci_context': {**CONTEXT, 'job_id': '11', **changes}}).encode()})
 
-    def test_browser_job_cannot_upload_another_group_or_engine_receipt(self):
-        own = 'artifacts/bijux-docs/shards/navigation-phone-chromium/receipt.json'
-        self.qualify({own: b'{}'}, operation='browser', args=['navigation-phone', 'chromium'], paths=['artifacts/bijux-docs/shards'])
-        for name in ('artifacts/bijux-docs/shards/navigation-phone-firefox/receipt.json',
-                     'artifacts/bijux-docs/shards/history-chromium/receipt.json'):
-            with self.subTest(name=name), self.assertRaises(ValueError):
-                self.qualify({name: b'{}'}, operation='browser', args=['navigation-phone', 'chromium'], paths=['artifacts/bijux-docs/shards'])
-
-    def test_catalogue_job_cannot_upload_another_entrypoint_owners_material(self):
-        module = self.module()
-        pipeline = module.load_path(ROOT / 'shared/bijux-gitlab/pipeline.py', 'catalogue_ownership_contract')
-        contract = pipeline.job_contracts(ROOT)['std / catalogue typed-entrypoint']
-        self.qualify({'artifacts/catalogue-entrypoint-tests/typed-entrypoint.json': b'{}'},
-                     operation='catalogue', args=['typed-entrypoint'], paths=contract['paths'])
-        for name in ('artifacts/catalogue-entrypoint-tests/tracked-entrypoint.json',
-                     'artifacts/catalogue-native-sources/unowned.json'):
-            with self.subTest(name=name), self.assertRaises(ValueError):
-                self.qualify({name:b'{}'}, operation='catalogue', args=['typed-entrypoint'], paths=contract['paths'])
+    def test_owner_cannot_upload_another_contracts_artifact(self):
+        own='artifacts/gitlab/contracts/partition-1/result.txt'
+        self.qualify({own:b'owned'},operation='contracts',args=[0],paths=['artifacts/gitlab/contracts/partition-1'])
+        with self.assertRaises(ValueError):
+            self.qualify({'artifacts/gitlab/contracts/partition-2/result.txt':b'foreign'},
+                         operation='contracts',args=[0],paths=['artifacts/gitlab/contracts/partition-1'])
 
     def test_merging_only_reuses_identical_bytes_and_preserves_existing_files(self):
         module = self.module()

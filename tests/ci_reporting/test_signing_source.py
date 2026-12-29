@@ -34,12 +34,12 @@ class OwnedSigningSourceTests(unittest.TestCase):
     def test_owned_signer_requires_policy_owner_and_excludes_isolated_admissions(self):
         owned = json.loads(RENDER.source_inputs(include_github_policy=True)['accepted-contract.json'])
         historical = json.loads(RENDER.source_inputs()['accepted-contract.json'])
-        self.assertEqual(len(owned['owners']), 85)
+        self.assertEqual(len(owned['owners']), 11)
         self.assertIn('policy / github', owned['owners'])
         self.assertEqual(set(owned['admissions']), {'bijux/bijux-std'})
         self.assertEqual(owned['admissions']['bijux/bijux-std']['roots']['review'],
                          ['.github/workflows/review-decision.yml'])
-        self.assertEqual(len(historical['owners']), 84)
+        self.assertEqual(len(historical['owners']), 10)
         self.assertIn('bijux/bijux-std-qualification', historical['admissions'])
 
     def test_checker_refuses_missing_or_corrupt_selected_signer(self):

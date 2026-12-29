@@ -13,7 +13,7 @@ class ComponentSelectionTests(ConsumerFixture):
     def setUp(self):
         super().setUp()
         self.directories = tuple('bijux-' + name for name in
-                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'docs', 'gitlab', 'readme'))
+                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'gitlab', 'readme'))
         for name in self.directories:
             path = self.source / 'shared' / name / 'contract.txt'
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -179,7 +179,7 @@ class ComponentSelectionTests(ConsumerFixture):
         pin = self.root / '.github/standards/bijux-docs.sha'; pin.parent.mkdir(parents=True); pin.write_text('a' * 40 + '\n')
         self.update(); self.assertEqual(pin.read_text(), 'a' * 40 + '\n')
         self.select('docs')
-        with self.assertRaisesRegex(ConsumerError, 'independent documentation pin'):
+        with self.assertRaisesRegex(ConsumerError, 'documentation moved to bijux-ui'):
             self.plan()
         self.assertEqual(pin.read_text(), 'a' * 40 + '\n')
 

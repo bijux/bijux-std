@@ -34,7 +34,7 @@ class NativeAdoptionTests(unittest.TestCase):
         workflow = MODULE.parse_workflow(expected[MODULE.native_workflows.STANDARD], 'standard')
         sys.path.insert(0, str(ROOT / 'shared/bijux-ci'))
         from bijux_ci.reporting.family import native_owners
-        self.assertEqual(len(native_owners(ROOT,include_github_policy=True)), 85)
+        self.assertEqual(len(native_owners(ROOT,include_github_policy=True)), 11)
         contracts = [row for row in workflow['jobs']['checks']['strategy']['matrix']['include']
                      if row['check'] == 'contracts']
         self.assertEqual([row['partition'] for row in contracts], list(range(6)))

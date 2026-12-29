@@ -1,4 +1,4 @@
-"""One declared fan-out reaches both collectors without promoting control assertions."""
+"""One declared standards fan-out reaches both collectors."""
 from __future__ import annotations
 import copy
 from contextlib import contextmanager
@@ -18,7 +18,6 @@ from bijux_ci.contracts import coverage, partitioning
 from bijux_ci.reporting.family import report
 import collect_units as COLLECT
 import compose as COMPOSE
-import pack_frontend as PACK
 
 
 def contents(data):
@@ -68,12 +67,10 @@ class PartitionProjectionTests(unittest.TestCase):
                 case_results=[dict(id=name,status='passed',duration_ns=1) for name in ids])
             if compact:row.update(schema_version=2,universe_count=len(universe));row.pop('universe_ids')
             partitions.append(row)
-        frontend=copy.deepcopy(original['frontend']);frontend['owned_controls']={'status':controls,'_verification':verification}
         values={'contract-discovery-12-1':{'discovery.json':discovery},
-                **{'contracts-12-1-'+str(index):{'unit-results.json':value} for index,value in enumerate(partitions)},
-                'frontend-coverage-12-1':{'frontend-coverage.json':frontend,'frontend-inputs.json':original['frontend_inputs']}}
+                **{'contracts-12-1-'+str(index):{'unit-results.json':value} for index,value in enumerate(partitions)}}
         artifacts={name:zipped(files) for name,files in values.items()};physical=[]
-        owners=['std / contract discovery']+['std / contracts'+(' / partition '+str(index+1) if index else '') for index in range(count)]+['std / navigation']
+        owners=['std / contract discovery']+['std / contracts'+(' / partition '+str(index+1) if index else '') for index in range(count)]
         for identity,((name,files),owner) in enumerate(zip(values.items(),owners),1):
             job=next(row for row in native['jobs']['jobs'] if row['name']==owner);member=next(iter(files));body=json.dumps(files[member]).encode()
             physical.append(dict(owner=owner,job_id=job['id'],check_run_url=job['check_run_url'],artifact_id=identity,
@@ -81,9 +78,9 @@ class PartitionProjectionTests(unittest.TestCase):
         plain=TRUSTED.without_signer(copy.deepcopy(native),'std / origin / execution origin')
         next(row for row in plain['jobs']['jobs'] if row['name']=='std / report').update(status='in_progress',conclusion=None,completed_at=None)
         next(row for row in plain['checks']['check_runs'] if row['name']=='std / report').update(status='in_progress',conclusion=None)
-        candidate=report(expected,plain,source='a'*40,discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=frontend)
+        candidate=report(expected,plain,source='a'*40,discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=None)
         candidate['artifacts']=physical
-        inputs=dict(discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=frontend,frontend_inputs=original['frontend_inputs'])
+        inputs=dict(discovery=discovery,repeated_discovery=discovery,partitions=partitions)
         artifacts['native-producer-report-12-1']=zipped({'family.json':candidate,'inputs.json':inputs,'discovery.json':discovery})
         return native,artifacts,{**config,'owners':expected},plain,discovery
 
@@ -144,22 +141,7 @@ class PartitionProjectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
 
-    def test_control_only_changes_remain_explicit_unverified_in_both_collectors(self):
-        with declared_layout(6):
-            for outcome in ('passed','failed'):
-                fixture=self.fixture(6,controls=outcome);native,artifacts,config,_,_=fixture
-                trusted=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
-                candidate=self.collect(fixture)
-                for result in (trusted,candidate):
-                    controls=result['frontend_coverage']['owned_controls']
-                    self.assertEqual(controls,{'status':outcome,'_verification':'producer-asserted-unverified'})
-                    self.assertEqual(result['frontend_coverage']['executed_cases'],1)
 
-    def test_verified_control_claim_is_refused_by_both_collectors(self):
-        with declared_layout(6):
-            fixture=self.fixture(6,verification='independently-verified');native,artifacts,config,_,_=fixture
-            with self.assertRaises(ValueError):TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
-            with self.assertRaises(ValueError):self.collect(fixture)
 
     def test_composer_projects_one_count_and_preserves_current_six_bytes(self):
         baseline=(ROOT/'shared/bijux-gh/ci/standards.yml').read_bytes()
@@ -184,24 +166,3 @@ class PartitionProjectionTests(unittest.TestCase):
                 self.assertEqual(checks['env'].get('CONTRACT_UNIT_COMPACT'), '1' if owning else None)
                 self.assertEqual("'discover','--compact','--output'" in discovery['run'],owning)
                 self.assertEqual(len(workflow['jobs']['checks']['strategy']['matrix']['include']),7)
-
-    def test_packer_marks_controls_without_overwriting_a_claimed_verification(self):
-        directory=ROOT/'artifacts/ci-reporting/control-classification';directory.mkdir(parents=True,exist_ok=True)
-        for reserved in (False,True):
-            with self.subTest(reserved=reserved),tempfile.TemporaryDirectory(dir=directory) as value:
-                root=Path(value);source={'head':'a'*40}
-                navigation={'status':'passed','source_identity':source,'probe':{'status':'failed'}}
-                if reserved:navigation['_verification']='independently-verified'
-                def load(path):
-                    if path.name=='browser_partitions.json':return {'groups':{'group':[{'suite':'suite'}]}}
-                    return navigation
-                with patch.object(PACK,'ROOT',root),patch.object(PACK,'load',side_effect=load), \
-                     patch.object(PACK,'inventory_paths',return_value={'suite':root/'suite','persisted-reader-history':root/'persisted'}), \
-                     patch.object(PACK,'load_inventory',return_value={}),patch.object(PACK,'collect_shards',return_value=([],{})), \
-                     patch.object(PACK,'aggregate',return_value={'source_identity':source,'status':'passed'}):
-                    if reserved:
-                        with self.assertRaises(ValueError):PACK.main()
-                    else:
-                        PACK.main();result=json.loads((root/'artifacts/ci/frontend-coverage.json').read_text())
-                        self.assertEqual(result['owned_controls']['_verification'],'producer-asserted-unverified')
-                        self.assertEqual(result['owned_controls']['probe'],{'status':'failed'})

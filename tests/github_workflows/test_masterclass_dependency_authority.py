@@ -33,13 +33,24 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
         manifest.parent.mkdir(parents=True)
         manifest.write_text('0' * 64 + '  shared/bijux-docs\n' + '1' * 64 + '  shared/bijux-makes\n')
         cls.sha = 'a' * 40
-        cls.expected, cls.absent = MODULE.masterclass.expected_masterclass(ROOT, cls.baseline, cls.target, cls.sha)
+        cls.docs_sha = MODULE.masterclass.BASELINE_SHA
+        cls.docs_policy = patch.object(MODULE.masterclass, 'accepted_policy', return_value=cls.baseline)
+        cls.docs_policy.start()
+        cls.addClassCleanup(cls.docs_policy.stop)
+        cls.expected, cls.absent = MODULE.masterclass.expected_masterclass(
+            ROOT, cls.baseline, cls.target, cls.sha,
+            documentation_root=cls.baseline, documentation_sha=cls.docs_sha)
+        subprocess.run(['git', '-C', str(cls.target), 'init', '--quiet'], check=True)
+        pin = cls.target / MODULE.masterclass.DOCS_PIN_PATH
+        pin.parent.mkdir(parents=True, exist_ok=True)
+        pin.write_text(cls.docs_sha + '\n')
+        subprocess.run(['git', '-C', str(cls.target), 'add', MODULE.masterclass.DOCS_PIN_PATH], check=True)
 
     @classmethod
     def tearDownClass(cls):
         cls.directory.cleanup()
 
-    def test_program_runtime_keeps_exact_historical_bytes_and_docs_use_current_source(self):
+    def test_program_runtime_and_documentation_keep_exact_historical_bytes(self):
         _, old_renderer = MODULE.canonical_sources.owning_scripts(self.baseline)
         before, _ = old_renderer.WORKFLOW_EXECUTION.verification.expected_projection(self.baseline, self.target, 'bijux-masterclass')
         for path, body in before.items():
@@ -67,8 +78,8 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                         self.assertEqual(new_job.get(key), old_job.get(key), (path, identity, key))
         current, _ = MODULE.verification.expected_projection(ROOT, self.target, 'bijux-masterclass')
         self.assertEqual(self.expected['.github/workflows/deploy-docs.yml'], current['.github/workflows/deploy-docs.yml'])
-        current_docs = {'.bijux/' + path.relative_to(ROOT).as_posix(): path.read_bytes()
-                        for path in (ROOT / 'shared/bijux-docs').rglob('*') if path.is_file()}
+        current_docs = {'.bijux/' + path.relative_to(self.baseline).as_posix(): path.read_bytes()
+                        for path in (self.baseline / 'shared/bijux-docs').rglob('*') if path.is_file()}
         self.assertEqual({path: body for path, body in self.expected.items()
                           if path.startswith(MODULE.masterclass.DOCS_DESTINATION)}, current_docs)
         self.assertTrue(set(before) & set(self.expected))
@@ -122,7 +133,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
         rows = original.splitlines(keepends=True)
         rows[0] = b'0' * 64 + b' shared/bijux-docs\n'
         path.write_bytes(b''.join(rows))
-        expected = MODULE.masterclass.documentation_directory_manifest(ROOT, ROOT, self.target)
+        expected = MODULE.masterclass.documentation_directory_manifest(ROOT, self.baseline, self.target)
         self.assertEqual(expected.splitlines()[0].split()[0], original.splitlines()[0].split()[0])
         self.assertEqual(expected.splitlines(keepends=True)[1:], rows[1:])
         with patch.object(MODULE.masterclass, 'accepted_baseline', return_value=self.baseline):
@@ -140,13 +151,13 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
             with self.subTest(body=body):
                 path.write_bytes(body)
                 with self.assertRaises(ValueError):
-                    MODULE.masterclass.documentation_directory_manifest(ROOT, ROOT, self.target)
+                    MODULE.masterclass.documentation_directory_manifest(ROOT, self.baseline, self.target)
                 self.assertEqual(path.read_bytes(), body)
         path.write_bytes(original)
         alias = path.with_suffix('.retained')
         path.rename(alias); path.symlink_to(alias)
         with self.assertRaises(ValueError):
-            MODULE.masterclass.documentation_directory_manifest(ROOT, ROOT, self.target)
+            MODULE.masterclass.documentation_directory_manifest(ROOT, self.baseline, self.target)
         path.unlink(); alias.rename(path)
 
     def test_manifest_repair_uses_previous_projection_and_refuses_dirty_metadata(self):
@@ -250,7 +261,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
             if old['name'] == 'bijux-masterclass':
                 self.assertEqual(new['workflow_execution_policy']['main_verification'], 'existing-events')
         self.assertNotIn('.github/standards/bijux-std.sha', self.expected)
-        self.assertEqual(self.expected['.github/standards/bijux-docs.sha'], (self.sha + '\n').encode())
+        self.assertEqual(self.expected['.github/standards/bijux-docs.sha'], (self.docs_sha + '\n').encode())
         self.assertNotIn('.bijux/shared/bijux-gh/workflows/dependency-notice.yml', self.expected)
 
     def write_projection(self):
@@ -470,7 +481,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
             artifact.mkdir(parents=True, exist_ok=True)
             source, owned = source_fixture(artifact)
             import shutil
-            shutil.copytree(ROOT / 'shared/bijux-docs', source / 'shared/bijux-docs')
+            shutil.copytree(self.baseline / 'shared/bijux-docs', source / 'shared/bijux-docs')
             shutil.copyfile(ROOT / 'shared/bijux-checks/scripts/directory-tree-sha256.sh',
                             source / 'shared/bijux-checks/scripts/directory-tree-sha256.sh')
             fixture_manifest = json.loads((source / '.github/standards/repo-config.manifest.json').read_text())
@@ -479,13 +490,13 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
             (source / '.github/standards/repo-config.manifest.json').write_text(json.dumps(fixture_manifest, indent=2) + '\n')
             from .policy_fixtures import refresh_snapshots
             refresh_snapshots(source, owned)
-            old_asset = next((ROOT / 'shared/bijux-docs/assets/javascripts').glob('material-search.*.js'))
-            old_relative = '.bijux/' + old_asset.relative_to(ROOT).as_posix()
+            old_asset = next((self.baseline / 'shared/bijux-docs/assets/javascripts').glob('material-search.*.js'))
+            old_relative = '.bijux/' + old_asset.relative_to(self.baseline).as_posix()
             replacement_body = old_asset.read_bytes() + b'\n// admitted documentation asset fixture\n'
             replacement_name = 'material-search.' + hashlib.sha256(replacement_body).hexdigest() + '.js'
-            replacement = source / old_asset.relative_to(ROOT).parent / replacement_name
+            replacement = source / old_asset.relative_to(self.baseline).parent / replacement_name
             replacement.write_bytes(replacement_body)
-            (source / old_asset.relative_to(ROOT)).unlink()
+            (source / old_asset.relative_to(self.baseline)).unlink()
             replacement_relative = '.bijux/' + replacement.relative_to(source).as_posix()
             new_sha = 'b' * 40
             original_owning = owned.masterclass.owning_scripts
@@ -545,7 +556,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                 with patch.object(owned.source_authority, 'git', side_effect=git), \
                         patch.object(owned.masterclass.subprocess, 'run', side_effect=admitted_fixture), \
                         patch.object(owned.masterclass, 'accepted_baseline', return_value=self.baseline), \
-                        patch.object(owned.masterclass, 'accepted_policy', return_value=ROOT) as previous, \
+                        patch.object(owned.masterclass, 'accepted_policy', side_effect=lambda _source, _target, sha: self.baseline if sha == self.docs_sha else ROOT) as previous, \
                         patch.object(owned.masterclass, 'owning_scripts', side_effect=owning):
                     authority_before = (self.target / owned.masterclass.AUTHORITY_PATH).read_bytes()
                     docs = self.target / '.github/workflows/deploy-docs.yml'
@@ -560,7 +571,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         owned.masterclass.promote_masterclass(source, self.target, new_sha)
                     self.assertEqual((self.target / owned.masterclass.AUTHORITY_PATH).read_bytes(), authority_before)
-                    previous.side_effect = None
+                    previous.side_effect = lambda _source, _target, sha: self.baseline if sha == self.docs_sha else ROOT
                     extra = self.target / '.bijux/shared/bijux-gh/scripts/uncovered.py'
                     extra.write_text('preserved source beyond the previous partial projection')
                     with patch.object(previous_renderer.WORKFLOW_EXECUTION.masterclass,
@@ -612,7 +623,7 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                     previous.reset_mock()
                     result = owned.masterclass.promote_masterclass(source, self.target, new_sha)
                     self.assertGreater(parser_cache_hits[0], 1, 'Promotion reuses identical parsed workflow documents')
-                    previous.assert_called_once_with(source, self.target, self.sha)
+                    previous.assert_any_call(source, self.target, self.sha)
                     self.assertEqual(result['authorities']['execution_policy_sha'], new_sha)
                     self.assertEqual(result['authorities']['baseline_sha'], owned.masterclass.BASELINE_SHA)
                     self.assertFalse(old_target.exists())
@@ -622,21 +633,30 @@ class MasterclassDependencyAuthorityTests(unittest.TestCase):
                     self.assertIn(replacement_relative, checksum.read_text())
                     second = owned.masterclass.promote_masterclass(source, self.target, new_sha)
                     self.assertEqual(second['changed_paths'], [])
-                    self.assertEqual(previous.call_count, 1)
+                    self.assertEqual(previous.call_count, 2)
                     (self.target / replacement_relative).unlink()
                     self.write_projection()
                     previous.reset_mock()
                     reader = source / 'shared/bijux-docs/README.md'
                     reader.write_bytes(reader.read_bytes() + b'\nchanged next-source documentation\n')
-                    original_reader = (ROOT / 'shared/bijux-docs/README.md').read_bytes()
+                    original_reader = (self.baseline / 'shared/bijux-docs/README.md').read_bytes()
                     kept = owned.masterclass.promote_masterclass(source, self.target, new_sha, keep_documentation=True)
                     self.assertEqual(kept['authorities']['execution_policy_sha'], new_sha)
-                    self.assertEqual((self.target / owned.masterclass.DOCS_PIN_PATH).read_text().strip(), self.sha)
+                    self.assertEqual((self.target / owned.masterclass.DOCS_PIN_PATH).read_text().strip(), self.docs_sha)
                     self.assertEqual((self.target / '.bijux/shared/bijux-docs/README.md').read_bytes(), original_reader)
                     self.assertEqual(old_target.read_bytes(), original_asset)
                     self.assertFalse((self.target / replacement_relative).exists())
                     self.assertEqual((self.target / '.github/standards/bijux-std.sha').read_text().strip(), owned.masterclass.BASELINE_SHA)
                     self.assertGreaterEqual(previous.call_count, 3)
                     self.assertEqual(owned.masterclass.promote_masterclass(source, self.target, new_sha, keep_documentation=True)['changed_paths'], [])
+                    # A lightweight Std source retains the independently pinned reader automatically.
+                    self.write_projection()
+                    shutil.rmtree(source / 'shared/bijux-docs')
+                    automatic = owned.masterclass.promote_masterclass(source, self.target, new_sha)
+                    self.assertEqual(automatic['authorities']['execution_policy_sha'], new_sha)
+                    self.assertEqual((self.target / owned.masterclass.DOCS_PIN_PATH).read_text().strip(), self.docs_sha)
+                    self.assertEqual((self.target / '.bijux/shared/bijux-docs/README.md').read_bytes(), original_reader)
+                    self.assertEqual(old_target.read_bytes(), original_asset)
+                    self.assertEqual(owned.masterclass.promote_masterclass(source, self.target, new_sha)['changed_paths'], [])
             finally:
                 shutil.rmtree(artifact)

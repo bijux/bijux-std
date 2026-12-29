@@ -32,7 +32,7 @@ class NativeCompositionTests(unittest.TestCase):
         self.assertIn('artifacts/ci/policy/changed-files.txt',json.dumps(job))
         self.assertIn('--include-github-policy',json.dumps(value['jobs']['report']))
         self.assertIn('include_github_policy=True',json.dumps(value['jobs']['input-plan']))
-        self.assertEqual(len(native_owners(ROOT)),84)
+        self.assertEqual(len(native_owners(ROOT)),10)
         with self.assertRaises(ValueError):
             COMPOSE.compose(repository='bijux/bijux-std-qualification',repository_id=1513781568,
                             source_revision='a'*40,include_github_policy=True)
@@ -48,7 +48,7 @@ class NativeCompositionTests(unittest.TestCase):
         self.assertEqual(own['jobs']['report']['needs'],['input-plan','checks','contract-discovery','github-policy'])
         self.assertIn('--standards-only',json.dumps(own['jobs']['report']))
         self.assertNotIn('navigation-browsers',own['jobs'])
-        self.assertIn('navigation-browsers',shared['jobs'])
+        self.assertNotIn('navigation-browsers',shared['jobs'])
         self.assertTrue(all(not row['frontend'] for row in expected.values()))
         with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
             self.assertEqual(native_owners(Path(directory),include_github_policy=True,standards_only=True),expected)
@@ -57,10 +57,8 @@ class NativeCompositionTests(unittest.TestCase):
         workflow=COMPOSE.compose()
         self.assertEqual(workflow['defaults']['run']['shell'],'bash')
         self.assertEqual(workflow['env']['BIJUX_STD_REPO'],'${{ github.workspace }}')
-        self.assertEqual(workflow['jobs']['renderer-controls']['timeout-minutes'],5)
-        self.assertEqual(workflow['jobs']['navigation-browsers']['timeout-minutes'],3)
         self.assertEqual(set(COMPOSE.physical_owners(workflow)),set(native_owners(ROOT)))
-        self.assertEqual(len(COMPOSE.physical_owners(workflow)),84)
+        self.assertEqual(len(COMPOSE.physical_owners(workflow)),10)
         declared=workflow['on']['workflow_dispatch']['inputs']
         self.assertEqual(declared['verification_mode']['options'],['full'])
         expressions=' '.join(re.findall(r'\$\{\{(.*?)\}\}',json.dumps(workflow)))
@@ -102,7 +100,7 @@ class NativeCompositionTests(unittest.TestCase):
         self.assertEqual(COMPOSE.TARGET.read_text(),json.dumps(COMPOSE.compose(),indent=2)+'\n')
         self.assertEqual(json.dumps(COMPOSE.compose()),json.dumps(COMPOSE.compose()))
         old=(ROOT/'.github/standards/workflow-sources/bijux-std.yml').read_text()
-        self.assertIn('job_budget.py',old)
+        self.assertNotIn('job_budget.py',old)
 
 
     def test_warm_supply_requires_exact_cache_and_offline_fresh_installation(self):
