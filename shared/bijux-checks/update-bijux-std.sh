@@ -282,7 +282,15 @@ if [[ "${BIJUX_STD_CAPABILITIES+x}" == x ]]; then
 else
   selected_directories="${remote_all_directories}"
   if [[ "${ui_default_selection}" == 1 ]]; then
-    selected_directories="$(printf '%s\n' "${selected_directories}" | awk '$0 != "shared/bijux-docs"')"
+    common_directories="$("${directory_resolver}" --select "${remote_config}" common)"
+    selected_directories=""
+    while IFS= read -r remote_dir_rel; do
+      [[ "${remote_dir_rel}" != "shared/bijux-docs" ]] || continue
+      local_dir_rel="$(resolve_local_rel "${remote_dir_rel}")"
+      if grep -Fxq "${remote_dir_rel}" <<<"${common_directories}" || [[ -e "${repo_root}/${local_dir_rel}" || -L "${repo_root}/${local_dir_rel}" || -e "${repo_root}/${remote_dir_rel}" || -L "${repo_root}/${remote_dir_rel}" ]]; then
+        selected_directories="${selected_directories}${selected_directories:+$'\n'}${remote_dir_rel}"
+      fi
+    done <<<"${remote_all_directories}"
   fi
 fi
 while IFS= read -r selected_directory; do
