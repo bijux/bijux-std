@@ -126,6 +126,7 @@ class DocumentationPublicationSourceTests(unittest.TestCase):
             git = tools / "git"
             git.write_text("#!/bin/bash\n"
                            "printf '%s\\n' \"$*\" >> \"$TEST_GIT_LOG\"\n"
+                           "if [[ $* == *'merge-base --is-ancestor'* && ${TEST_REJECT_UI:-0} == 1 ]]; then exit 1; fi\n"
                            "if [[ $* == *'rev-parse HEAD'* ]]; then\n"
                            "  if [[ $* == *accepted-ui* ]]; then printf '%040d\\n' 0 | tr 0 b; else printf '%040d\\n' 0 | tr 0 a; fi\n"
                            "fi\n")
@@ -142,7 +143,14 @@ class DocumentationPublicationSourceTests(unittest.TestCase):
             log = (target / "git.log").read_text()
             self.assertIn("origin https://github.com/bijux/bijux-std.git", log)
             self.assertIn("origin https://github.com/bijux/bijux-ui.git", log)
-            self.assertIn("fetch --quiet --depth 1 origin " + "b" * 40, log)
+            self.assertIn("fetch --quiet origin +refs/heads/main:refs/remotes/origin/main", log)
+            self.assertIn("merge-base --is-ancestor " + "b" * 40 + " refs/remotes/origin/main", log)
+            (target / "env").unlink()
+            result = subprocess.run(["bash", "-c", command], cwd=target,
+                                    env={**env, "TEST_REJECT_UI": "1"}, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("UI source must be in accepted main history", result.stderr)
+            self.assertNotIn("BIJUX_UI_ROOT", (target / "env").read_text())
 
     def test_missing_or_malformed_pins_fail_before_any_source_preparation(self):
         command = next(step["run"] for step in self.workflow()["jobs"]["build"]["steps"] if step.get("name") == "Admit accepted documentation standards")

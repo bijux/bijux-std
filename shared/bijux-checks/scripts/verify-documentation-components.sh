@@ -165,6 +165,12 @@ if [[ -n "${ui_sha}" ]]; then
     *) echo 'ERROR: UI source requires the official GitHub origin' >&2; exit 1 ;;
   esac
   [[ -z "$(git -C "${BIJUX_UI_ROOT}" status --porcelain --untracked-files=all)" ]] || { echo 'ERROR: UI source has modified or untracked inputs' >&2; exit 1; }
+  if [[ "$(git -C "${BIJUX_UI_ROOT}" rev-parse --is-shallow-repository)" == true ]]; then
+    git -C "${BIJUX_UI_ROOT}" fetch --quiet --unshallow origin +refs/heads/main:refs/remotes/origin/main
+  else
+    git -C "${BIJUX_UI_ROOT}" fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
+  fi
+  git -C "${BIJUX_UI_ROOT}" merge-base --is-ancestor "${ui_sha}" refs/remotes/origin/main || { echo 'ERROR: UI source must be in accepted main history' >&2; exit 1; }
   git -C "${BIJUX_UI_ROOT}" show "${ui_sha}:v1/tooling/sync_docs.sh" | cmp -s - "${BIJUX_UI_ROOT}/v1/tooling/sync_docs.sh" || { echo 'ERROR: UI source verifier differs from pinned source' >&2; exit 1; }
   bash "${BIJUX_UI_ROOT}/v1/tooling/sync_docs.sh" --check
   python3 "${BIJUX_UI_ROOT}/v1/shared/bijux-docs/tooling/quality/validate_source_layout.py" "${repo_root}"
