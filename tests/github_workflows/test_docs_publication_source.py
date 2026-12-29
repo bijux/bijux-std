@@ -87,6 +87,21 @@ class DocumentationPublicationSourceTests(unittest.TestCase):
                 self.assertFalse((target / "artifacts/accepted-standard").exists())
                 self.assertFalse((target / "env").exists())
 
+    def test_ui_pin_rejects_symlink_before_checkout(self):
+        command = next(step["run"] for step in self.workflow()["jobs"]["build"]["steps"] if step.get("name") == "Admit accepted documentation standards")
+        root = ROOT / "artifacts" / "docs-publication-controls"
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root) as directory:
+            target = Path(directory)
+            pins = target / ".github/standards"
+            pins.mkdir(parents=True)
+            (pins / "bijux-docs.sha").write_text("a" * 40 + "\n")
+            (target / "pin").write_text("b" * 40 + "\n")
+            (pins / "bijux-ui.sha").symlink_to(target / "pin")
+            result = subprocess.run(["bash", "-c", command], cwd=target, env={**os.environ, "GITHUB_ENV": str(target / "env")}, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((target / "artifacts/accepted-standard").exists())
+
     def test_ui_checkout_is_explicit_and_does_not_replace_standard_authority(self):
         command = next(step["run"] for step in self.workflow()["jobs"]["build"]["steps"] if step.get("name") == "Admit accepted documentation standards")
         self.assertIn("https://github.com/bijux/bijux-ui.git", command)
@@ -122,6 +137,8 @@ class DocumentationPublicationSourceTests(unittest.TestCase):
             exported = (target / "env").read_text()
             self.assertIn("BIJUX_STD_REF=" + "a" * 40, exported)
             self.assertIn("BIJUX_UI_REF=" + "b" * 40, exported)
+            self.assertIn("BIJUX_DOCS_SYNC_SCRIPT=" + str(target / "artifacts/accepted-ui/v1/tooling/sync_docs.sh"), exported)
+            self.assertIn("BIJUX_DOCS_CONTRACT_GUARD=" + str(target / "artifacts/accepted-ui/v1/shared/bijux-docs/tooling/quality/validate_bijux_docs_contract.py"), exported)
             log = (target / "git.log").read_text()
             self.assertIn("origin https://github.com/bijux/bijux-std.git", log)
             self.assertIn("origin https://github.com/bijux/bijux-ui.git", log)

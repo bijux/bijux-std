@@ -95,6 +95,8 @@ jobs:
             [[ "$(git -C "$ui_root" rev-parse HEAD)" == "$ui_ref" ]] || { echo "Fetched UI source does not match the accepted pin" >&2; exit 1; }
             printf 'BIJUX_UI_ROOT=%s\n' "$ui_root" >> "$GITHUB_ENV"
             printf 'BIJUX_UI_REF=%s\n' "$ui_ref" >> "$GITHUB_ENV"
+            printf 'BIJUX_DOCS_SYNC_SCRIPT=%s\n' "$ui_root/v1/tooling/sync_docs.sh" >> "$GITHUB_ENV"
+            printf 'BIJUX_DOCS_CONTRACT_GUARD=%s\n' "$ui_root/v1/shared/bijux-docs/tooling/quality/validate_bijux_docs_contract.py" >> "$GITHUB_ENV"
           fi
 
       - name: Resolve docs deploy configuration
@@ -281,6 +283,7 @@ jobs:
 
       - name: Build docs site
         env:
+          GH_TOKEN: ${{ github.token }}
           DOCS_BUILD_SITE_URL: ${{ steps.config.outputs.site_url }}
           SITE_URL: ${{ steps.config.outputs.site_url }}
           DOCS_COMMAND: ${{ steps.config.outputs.build_command }}
@@ -311,6 +314,7 @@ jobs:
       - name: Verify docs site
         if: ${{ steps.artifact.outputs.site_available == 'true' }}
         env:
+          GH_TOKEN: ${{ github.token }}
           DOCS_BUILD_SITE_URL: ${{ steps.config.outputs.site_url }}
           DOCS_SITE_DIR: ${{ steps.artifact.outputs.site_dir }}
           DOCS_COMMAND: ${{ steps.config.outputs.verify_command }}
