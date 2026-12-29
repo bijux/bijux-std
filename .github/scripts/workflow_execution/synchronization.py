@@ -104,7 +104,7 @@ def admit_raw_tracked_bytes(root: Path, *, exclude: frozenset[str] | set[str] = 
                     raise ValueError(f"raw tracked bytes changed during inspection: {relative}")
                 digest.update(b"blob " + str(len(content)).encode() + b"\0" + content)
             elif mode != b"120000" and stat.S_ISREG(info.st_mode):
-                descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
                 with os.fdopen(descriptor, "rb") as stream:
                     opened = os.fstat(stream.fileno())
                     if (info.st_dev, info.st_ino) != (opened.st_dev, opened.st_ino):

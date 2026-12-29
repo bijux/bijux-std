@@ -332,6 +332,26 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
         self.assertEqual((target / relative).read_bytes(), reviewed[relative][0])
 
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"), "requires POSIX FIFO support")
+    def test_lf_auto_refuses_fifo_replacement_without_blocking(self):
+        target = self.targets["bijux-atlas"]
+        path = target / "README.md"
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        original_open = os.open
+        index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+
+        def replace_before_open(name, flags, *args, **kwargs):
+            if Path(name) == path:
+                self.assertTrue(flags & os.O_NONBLOCK)
+                path.unlink()
+                os.mkfifo(path)
+            return original_open(name, flags, *args, **kwargs)
+
+        with mock.patch.object(safety.os, "open", side_effect=replace_before_open):
+            with self.assertRaisesRegex(ValueError, "raw tracked bytes changed"):
+                safety.admit_raw_tracked_bytes(target)
+        self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
+
     def test_attribute_change_after_fleet_preflight_refuses_before_writer(self):
         target = self.targets["bijux-atlas"]
         (target / ".gitattributes").write_text("* text=auto eol=lf\n")
