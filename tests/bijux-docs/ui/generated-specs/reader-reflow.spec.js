@@ -460,6 +460,11 @@ for (const profile of [
           expect(evidence.optional_observers.unavailable).toEqual({ resize: "undefined", mutation: "undefined" });
           await page.goBack();
           await expect(page).toHaveURL(url => url.pathname === route(kind, "phone"));
+          await expect(page.locator("article h1")).toHaveText(
+            kind === "code"
+              ? /^Code boundary reference/
+              : /^Table boundary reference/,
+          );
           expect(await sourceOracle(page, kind)).toEqual(before);
           evidence.optional_observers.return_keyboard = await ordinaryKeyboard(page, kind);
           await optionalOld.dispose();
