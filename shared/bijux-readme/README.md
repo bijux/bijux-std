@@ -101,6 +101,8 @@ release provenance or the behavior of GET requests.
 source reobserver and an exclusive local writer lock. It retains fsynced original
 bytes before replacement, preserves the ordinary README mode and records its
 acknowledgment separately. Interrupted intent remains available for inspection.
+Original and proposed README content are each limited to 1 MiB so the retained
+recovery record remains readable for every admitted update.
 `rollback` checks the same physical root and current README before restoring;
 later authored changes refuse rather than being overwritten. Recovery records
 are local data, not provenance, approvals or provider outcomes. The supported

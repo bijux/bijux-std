@@ -8,7 +8,7 @@ from pathlib import Path
 import stat
 import uuid
 
-from .metadata import require
+from .metadata import MAX_BYTES, require
 
 MAXIMUM = 2 * 1024 * 1024
 
@@ -84,6 +84,7 @@ def apply(root, expected_plan, reobserve):
     root = physical(root)
     with locked(root) as directory:
         plan, before, after = reobserve()
+        require(len(before) <= MAX_BYTES and len(after) <= MAX_BYTES, 'README update exceeds the size limit')
         require(plan.get('plan_sha256') == expected_plan and plan.get('root') == str(root)
                 and plan.get('path') == 'README.md', 'Update requires its exact current reviewed plan digest')
         require(plan.get('before_sha256') == hashlib.sha256(before).hexdigest()
@@ -119,7 +120,7 @@ def rollback(root, receipt):
                 and type(value.get('mode')) is int and 0 <= value['mode'] <= 0o777,
                 'Retained README intent belongs to another consumer')
         original = base64.b64decode(value['original'], validate=True)
-        require(len(original) <= 1024 * 1024 and hashlib.sha256(original).hexdigest() == value.get('before_sha256'),
+        require(len(original) <= MAX_BYTES and hashlib.sha256(original).hexdigest() == value.get('before_sha256'),
                 'Retained original README bytes differ')
         current, _ = capture(root/'README.md'); digest = hashlib.sha256(current).hexdigest()
         require(digest in {value['before_sha256'], value['after_sha256']}, 'Preserve independently changed README before rollback')

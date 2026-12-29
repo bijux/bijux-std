@@ -1,5 +1,6 @@
 """Exercise real local receipt, update and rollback boundaries without consumers."""
 from pathlib import Path
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -60,3 +61,26 @@ class OwnershipTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o664)
         ownership.rollback(self.root,result['receipt'])
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o664)
+
+    def test_largest_admitted_original_can_be_restored(self):
+        prefix = b'# Reader\n\n<!-- old-badges:generated:start -->\n'
+        suffix = b'\n<!-- old-badges:generated:end -->\n\nAuthored.\n'
+        original = prefix + b'x' * (1024 * 1024 - len(prefix) - len(suffix)) + suffix
+        self.path.write_bytes(original); self.config['legacy_marker'] = 'old-badges'
+        plan, _, _ = self.observe()
+        result = ownership.apply(self.root, plan['plan_sha256'], self.observe)
+        ownership.rollback(self.root, result['receipt'])
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_oversized_original_or_proposal_is_rejected_before_writing(self):
+        original = b'# Reader\n' + b'x' * (1024 * 1024)
+        self.path.write_bytes(original)
+        after = b'# Reader\n'
+        plan = {'root':str(self.root), 'path':'README.md', 'plan_sha256':'a'*64,
+                'before_sha256':hashlib.sha256(original).hexdigest(), 'after_sha256':hashlib.sha256(after).hexdigest()}
+        with self.assertRaisesRegex(ValueError, 'size limit'):
+            ownership.apply(self.root, plan['plan_sha256'], lambda: (plan, original, after))
+        self.assertEqual(self.path.read_bytes(), original)
+        self.path.write_bytes(b'# Reader\n' + b'x' * (1024 * 1024 - len(b'# Reader\n')))
+        with self.assertRaisesRegex(ValueError, 'size limit'):
+            self.observe()

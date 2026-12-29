@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from urllib.parse import quote, urlsplit
 
-from .metadata import link, require
+from .metadata import MAX_BYTES, link, require
 
 START = '<!-- bijux-readme:generated:start -->'
 END = '<!-- bijux-readme:generated:end -->'
@@ -82,7 +82,7 @@ def block(config, packages, *, observe=None):
 def plan(root, config, packages, *, observe=None):
     root = Path(root).absolute(); path = root / 'README.md'
     require(root.resolve() == root and not path.is_symlink() and path.is_file()
-            and path.stat().st_nlink == 1 and path.stat().st_size <= 1024 * 1024, 'README must be a bounded ordinary owned file')
+            and path.stat().st_nlink == 1 and path.stat().st_size <= MAX_BYTES, 'README must be a bounded ordinary owned file')
     raw = path.read_bytes(); original = raw.decode(); generated, observations = block(config, packages, observe=observe)
     require(original.count(START) == original.count(END) and original.count(START) <= 1,
             'README ownership markers are missing or duplicated')
@@ -107,7 +107,8 @@ def plan(root, config, packages, *, observe=None):
         heading, separator, rest = original.partition('\n')
         require(heading.startswith('# ') and separator, 'README must retain its authored repository heading')
         updated = heading + '\n\n' + generated + '\n' + rest
-    after = updated.encode(); identity = {'schema': 1, 'root': str(root), 'path': 'README.md',
+    after = updated.encode(); require(len(after) <= MAX_BYTES, 'README proposal exceeds the size limit')
+    identity = {'schema': 1, 'root': str(root), 'path': 'README.md',
         'before_sha256': hashlib.sha256(raw).hexdigest(), 'after_sha256': hashlib.sha256(after).hexdigest(),
         'packages': packages, 'observations': observations, 'remote_writes': False}
     identity['plan_sha256'] = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
