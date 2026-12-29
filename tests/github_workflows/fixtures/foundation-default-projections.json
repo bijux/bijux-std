@@ -207,19 +207,6 @@
       ".github/workflows/release-pypi.yml": "16a4f206cc80835a976cd3afb89a4a0b5d7abbe8b283b78488692ca7d3265165",
       ".github/workflows/verify.yml": "3ec59ea7a5711688e294ddaccc2c42ca9bed2bc2dc380733c4e1de8daf1151c4"
     },
-    "bijux-ro-crate-node": {
-      ".github/release.env": "b00db261462a593b4c44b96286ffb05e1e37b394010cea9952e0f7a2c0422e60",
-      ".github/required-status-checks.md": "1502a0e50a34e05e73216635ea5bfdb267d9c86666caff4a9577b8d68a6a5b12",
-      ".github/rulesets/main-branch-protection.json": "dc57487a9093c513489cdb3f72254d4b09b4e0e3b4dcd4d3aae66b46ffdb0e87",
-      ".github/workflows/automerge-pr.yml": "6a406ea3f222d2c36243bea74b7fdf1416052213a20312f13cd5d5caee113e12",
-      ".github/workflows/bijux-std.yml": "a956f21992f3509df3ad17e7563dcd70f9da86ad84bae4b5953aa7fb721bdbae",
-      ".github/workflows/ci.yml": null,
-      ".github/workflows/dependency-notice.yml": "4bcc5826fe5997b1e6eab598b4a637c18035b4b12ed68ae6e21eac6f327b6cf7",
-      ".github/workflows/github-policy.yml": "ed9f54838ad8944dc30dc39ab882af72d6f40563c84c86eab60e0fc1c6fdc981",
-      ".github/workflows/pr-approval-policy.yml": "e0ea5c89bd6b1003bdbba8b886108cf57ee21b5537dd7a72ce2d4887c8061b6f",
-      ".github/workflows/release-npm.yml": "498d66cf23b50cf1c085dd3e738d82dd305247de843c0ccfad83f368cb172e86",
-      ".github/workflows/verify.yml": null
-    },
     "bijux-std": {
       ".github/dependabot.yml": "0b6caf68d02a70ba503bce9c9b0552e8f21c61c742dc16ad18940f0dda7aa0d8",
       ".github/release.env": "64dd6134f535553d1bee805025956aa4ee19998c764fdb49d3a521347098a215",
@@ -291,10 +278,6 @@
       ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-proteomics": {
-      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
-      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
-    },
-    "bijux-ro-crate-node": {
       ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
       ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },

@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#457](https://github.com/bijux/bijux-std/pull/457) — standalone product governance boundary
+
+- Remove the RO-Crate product from Std generation, synchronization and managed Node registration.
+- Preserve an empty Node registry, reusable npm tooling and all remaining governed repository projections.
+
 ### [#456](https://github.com/bijux/bijux-std/pull/456) — current-head consumer review projection
 
 - Select the accepted read-only current-head evaluator for Core and GNSS at their existing approval path.

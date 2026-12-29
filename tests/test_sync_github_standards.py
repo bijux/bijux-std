@@ -43,38 +43,38 @@ class SyncGithubStandardsTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(root), "add", "--all"], check=True, capture_output=True)
         subprocess.run(["git", "-C", str(root), "commit", "-qm", "test(std): retain generated projection"], check=True, capture_output=True)
 
-    def test_first_node_consumer_renders_checksums_and_complete_projection_idempotently(self):
+    def test_registered_consumer_renders_checksums_and_complete_projection_idempotently(self):
         owner=SCRIPT_PATH.parents[2]/'artifacts/tests/node-adoption'
         owner.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=owner) as directory:
             target=Path(directory)/'owned-checkout'
-            self.checkout(target, 'bijux-ro-crate-node')
+            self.checkout(target, 'bijux-gnss')
             manifest=MODULE.load_manifest()
-            environment=dict(os.environ,BIJUX_REPOSITORY_PATH_BIJUX_RO_CRATE_NODE=str(target),
+            environment=dict(os.environ,BIJUX_REPOSITORY_PATH_BIJUX_GNSS=str(target),
                              BIJUX_STD_REPO=str(MODULE.STD_REPO),PYTHONDONTWRITEBYTECODE='1')
             def generate():
                 with mock.patch.object(MODULE,'resolve_repository_checkout',return_value=target):
-                    MODULE.sync_repo_files('bijux-ro-crate-node',manifest)
+                    MODULE.sync_repo_files('bijux-gnss',manifest)
                 subprocess.run([sys.executable,str(SCRIPT_PATH.with_name('render_repo_configs.py')),
-                                '--repo','bijux-ro-crate-node'],env=environment,check=True,capture_output=True)
-                MODULE.refresh_shared_checksums(target, 'bijux-ro-crate-node')
-                MODULE.verify_shared_checksums(target, 'bijux-ro-crate-node')
-                MODULE.WORKFLOW_EXECUTION.verify_projection(MODULE.STD_REPO,target,'bijux-ro-crate-node')
+                                '--repo','bijux-gnss'],env=environment,check=True,capture_output=True)
+                MODULE.refresh_shared_checksums(target, 'bijux-gnss')
+                MODULE.verify_shared_checksums(target, 'bijux-gnss')
+                MODULE.WORKFLOW_EXECUTION.verify_projection(MODULE.STD_REPO,target,'bijux-gnss')
             generate()
             checksum=target/'.github/bijux-std-shared.sha256'
-            self.assertNotIn('  .github/workflows/deploy-docs.yml',checksum.read_text())
-            self.assertFalse((target/'.github/workflows/deploy-docs.yml').exists())
-            self.assertIn('  .github/workflows/release-npm.yml',checksum.read_text())
+            self.assertIn('  .github/workflows/deploy-docs.yml',checksum.read_text())
+            self.assertTrue((target/'.github/workflows/deploy-docs.yml').exists())
+            self.assertNotIn('  .github/workflows/release-npm.yml',checksum.read_text())
             self.commit_projection(target)
             before={p.relative_to(target):p.read_bytes() for p in target.rglob('*') if p.is_file() and '.git' not in p.relative_to(target).parts}
             generate()
             self.assertEqual(before,{p.relative_to(target):p.read_bytes() for p in target.rglob('*') if p.is_file() and '.git' not in p.relative_to(target).parts})
             # Disabled destinations are explicit; an active or unrelated missing
             # managed file still fails without rewriting its checksum manifest.
-            for relative in ['.github/CODEOWNERS','.github/workflows/release-npm.yml']:
+            for relative in ['.github/CODEOWNERS','.github/workflows/deploy-docs.yml']:
                 path=target/relative;original=path.read_bytes();receipt=checksum.read_bytes();path.unlink()
                 with self.subTest(relative=relative),self.assertRaises(FileNotFoundError):
-                    MODULE.refresh_shared_checksums(target, 'bijux-ro-crate-node')
+                    MODULE.refresh_shared_checksums(target, 'bijux-gnss')
                 self.assertEqual(checksum.read_bytes(),receipt)
                 path.write_bytes(original)
 

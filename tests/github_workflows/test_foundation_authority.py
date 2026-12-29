@@ -175,7 +175,7 @@ class FoundationAuthorityTests(unittest.TestCase):
                             for p in root.rglob('*') if p.is_file()}
                 self.assertEqual(files(first), files(second))
                 receipt = json.loads((first / 'candidate.json').read_text())
-                self.assertEqual(len(receipt['unchanged_repositories']), 13)
+                self.assertEqual(len(receipt['unchanged_repositories']), len(self.repositories) - 1)
                 self.assertEqual(set(receipt['unchanged_repositories']), set(self.repositories) - {foundation})
                 self.assertEqual(receipt['provider_writes'], 0)
                 for target in (first, second):
