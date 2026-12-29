@@ -239,6 +239,184 @@ class SynchronizationCheckoutSafetyTests(unittest.TestCase):
         expected = (self.source / ".github/CODEOWNERS").read_bytes()
         self.assertEqual(subprocess.check_output(["git", "-C", str(target), "show", "HEAD:.github/CODEOWNERS"]), expected)
 
+    def test_lf_auto_attributes_keep_generated_and_binary_bytes_exact(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n*.png binary\n")
+        (target / "asset.png").write_bytes(b"binary\0\r\nbytes\n")
+        self.git(target, "add", "--", ".gitattributes", "asset.png")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        result = self.synchronize("--repo", "bijux-atlas")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = (self.source / ".github/CODEOWNERS").read_bytes()
+        self.assertEqual(subprocess.check_output(["git", "-C", str(target), "show", "HEAD:.github/CODEOWNERS"]), expected)
+        self.assertEqual((target / "asset.png").read_bytes(), b"binary\0\r\nbytes\n")
+
+    def test_lf_auto_refuses_normalized_hidden_consumer_edits(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        readme = target / "README.md"
+        readme.write_bytes(readme.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.git(target, "diff", "--name-only"), "")
+        before = self.tree(target)
+        result = self.synchronize("--repo", "bijux-atlas")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("raw tracked bytes", result.stderr)
+        self.assertEqual(before, self.tree(target))
+
+    def test_lf_auto_refuses_normalized_hidden_managed_edits(self):
+        target = self.targets["bijux-atlas"]
+        initial = self.synchronize("--repo", "bijux-atlas")
+        self.assertEqual(initial.returncode, 0, initial.stderr)
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        managed = target / ".github/CODEOWNERS"
+        managed.write_bytes(managed.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.git(target, "diff", "--name-only"), "")
+        before, index = self.tree(target), self.index_state(target)
+        result = self.synchronize("--repo", "bijux-atlas")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("raw tracked bytes", result.stderr)
+        self.assertEqual((before, index), (self.tree(target), self.index_state(target)))
+
+    def test_lf_auto_admits_binary_candidate_without_normalization(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n*.bin binary\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        before, index = self.tree(target), self.index_state(target)
+        self.sync["WORKFLOW_EXECUTION"].synchronization.admit_reviewed_bytes(
+            target, {".github/generated.bin": (b"binary\0\r\n", False)}
+        )
+        self.assertEqual((before, index), (self.tree(target), self.index_state(target)))
+
+    def test_lf_auto_refuses_attribute_change_before_staging_without_filter(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        relative = ".github/generated.yml"
+        reviewed = {relative: (b"reviewed bytes\n", False)}
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        safety.admit_reviewed_bytes(target, reviewed)
+        sentinel = self.root / "filter-invoked"
+        self.git(target, "config", "filter.proof.clean", f"touch '{sentinel}'")
+        (target / ".git/info/attributes").write_text(relative + " filter=proof\n")
+        (target / relative).write_bytes(reviewed[relative][0])
+        index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "transforming Git attribute"):
+            safety.commit_paths(target, {relative}, "chore(github): adopt reviewed governance", reviewed=reviewed)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
+        self.assertEqual((target / relative).read_bytes(), reviewed[relative][0])
+
+    def test_lf_auto_refuses_hidden_edit_after_preflight_before_staging(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        relative = ".github/generated.yml"
+        reviewed = {relative: (b"reviewed bytes\n", False)}
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        safety.admit_checkout(target, "bijux-atlas", branch="main")
+        safety.admit_reviewed_bytes(target, reviewed)
+        (target / relative).write_bytes(reviewed[relative][0])
+        readme = target / "README.md"
+        readme.write_bytes(readme.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.git(target, "diff", "--name-only"), "")
+        index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "raw tracked bytes"):
+            safety.commit_paths(target, {relative}, "chore(github): adopt reviewed governance", reviewed=reviewed)
+        self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
+        self.assertEqual((target / relative).read_bytes(), reviewed[relative][0])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"), "requires POSIX FIFO support")
+    def test_lf_auto_refuses_fifo_replacement_without_blocking(self):
+        target = self.targets["bijux-atlas"]
+        path = target / "README.md"
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        original_open = os.open
+        original_fstat = os.fstat
+        original_info = path.lstat()
+        index, head = self.index_state(target), self.git(target, "rev-parse", "HEAD")
+        reused_identity = False
+
+        def replace_before_open(name, flags, *args, **kwargs):
+            if Path(name) == path:
+                self.assertTrue(flags & os.O_NONBLOCK)
+                path.unlink()
+                os.mkfifo(path)
+            return original_open(name, flags, *args, **kwargs)
+
+        def reuse_removed_file_identity(descriptor):
+            nonlocal reused_identity
+            observed = original_fstat(descriptor)
+            if stat.S_ISFIFO(observed.st_mode):
+                values = list(observed)
+                values[1:3] = [original_info.st_ino, original_info.st_dev]
+                observed = os.stat_result(values)
+                reused_identity = True
+            return observed
+
+        with mock.patch.object(safety.os, "open", side_effect=replace_before_open), \
+             mock.patch.object(safety.os, "fstat", side_effect=reuse_removed_file_identity):
+            with self.assertRaisesRegex(ValueError, "raw tracked bytes changed"):
+                safety.admit_raw_tracked_bytes(target)
+        self.assertTrue(reused_identity)
+        self.assertEqual((index, head), (self.index_state(target), self.git(target, "rev-parse", "HEAD")))
+
+    def test_attribute_change_after_fleet_preflight_refuses_before_writer(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        safety = self.sync["WORKFLOW_EXECUTION"].synchronization
+        admit = safety.admit_checkout
+        calls = 0
+        sentinel = self.root / "filter-invoked"
+        self.git(target, "config", "filter.proof.clean", f"touch '{sentinel}'")
+        before, index = self.tree(target), self.index_state(target)
+
+        def change_after_preflight(root, repository, *, branch=None):
+            nonlocal calls
+            if repository == "bijux-atlas":
+                calls += 1
+                if calls == 2:
+                    (target / ".git/info/attributes").write_text(".github/CODEOWNERS filter=proof\n")
+            return admit(root, repository, branch=branch)
+
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(sys, "argv", [str(SCRIPT), "--repo", "bijux-atlas"]), \
+             mock.patch.object(safety, "admit_checkout", side_effect=change_after_preflight):
+            with self.assertRaisesRegex(ValueError, "transforming Git attribute"):
+                self.sync["main"]()
+        self.assertGreaterEqual(calls, 2)
+        self.assertFalse(sentinel.exists())
+        self.assertEqual((before, index), (self.tree(target), self.index_state(target)))
+
+    def test_lf_auto_refuses_generated_crlf_before_any_target_write(self):
+        target = self.targets["bijux-atlas"]
+        (target / ".gitattributes").write_text("* text=auto eol=lf\n")
+        self.git(target, "add", "--", ".gitattributes")
+        self.git(target, "commit", "-qm", "test(std): declare LF checkout policy")
+        source = self.source / ".github/CODEOWNERS"
+        source.write_bytes(source.read_bytes().replace(b"\n", b"\r\n"))
+        previous = os.environ.get("BIJUX_STD_REPO")
+        os.environ["BIJUX_STD_REPO"] = str(self.source)
+        try:
+            for relative, body in self.sync["WORKFLOW_EXECUTION"].capture_sources(self.source).items():
+                (self.source / relative).write_bytes(body)
+        finally:
+            if previous is None:
+                os.environ.pop("BIJUX_STD_REPO", None)
+            else:
+                os.environ["BIJUX_STD_REPO"] = previous
+        self.git(self.source, "add", "--", ".github")
+        self.git(self.source, "commit", "-qm", "test(std): declare CRLF candidate")
+        result = self.refuse_without_writes("--repo", "bijux-atlas", "--repo", "bijux-canon")
+        self.assertIn("generated bytes would be transformed", result.stderr)
+
     def test_staged_blob_checks_independently_reject_a_filter_after_attribute_admission(self):
         target = self.targets["bijux-atlas"]
         relative = ".github/generated.txt"
