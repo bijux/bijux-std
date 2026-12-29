@@ -57,14 +57,14 @@ class BrowserPartitionTests(unittest.TestCase):
                              [f'{engine}-phone'])
 
     def test_workflow_jobs_match_registry_and_keep_budget(self) -> None:
-        workflow = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_bytes())
+        workflow = json.loads((ROOT / 'shared/bijux-gh/ci/standards.yml').read_bytes())
         job = workflow['jobs']['navigation-browsers']
         batches = job['strategy']['matrix']['batch']
         engines = job['strategy']['matrix']['engine']
         self.assertEqual(batches, list(GATE.BATCHES))
         self.assertEqual(sorted(group for members in GATE.BATCHES.values() for group in members), sorted(PARTITIONS.GROUPS))
         self.assertEqual(engines, list(PARTITIONS.ENGINES))
-        self.assertEqual(job['timeout-minutes'], 10)
+        self.assertEqual(job['timeout-minutes'], 3)
         import sys
         sys.path.insert(0, str(ROOT / 'shared/bijux-ci'))
         from bijux_ci.reporting.family import native_owners

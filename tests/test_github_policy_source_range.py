@@ -130,10 +130,10 @@ class PullRequestSourceRangeTests(unittest.TestCase):
             self.assertIn('requires complete checkout history', gather)
             self.assertIn('${PR_BASE_SHA}...${PR_HEAD_SHA}', gather)
         legacy = {'input-plan', 'checks', 'report', 'navigation'}
-        native = legacy | {'contract-discovery', 'diagram-dependency', 'github-policy'}
+        native = {'input-plan', 'checks', 'report', 'contract-discovery', 'github-policy'}
         for workflow, owners, filtered in (
                 ('.github/standards/workflow-sources/bijux-std.yml', legacy, legacy),
-                ('.github/workflows/bijux-std.yml', native, {'input-plan', 'report', 'navigation', 'github-policy'})):
+                ('.github/workflows/bijux-std.yml', native, {'input-plan', 'report', 'github-policy'})):
             document = MODULE.parse_workflow((ROOT / workflow).read_bytes(), workflow)
             complete = [(name, step) for name, job in document['jobs'].items()
                         for step in job.get('steps', [])

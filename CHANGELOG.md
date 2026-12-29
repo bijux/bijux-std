@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#455](https://github.com/bijux/bijux-std/pull/455) — standards-owned native CI
+
+- Run standards and policy checks without the UI browser and renderer job matrix.
+- Verify the exact reduced job population with the accepted signer; retain the legacy renderer while consumer migration continues.
+
 ### [#454](https://github.com/bijux/bijux-std/pull/454) — UI source ownership and standards-only reports
 
 - Materialize the tracked UI pin as a reusable, verified physical checkout for consumer documentation commands.

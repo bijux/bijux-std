@@ -356,7 +356,7 @@ class FrontendJobBudgetTests(unittest.TestCase):
                 BUDGET.catalogue_job_names(other)
 
     def test_workflow_catalogue_matrix_matches_source_owned_selection(self):
-        workflow = json.loads((ROOT / '.github/workflows/bijux-std.yml').read_bytes())
+        workflow = json.loads((ROOT / 'shared/bijux-gh/ci/standards.yml').read_bytes())
         matrix = workflow['jobs']['catalogue-renderer']['strategy']['matrix']['group']
         self.assertEqual({'std / catalogue ' + item for item in matrix}, BUDGET.catalogue_job_names())
 

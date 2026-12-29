@@ -17,8 +17,8 @@ from bijux_ci.reporting.family import native_owners
 class NativeCompositionTests(unittest.TestCase):
     def test_owning_policy_is_required_by_report_and_the_complete_signed_family(self):
         value=COMPOSE.compose(include_github_policy=True,signer_repository='bijux/bijux-std',signer_revision='a'*40)
-        expected=native_owners(ROOT,include_github_policy=True)
-        self.assertEqual(len(expected),85)
+        expected=native_owners(ROOT,include_github_policy=True,standards_only=True)
+        self.assertEqual(len(expected),11)
         self.assertEqual(set(COMPOSE.physical_owners(value)),set(expected)|{'std / origin / execution origin'})
         self.assertIn('github-policy',value['jobs']['report']['needs'])
         self.assertEqual(value['jobs']['origin']['needs'],'report')
@@ -40,24 +40,18 @@ class NativeCompositionTests(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 COMPOSE.compose(**{field:value},include_github_policy=True)
 
-    def test_owning_frontend_whole_job_budget_includes_checkout_and_bootstrap(self):
-        own = COMPOSE.compose(include_github_policy=True)
-        shared = COMPOSE.compose()
-        expected = native_owners(ROOT, include_github_policy=True)
-        changed = {name for name, row in shared['jobs'].items() if row.get('timeout-minutes') == 3}
-        self.assertTrue(changed)
-        for name, row in shared['jobs'].items():
-            with self.subTest(job=name):
-                self.assertEqual(own['jobs'][name].get('timeout-minutes'),
-                                 10 if name in changed else row.get('timeout-minutes'))
-                if name in changed:
-                    owners = COMPOSE.physical_owners({'jobs': {name: own['jobs'][name]}})
-                    self.assertTrue(owners)
-                    self.assertTrue(all(expected[owner]['timeout_seconds'] == 600 for owner in owners))
-        self.assertEqual(own['jobs']['navigation-browsers']['timeout-minutes'], 10)
-        self.assertEqual(own['jobs']['frontend-public-faults']['timeout-minutes'], 10)
-        self.assertEqual(shared['jobs']['navigation-browsers']['timeout-minutes'], 3)
-        self.assertEqual(set(COMPOSE.physical_owners(own)), set(native_owners(ROOT, include_github_policy=True)))
+    def test_owning_family_excludes_ui_jobs_and_retains_standard_owners(self):
+        own=COMPOSE.compose(include_github_policy=True)
+        shared=COMPOSE.compose()
+        expected=native_owners(ROOT,include_github_policy=True,standards_only=True)
+        self.assertEqual(set(COMPOSE.physical_owners(own)),set(expected))
+        self.assertEqual(own['jobs']['report']['needs'],['input-plan','checks','contract-discovery','github-policy'])
+        self.assertIn('--standards-only',json.dumps(own['jobs']['report']))
+        self.assertNotIn('navigation-browsers',own['jobs'])
+        self.assertIn('navigation-browsers',shared['jobs'])
+        self.assertTrue(all(not row['frontend'] for row in expected.values()))
+        with tempfile.TemporaryDirectory(dir=ROOT/'artifacts') as directory:
+            self.assertEqual(native_owners(Path(directory),include_github_policy=True,standards_only=True),expected)
 
     def test_exact_registry_population_and_isolated_admission(self):
         workflow=COMPOSE.compose()

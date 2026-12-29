@@ -15,7 +15,9 @@ class ArtifactAccessCompositionTests(unittest.TestCase):
         self.assertEqual(steps[0]['env'], {'GH_TOKEN': '${{ github.token }}'})
         self.assertIn('bijux_ci.runtime.artifact_access', steps[0]['run'])
         self.assertFalse(any(step.get('name') == name for step in shared['jobs']['checks']['steps']))
-        self.assertEqual(set(own['jobs']), set(shared['jobs']) | {'github-policy'})
+        self.assertEqual(set(own['jobs']), {'input-plan','checks','contract-discovery','github-policy','report'})
+        self.assertNotIn('navigation',own['jobs'])
+        self.assertIn('navigation',shared['jobs'])
         retained = [step for step in own['jobs']['checks']['steps'] if 'provider-independent-bootstrap' in step.get('name', '')]
         self.assertEqual(len(retained), 1)
         self.assertIn('cross-repository-artifact-read.json', retained[0]['with']['path'])

@@ -95,7 +95,7 @@ class WorkflowCollectionTests(unittest.TestCase):
 
     def test_registry_derives_exact_all_browser_renderer_and_fixed_roles(self):
         roles = COLLECTION.registry()
-        source = (ROOT / '.github/workflows/bijux-std.yml').read_text()
+        source = (ROOT / 'shared/bijux-gh/ci/standards.yml').read_text()
         partitions = json.loads((ROOT / 'tests/bijux-docs/execution/browser_partitions.json').read_text())
         batches = json.loads((ROOT / 'tests/bijux-docs/execution/browser_ownership/registry.json').read_bytes())['batches']
         expected = {'browser-' + batch + '-' + engine for batch in batches for engine in partitions['engines']}
