@@ -42,7 +42,7 @@ def declared_layout(count):
 
 
 class PartitionProjectionTests(unittest.TestCase):
-    def fixture(self,count,*,controls='passed',verification='producer-asserted-unverified',compact=False):
+    def fixture(self,count,*,controls='passed',verification='producer-asserted-unverified',compact=False,universe=None):
         with patch.object(partitioning,'__file__',PARTITION_MODULE):
             native,artifacts,config=SUPPORT.TrustedCollectorTests().fixture()
         original=contents(artifacts['native-producer-report-12-1'])['inputs.json']
@@ -57,12 +57,14 @@ class PartitionProjectionTests(unittest.TestCase):
             job.update(id=index,name=name,check_run_url=url);check.update(id=index,name=name,url=url)
             native['jobs']['jobs'].append(job);native['checks']['check_runs'].append(check)
         native['jobs']['total_count']=len(native['jobs']['jobs']);native['checks']['total_count']=len(native['checks']['check_runs'])
-        universe=original['discovery']['universe_ids'];discovery=coverage.discovery_record(universe,'a'*40)
-        partitions=[]
+        universe=original['discovery']['universe_ids'] if universe is None else universe
+        discovery=coverage.discovery_record(universe,'a'*40,compact=compact)
+        partitions=[];layout=coverage.layout_snapshot()
         for index in range(count):
-            ids=[name for name in universe if coverage.assigned_partition(name,count)==index]
+            ids=[name for name in universe if coverage.assigned_partition(name,count,layout=layout)==index]
             row=copy.deepcopy(original['partitions'][0]);row.update(partition_index=index,partition_count=count,
-                layout_sha256=discovery['layout_sha256'],expected_ids=ids,executed_ids=ids,
+                layout_sha256=discovery['layout_sha256'],universe_ids=universe,
+                universe_sha256=discovery['universe_sha256'],expected_ids=ids,executed_ids=ids,
                 case_results=[dict(id=name,status='passed',duration_ns=1) for name in ids])
             if compact:row.update(schema_version=2,universe_count=len(universe));row.pop('universe_ids')
             partitions.append(row)
@@ -126,6 +128,21 @@ class PartitionProjectionTests(unittest.TestCase):
                 candidate=self.collect(fixture)
                 self.assertEqual(trusted['unit_coverage']['executed_cases'],24)
                 self.assertEqual(candidate['unit_coverage']['executed_cases'],24)
+
+    def test_large_compact_population_reaches_both_collectors_without_legacy_budget(self):
+        universe=['fixture.Cases.test_'+str(index)+'_'+'population'*9 for index in range(2800)]
+        with self.assertRaisesRegex(ValueError,'transport budget'):
+            coverage.discovery_record(universe,'a'*40)
+        fixture=self.fixture(6,compact=True,universe=universe)
+        native,artifacts,config,_,_=fixture
+        trusted=TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
+        candidate=self.collect(fixture)
+        for result in (trusted,candidate):
+            self.assertEqual(result['unit_coverage']['executed_cases'],len(universe))
+            self.assertEqual(result['unit_coverage']['universe_ids'],universe)
+        artifacts.pop('contracts-12-1-5')
+        with self.assertRaises(ValueError):
+            TRUSTED.standard(FakeAPI(native,artifacts),native,config,'a'*40)
 
     def test_control_only_changes_remain_explicit_unverified_in_both_collectors(self):
         with declared_layout(6):
