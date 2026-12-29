@@ -117,8 +117,11 @@ def publish(request, subject: bytes, bundle: bytes, *, run: int, attempt: int, o
 
         if exact_asset() is None:
             require(fresh() is True, 'current release claim is unavailable')
-            write('upload-asset', {'tag': tag, 'path': str(path), 'name': name})
-            _observe(exact_asset, clock=clock, sleep=sleep)
+            require(exact_tag() is not None, 'mapping tag disappeared before asset publication')
+            valid_release(read('/releases/' + str(release_id)), release_id)
+            if exact_asset() is None:
+                write('upload-asset', {'tag': tag, 'path': str(path), 'name': name})
+                _observe(exact_asset, clock=clock, sleep=sleep)
 
     require(exact_tag() is not None, 'mapping tag disappeared before final readback')
     valid_release(read('/releases/' + str(release_id)), release_id)

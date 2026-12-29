@@ -135,7 +135,7 @@ def admission(root,shared_root,environment,output):
     controller_source=checkout(output/'controller-source',CONTROLLER,revision)
     standard_revision=(controller_source/'.github/standards/bijux-std.sha').read_text().strip()
     contracts.revision(standard_revision)
-    require(standard_revision==mapping_recovery.signer_source(normalized),
+    require(normalized['operation']!='repair-mapping' or standard_revision==mapping_recovery.signer_source(normalized),
             'installed controller and actual mapping signer use different accepted Std code')
     root=Path(root).absolute();shared_root=Path(shared_root).absolute()
     if (root/'shared')==shared_root:

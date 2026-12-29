@@ -132,6 +132,39 @@ class ReleaseAssetsTests(unittest.TestCase):
             self.publish(provider)
         self.assertEqual([action for action, _ in provider.writes], ['create-tag', 'create-release'])
 
+    def test_release_or_asset_changes_during_freshness_refuse_before_upload(self):
+        for change in ('missing-tag', 'private-release', 'conflicting-asset'):
+            with self.subTest(change=change):
+                provider = Provider(self.request, existing=True)
+                def fresh():
+                    if change == 'missing-tag': provider.has_tag = False
+                    elif change == 'private-release': provider.release['draft'] = True
+                    else:
+                        provider.assets.append({'id': 1, 'name': mapping.asset_names('0.1.0', run=7, attempt=2)['mapping'],
+                                                'size': len(self.subject), 'digest': 'sha256:' + '0' * 64})
+                    return True
+                with self.assertRaises(ValueError):
+                    release_assets.publish(self.request, self.subject, self.bundle, run=7, attempt=2,
+                        output=self.root / change, read=provider.read, write=provider.write, fresh=fresh,
+                        sleep=lambda _: None, expected_release_id=42, allow_create=False)
+                self.assertEqual(provider.writes, [])
+
+    def test_identical_asset_appearing_during_freshness_is_reused(self):
+        provider = Provider(self.request, existing=True)
+        observed = []
+        def fresh():
+            if not observed:
+                provider.assets.append({'id': 1, 'name': mapping.asset_names('0.1.0', run=7, attempt=2)['mapping'],
+                    'size': len(self.subject), 'digest': 'sha256:' + hashlib.sha256(self.subject).hexdigest()})
+            observed.append(True)
+            return True
+        result = release_assets.publish(self.request, self.subject, self.bundle, run=7, attempt=2,
+            output=self.root / 'assets', read=provider.read, write=provider.write, fresh=fresh,
+            sleep=lambda _: None, expected_release_id=42, allow_create=False)
+        self.assertEqual(result['status'], 'published')
+        self.assertEqual([row[1]['name'] for row in provider.writes],
+                         [mapping.asset_names('0.1.0', run=7, attempt=2)['bundle']])
+
 
 if __name__ == '__main__':
     unittest.main()

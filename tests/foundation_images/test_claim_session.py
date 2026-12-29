@@ -111,6 +111,30 @@ class ClaimSessionTests(unittest.TestCase):
             self.assertEqual(factory.call_args.args[2],self.root/'guard/claim-verification')
             factory.return_value.close.assert_called_once_with()
 
+    def test_normal_iac_image_keeps_distinct_owning_source_and_shared_std_pin(self):
+        iac=self.root/'iac';iac.mkdir()
+        for owner in (iac,self.source):
+            pin=owner/'.github/standards/bijux-std.sha';pin.parent.mkdir(parents=True);pin.write_text('b'*40+'\n')
+        module=self.source/'scripts/publication/github/claims.py';module.parent.mkdir(parents=True);module.write_text('')
+        api=type('ReadOnly',(),{'request':lambda _self,path:
+            {'full_name':'bijux/bijux-iac','id':1223469411,'owner':{'id':222414480},'visibility':'public'} if path==''
+            else {'sha':'f'*40,'parents':[{},{}]}})()
+        env={'FOUNDATION_PUBLICATION_ENABLED':'true','FOUNDATION_CONTROLLER_REVISION':'f'*40,
+            'FOUNDATION_PUBLICATION_STAGE':'promotion','FOUNDATION_INPUTS_JSON':json.dumps(promotion()),
+            'GITHUB_REPOSITORY':'bijux/bijux-iac','GITHUB_REPOSITORY_ID':'1223469411',
+            'GITHUB_REPOSITORY_OWNER_ID':'222414480','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_REF':'refs/heads/main',
+            'GITHUB_SHA':'a'*40,'GITHUB_RUN_ID':'41','GITHUB_RUN_ATTEMPT':'2','GH_TOKEN':'parent-read-only'}
+        tools={'gh':'/qualified/gh','trusted_root':'/qualified/roots','environment':{'PATH':'/usr/bin:/bin'}}
+        with patch.object(controller.provider,'reader',return_value=api),\
+             patch.object(controller,'checkout',side_effect=[self.source,self.standard]),\
+             patch.object(controller,'install_verifier',return_value='/qualified/gh'),\
+             patch.object(controller.proof_tools,'prepare',return_value=tools),patch.object(controller,'ClaimSession') as factory:
+            factory.return_value.current=self.report
+            value=controller.admission(iac,iac/'.bijux/shared',env,self.root/'iac-admission')
+            self.assertEqual(value['standard_revision'],'b'*40)
+            self.assertEqual(value['request']['source_revision'],'a'*40)
+            self.assertEqual(value['standard_source'],str(self.standard))
+
     def test_initial_response_cannot_claim_only_cached_reference_freshness(self):
         self.report.update(session_operation='recheck',freshness='references-clock-current')
         with self.assertRaisesRegex(ValueError,'another request'):self.session()
