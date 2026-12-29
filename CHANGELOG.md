@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#440](https://github.com/bijux/bijux-std/pull/440) — native OCI image construction
+
+- Own an immutable OCI-capable Buildx builder without changing the host default; retain uncertain creation and exact cleanup outcomes.
+- Load the original admitted OCI graph on containerd or the same tag-free config/layer bytes on classic Docker, and bind physical execution to the verified platform identity.
+- Retain failed platform diagnostics through the existing jobs and include builder code, lock and import inputs in the source census; preserve signer authority and pinned signer revision.
+- Verify local native ARM64 export, load, inspection and read-only execution alongside focused source controls; hosted candidate and registry acceptance remain required.
+
 ### [#439](https://github.com/bijux/bijux-std/pull/439) — native image candidate admission
 
 - Supply only the known omitted empty candidate inputs at the GitHub transport boundary while preserving the strict request contract and promotion fields.
