@@ -30,14 +30,14 @@ class FoundationImageProjectionTests(unittest.TestCase):
         def guard(stage):
             return {'name': 'Authorize current admitted image promotion',
                     'run': 'python3 -B "${FOUNDATION_SHARED_ROOT}/bijux-gh/scripts/foundation_image/cli.py" promotion-admission',
-                    'env': {**env, 'FOUNDATION_PUBLICATION_STAGE': stage}}
+                    'env': {**env, 'FOUNDATION_PUBLICATION_STAGE': stage, 'PUBLICATION_COMMIT': '${{ github.sha }}' if stage == 'release-mapping' else '${{ inputs.accepted_commit }}'}}
         jobs = {name: {'permissions': {'contents': 'read'}, 'steps': [copy.deepcopy(checkout)]}
                 for name in ('prepare', 'build_amd64', 'build_arm64', 'assemble', 'candidate_origin', 'promote', 'release_origin')}
         jobs['candidate_origin']['permissions'].update({'attestations': 'write', 'id-token': 'write'})
         jobs['promote'].update({'if': "${{ (inputs.operation == 'bootstrap' || inputs.operation == 'promote') && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' }}",
                                 'needs': ['prepare'], 'permissions': {'contents': 'read', 'packages': 'write'},
                                 'steps': [copy.deepcopy(checkout), guard('promotion')]})
-        jobs['release_origin'].update({'if': "${{ inputs.operation == 'promote' && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' && needs.promote.result == 'success' }}",
+        jobs['release_origin'].update({'if': "${{ !cancelled() && needs.prepare.result == 'success' && (inputs.operation == 'repair-mapping' || (inputs.operation == 'promote' && needs.promote.result == 'success')) && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' }}",
                                        'needs': ['prepare', 'promote'], 'permissions': {'contents': 'write', 'attestations': 'write', 'id-token': 'write'},
                                        'steps': [copy.deepcopy(checkout), guard('release-mapping')]})
         return {'on': {'workflow_dispatch': {'inputs': {'release_tag': {'type': 'string'}}}, 'workflow_call': None},
