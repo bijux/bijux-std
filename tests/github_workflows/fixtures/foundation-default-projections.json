@@ -251,60 +251,60 @@
   },
   "required_workflow_input_admission": {
     "bijux-atlas": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-canon": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-core": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-genomics": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-gnss": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-iac": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-masterclass": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "9b3986216df7c1defa6e5fa2d42dc82ffb3997e4d0e6c1dd15f2c310775be1f1"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "8455b2f50bd0a080e90404e7ba35ef2ca4efd18a72756b19f0b7e05933cb9dae"
     },
     "bijux-ontology": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "9b3986216df7c1defa6e5fa2d42dc82ffb3997e4d0e6c1dd15f2c310775be1f1"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "8455b2f50bd0a080e90404e7ba35ef2ca4efd18a72756b19f0b7e05933cb9dae"
     },
     "bijux-phylogenetics": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-pollenomics": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-proteomics": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-ro-crate-node": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     },
     "bijux-std": {
       ".github/workflows/bijux-std.yml": "100de98a4bac7b7b43fbd3135b18aebca815021a66b1ada81f38859ad6e8d62b",
       ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
     },
     "bijux.github.io": {
-      ".github/workflows/bijux-std.yml": "d53eda1cce218bc23b78f68eb842307695ba60c8aa83a5f54a46334d788ab055",
-      ".github/workflows/github-policy.yml": "944f97a1fca9b3269c18626a82806c4bd847d5cb3e543c745c4eb55018c189bf"
+      ".github/workflows/bijux-std.yml": "fe3588c9eb9bd8b8a21d016ad88d2056f0eaaf0fc326a8c49658f6a6dcf6f76d",
+      ".github/workflows/github-policy.yml": "cac779d029adae441a8bfd36d7cfb1ca9ad41928be4e7e4d36a794af10efc7ae"
     }
   },
   "std_native_producers": {
