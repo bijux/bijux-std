@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#450](https://github.com/bijux/bijux-std/pull/450) — shared Ruby setup action
+
+- Advance the shared Ruby setup action to v1.353.0 and retain the selected Ruby 3.3.12 runtime.
+- Refresh the canonical workflow projection and checksums; downstream adoption remains separate.
+
 ### [#449](https://github.com/bijux/bijux-std/pull/449) — immutable mapping release recovery
 
 - Observe a newly created release by its acknowledged ID with bounded reads; preserve immutable assets and never retry a write or overwrite an existing asset.
