@@ -42,8 +42,8 @@ class ObservationTests(unittest.TestCase):
                         pageInfo=dict(hasNextPage=not after or mutation=='cursor',endCursor='same'))}}}}
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):object.__new__(Fixture).census(12)
 
-    def test_complete_unfiltered_timeline_reconciles_global_total_before_label_selection(self):
-        nodes=[dict(id='timeline-'+str(index),__typename='LabeledEvent' if index<3 else 'IssueComment') for index in range(13)]
+    def test_label_census_uses_complete_selected_pages_without_trusting_global_count_as_subset_count(self):
+        nodes=[dict(id='timeline-'+str(index),__typename='LabeledEvent') for index in range(3)]
         class Fixture(POLICY['API']):
             repository='bijux/fixture'
             def request(self,path,query=None):
@@ -53,11 +53,63 @@ class ObservationTests(unittest.TestCase):
         api=object.__new__(Fixture);api.nodes=nodes
         actual=api.census(12,'timelineItems')
         self.assertEqual([row['node_id'] for row in actual],['timeline-'+str(index) for index in range(3)])
-        self.assertNotIn('itemTypes:',api.query)
-        api.nodes=nodes[:-1]
-        with self.assertRaisesRegex(ValueError,'omitted a member'):api.census(12,'timelineItems')
-        api.nodes=nodes[:3]
-        with self.assertRaisesRegex(ValueError,'omitted a member'):api.census(12,'timelineItems')
+        self.assertIn('itemTypes:[LABELED_EVENT,UNLABELED_EVENT]',api.query)
+        api.nodes=[dict(id='unrelated',__typename='PullRequestReview')]
+        with self.assertRaisesRegex(ValueError,'unrelated timeline node'):api.census(12,'timelineItems')
+
+    def test_unrelated_missing_review_timeline_node_does_not_hide_missing_label_evidence(self):
+        from .test_decisions import ReviewDecisionTests
+        current,comments,events=ReviewDecisionTests().signoff()
+        reviews=[review(1,by_owner=True)]
+        class Fixture(POLICY['API']):
+            repository='bijux/fixture'
+            hidden=False
+            def request(self,path,query=None):
+                if not query:
+                    if '/reviews?' in path:return copy.deepcopy(reviews)
+                    if '/comments?' in path:return copy.deepcopy(comments)
+                    if '/events?' in path:return copy.deepcopy(events)
+                    return copy.deepcopy(current)
+                text=query['query']
+                connection='timelineItems' if 'timelineItems(' in text else 'comments' if 'comments(' in text else 'reviews'
+                if connection=='timelineItems':
+                    self.query=text
+                    nodes=[] if self.hidden else [dict(id=events[0]['node_id'],__typename='LabeledEvent')]
+                    total=17  # Includes an unrelated inline-only review absent from timeline nodes.
+                else:
+                    rows=comments if connection=='comments' else reviews
+                    nodes=[dict(id=row['node_id'],fullDatabaseId=str(row['id'])) for row in rows];total=len(nodes)
+                    if connection=='comments':
+                        for row in nodes:row.update(lastEditedAt=None,editor=None,includesCreatedEdit=False,createdViaEmail=False)
+                return {'data':{'repository':{'pullRequest':{connection:dict(totalCount=total,
+                    nodes=nodes,pageInfo=dict(hasNextPage=False,endCursor='last'))}}}}
+        api=object.__new__(Fixture)
+        self.assertEqual(POLICY['observe'](api,12,100)['decision']['kind'],'owner-self-signoff')
+        api.hidden=True
+        with self.assertRaisesRegex(ValueError,'Native population differs'):
+            POLICY['observe'](api,12,100)
+        api.hidden=False
+        events.append({**events[0],'id':9,'node_id':'event-9','event':'unlabeled'})
+        with self.assertRaisesRegex(ValueError,'Native population differs'):
+            POLICY['observe'](api,12,100)
+
+    def test_selected_label_pages_refuse_changed_total_duplicates_and_incomplete_cursors(self):
+        for mutation in ('valid','total','duplicate','short','cursor'):
+            class Fixture(POLICY['API']):
+                repository='bijux/fixture'
+                def request(self,path,query=None):
+                    after=query['variables']['after']
+                    nodes=[dict(id='event-'+str(i),__typename='LabeledEvent') for i in range(100)]
+                    if after:nodes=[dict(id='event-100',__typename='UnlabeledEvent')]
+                    if mutation=='duplicate' and after:nodes=[dict(id='event-0',__typename='LabeledEvent')]
+                    if mutation=='short' and not after:nodes=nodes[:-1]
+                    return {'data':{'repository':{'pullRequest':{'timelineItems':dict(
+                        totalCount=251 if mutation=='total' and after else 250,nodes=nodes,
+                        pageInfo=dict(hasNextPage=not after or mutation=='cursor',endCursor='same' if mutation=='cursor' else 'next' if not after else 'last'))}}}}
+            api=object.__new__(Fixture)
+            if mutation=='valid':self.assertEqual(len(api.census(12,'timelineItems')),101)
+            else:
+                with self.subTest(mutation=mutation),self.assertRaises(ValueError):api.census(12,'timelineItems')
 
     def test_fresh_head_change_during_collection_is_refused(self):
         rows=[review(1,'APPROVED',by_owner=True)]
