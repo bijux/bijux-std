@@ -319,10 +319,10 @@
   },
   "foundation_images": {
     "bijux-std": {
-      ".github/workflows/release-foundation-image.yml": "2d8ce645c17d9d21bd5a892d9c001577f6fb612b1b58d5f622cfc9ff8a97a32b"
+      ".github/workflows/release-foundation-image.yml": "7e86c5957177e17ba68c54175da3d30db1129b5b26d3111026a6520ad9425e03"
     },
     "bijux-iac": {
-      ".github/workflows/release-foundation-image.yml": "2d8ce645c17d9d21bd5a892d9c001577f6fb612b1b58d5f622cfc9ff8a97a32b"
+      ".github/workflows/release-foundation-image.yml": "7e86c5957177e17ba68c54175da3d30db1129b5b26d3111026a6520ad9425e03"
     }
   },
   "shared_action_updates": {

@@ -14,7 +14,7 @@ import re
 import sys
 import uuid
 
-from . import build, census, contracts, controller, evidence, layout, mapping, oci, promotion, provider, qualification, registry
+from . import build, census, contracts, controller, evidence, layout, local_image, mapping, oci, promotion, provider, qualification, registry
 from .source import captured
 
 WORK=Path('artifacts/foundation-images/work')
@@ -268,18 +268,21 @@ def verify_release(root,shared,environment,*,guarded=None,session=None):
     public=registry.Registry(request,executable,output/'public-registry')
     pulled=public.public_pull(output/'public-pull',request['image_digest'])
     public_layout=Path(pulled['layout'])
-    archive=layout.archive(public_layout,output/'public-image.tar')
     clean={key:value for key,value in environment.items() if key in {'PATH','LANG','LC_ALL'}}
-    raw,error,status=build.run_bounded(['docker','load','--input',str(archive)],cwd=root,env=clean,timeout=180)
-    (output/'public-image-load.stdout').write_bytes(raw);(output/'public-image-load.stderr').write_bytes(error)
-    require(status==0,'fresh anonymous final image could not be loaded; no release mapping admitted')
+    def import_command(name,argv):
+        raw,error,status=build.run_bounded(argv,cwd=root,env=clean,timeout=180)
+        (output/('public-'+name+'.stdout')).write_bytes(raw);(output/('public-'+name+'.stderr')).write_bytes(error)
+        require(status==0,'fresh anonymous final image could not be loaded; no release mapping admitted')
+        return raw
+    execution_images=local_image.load(public_layout,pulled['graph'],['linux/amd64'],output/'public-image.tar',
+                                       engine='docker',run=import_command)
     version,observe=source_observer(root,shared,request,output)
     owned=contracts.profile(request['repository'])
     licences={name:hashlib.sha256(captured(root/Path(name).name)[0]).hexdigest() for name in owned['license_paths']}
     qualified=qualification.qualify_layout(public_layout,expected_repository=request['repository'],
         expected_source=request['source_revision'],expected_version=request['version'],expected_platforms=contracts.PLATFORMS,
         expected_index=request['image_digest'],execution_platforms=['linux/amd64'],source_version=version,
-        license_hashes=licences,output=output/'public-qualification',source_observe=observe)
+        license_hashes=licences,output=output/'public-qualification',source_observe=observe,execution_images=execution_images)
     require(qualified.get('status')=='partial' and qualified.get('all_platforms_executed') is False and qualified.get('source_plan_parity_verified') is True
             and qualified.get('executed_platforms')==['linux/amd64'],
             'fresh public final digest failed native AMD64 source parity')

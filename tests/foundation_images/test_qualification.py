@@ -106,6 +106,28 @@ class QualificationTests(unittest.TestCase):
         MODULE.oci.inspect_layout.assert_called_once()
         self.assertEqual(MODULE.oci.inspect_layout.call_args.kwargs['expected_platforms'], ('linux/arm64', 'linux/amd64'))
 
+    def test_physical_execution_is_bound_to_each_admitted_manifest_or_configuration(self):
+        self.graph['platforms'] = {name: {'manifest_digest': 'sha256:' + digit * 64,
+            'configuration_digest': 'sha256:' + other * 64} for name, digit, other in (
+                ('linux/arm64', 'd', 'e'), ('linux/amd64', 'f', '1'))}
+        identities = {'linux/arm64': self.graph['platforms']['linux/arm64']['configuration_digest'],
+                      'linux/amd64': self.graph['platforms']['linux/amd64']['manifest_digest']}
+        report = self.qualify(execution_images=identities)
+        self.assertEqual(report['image_digest'], self.image);self.assertEqual(report['execution_images'], identities)
+        for observed in report['observations']:
+            self.assertEqual(observed['execution_image'], identities[observed['platform']])
+            self.assertIn(observed['execution_image'], observed['create_argv'])
+
+    def test_foreign_or_incomplete_physical_execution_map_refuses_before_any_engine(self):
+        self.graph['platforms'] = {name: {'manifest_digest': self.image,
+            'configuration_digest': 'sha256:' + 'd' * 64} for name in ('linux/arm64', 'linux/amd64')}
+        for identities in ({}, {'linux/arm64': self.image},
+                           {'linux/arm64': self.image, 'linux/amd64': 'sha256:' + 'f' * 64},
+                           {'linux/arm64': self.image, 'linux/amd64': []}):
+            with self.subTest(identities=identities), self.assertRaisesRegex(ValueError, 'execution identities'):
+                self.qualify(execution_images=identities)
+        self.assertFalse(self.calls);self.assertFalse(self.output.exists())
+
     def test_invalid_execution_subsets_refuse_before_graph_or_engine(self):
         for selected in ([], ['linux/arm64', 'linux/arm64'], ['linux/ppc64le'], 'linux/arm64', [None]):
             with self.subTest(selected=selected), self.assertRaises(ConsumerError):

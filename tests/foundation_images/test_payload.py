@@ -49,6 +49,13 @@ class PayloadTests(unittest.TestCase):
         self.assertFalse(first['producer_approval'])
         self.assertFalse(first['registry_verified'])
 
+    def test_payload_retains_the_oci_subject_and_records_its_physical_execution_identity(self):
+        physical = 'sha256:' + 'f' * 64
+        result = self.observe(execution_image=physical)
+        self.assertEqual(result['image_digest'], self.image)
+        self.assertEqual(result['execution_image'], physical)
+        self.assertIn(physical, self.calls[0]);self.assertNotIn(self.image, self.calls[0])
+
     def test_fixed_reader_executes_only_immutable_digest_in_bounded_mount_free_sandbox(self):
         self.observe();argv = self.calls[0]
         self.assertEqual(argv[0], 'create')
