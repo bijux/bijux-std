@@ -79,12 +79,12 @@ class RepositoryProfileTests(unittest.TestCase):
             self.assertEqual(workflow.read_text(), authored)
             self.assertNotIn('deploy-docs', manifest['repositories'][0]['workflow_allowlist'])
 
-    def test_governed_inventory_renders_all_fourteen_repositories_once(self):
+    def test_governed_inventory_renders_all_thirteen_repositories_once(self):
         expected = {
             'bijux.github.io', 'bijux-masterclass', 'bijux-iac', 'bijux-std',
             'bijux-genomics', 'bijux-pollenomics', 'bijux-proteomics',
             'bijux-phylogenetics', 'bijux-gnss', 'bijux-atlas', 'bijux-core',
-            'bijux-canon', 'bijux-ontology', 'bijux-ro-crate-node',
+            'bijux-canon', 'bijux-ontology',
         }
         manifest = json.loads((ROOT / '.github/standards/repo-config.manifest.json').read_text())
         names = [entry['name'] for entry in manifest['repositories']]
@@ -113,7 +113,7 @@ class RepositoryProfileTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), first)
             captured = json.loads(first)
             self.assertEqual([entry for entry in captured['repositories'] if entry['name'] != 'bijux-ontology'], original['repositories'])
-            self.assertEqual(len(captured['repositories']), 14)
+            self.assertEqual(len(captured['repositories']), 13)
 
     def test_ontology_sync_preserves_authored_product_ci_and_tracks_profile_checksums(self):
         manifest = json.loads((ROOT / '.github/standards/repo-config.manifest.json').read_text())

@@ -138,7 +138,7 @@ class CanonicalSourceCaptureTests(unittest.TestCase):
             rosters = record['repository_rosters']
             self.assertEqual(rosters['generation'], rosters['governance'])
             self.assertEqual(set(rosters['generation']) - set(rosters['synchronization']), {'bijux-std'})
-            self.assertEqual(set(rosters['generation']) - set(rosters['documentation']), {'bijux-ontology', 'bijux-ro-crate-node'})
+            self.assertEqual(set(rosters['generation']) - set(rosters['documentation']), {'bijux-ontology'})
             self.assertEqual(record['consumer_pin_provenance']['bijux-masterclass']['role'],
                              'captured-consumer-state-not-current-authority')
             original = (root / path).read_bytes()

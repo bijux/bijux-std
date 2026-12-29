@@ -401,8 +401,8 @@ workflow remains repository-owned; registration enables governance and its
 Python 3.11/3.13 product checks without assigning documentation or release jobs.
 Run `python3 .github/scripts/build_repo_manifest.py --repository-profiles-only`
 to regenerate reviewed profiles without recapturing unrelated repositories.
-The [Node workspace registry](.github/standards/node-workspaces.json) retains
-`bijux-ro-crate-node` as a single governed repository.
+The [Node workspace registry](.github/standards/node-workspaces.json) may be empty.
+An empty registry does not enable a Node publication workflow.
 
 ## CI and Review Governance
 

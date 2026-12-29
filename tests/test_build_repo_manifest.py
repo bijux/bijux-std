@@ -151,16 +151,21 @@ if __name__ == "__main__":
 
 
 class NodeWorkspaceRegistryTests(unittest.TestCase):
-    def test_registered_workspace_has_all_product_checks_and_publication_stays_disabled(self):
-        profiles=MODULE.node_workspace_profiles()
-        self.assertEqual(set(profiles),{'bijux-ro-crate-node'})
-        entry=profiles['bijux-ro-crate-node']
-        values={item['key']:item['value'] for item in entry['release_env']}
-        self.assertIs(values['BIJUX_NPM_ENABLED'],False)
-        self.assertEqual([p['name'] for p in values['BIJUX_NPM_PACKAGES_JSON']],['@bijux/ro-crate-core','@bijux/ro-crate-validator'])
-        self.assertNotIn('deploy-docs',entry['workflow_allowlist'])
-        self.assertEqual(len(entry['additional_required_status_checks']),4)
-        self.assertEqual(entry['workflow_execution_policy']['publication_entrypoints'],{'release-npm':{'mode':'manual-only','controller':'iac'}})
+    def test_empty_node_registry_preserves_optional_node_support(self):
+        self.assertEqual(MODULE.node_workspace_profiles(), {})
+        inventory = MODULE.load_workflow_inventory()
+        synthetic = {'name': 'bijux-atlas', 'workflow_allowlist': ['release-npm'],
+                     'release_env': [{'key': 'BIJUX_NPM_ENABLED', 'type': 'bool', 'value': False}]}
+        with tempfile.TemporaryDirectory(dir=MODULE.STD_REPO / 'artifacts') as directory:
+            root = Path(directory)
+            registry = root / '.github/standards/node-workspaces.json'
+            registry.parent.mkdir(parents=True)
+            registry.write_text(json.dumps({'version': 1, 'repositories': [synthetic]}))
+            with mock.patch.object(MODULE, 'STD_REPO', root), \
+                 mock.patch.object(MODULE, 'load_workflow_inventory', return_value=inventory):
+                profiles = MODULE.node_workspace_profiles()
+            self.assertEqual(profiles, {'bijux-atlas': synthetic})
+            self.assertIs(profiles['bijux-atlas']['release_env'][0]['value'], False)
 
     def test_node_generation_preserves_every_unrelated_repository_and_is_idempotent(self):
         original=json.loads((MODULE.STD_REPO/'.github/standards/repo-config.manifest.json').read_text())

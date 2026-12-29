@@ -59,8 +59,13 @@ class PublicationAdmissionTests(unittest.TestCase):
 
     def test_canonical_product_bindings_cannot_be_removed_from_effective_rules(self):
         manifest = json.loads((ROOT / ".github/standards/repo-config.manifest.json").read_text())
-        entry = next(repo for repo in manifest["repositories"] if repo["name"] == "bijux-ro-crate-node")
-        product = {check["context"] for check in entry["additional_required_status_checks"]}
+        product = {"packages / node-22.23.4", "packages / node-24.3.0",
+                   "Python reference", "Browser validation and draft lifecycle"}
+        manifest["repositories"].append({"name": "bijux-ro-crate-node",
+            "workflow_allowlist": ["release-npm"],
+            "workflow_execution_policy": {"main_verification": "accepted-pull-request",
+                "dependency_pull_requests": "notification-only", "dependency_merge": "owner-consolidation"},
+            "additional_required_status_checks": [{"context": name} for name in sorted(product)]})
         self.assertEqual(product, {"packages / node-22.23.4", "packages / node-24.3.0",
                                    "Python reference", "Browser validation and draft lifecycle"})
         common = {"policy / github", "policy / pr approval", "std / standard", "std / report"}
@@ -78,7 +83,8 @@ class PublicationAdmissionTests(unittest.TestCase):
                 if "/pulls/" in path:
                     return pull
                 return self.api(path)
-            with patch.object(MODULE, "api", side_effect=api), \
+            with patch.object(MODULE.Path, "read_text", return_value=json.dumps(manifest)), \
+                    patch.object(MODULE, "api", side_effect=api), \
                     patch.object(MODULE, "check_runs", return_value=runs), \
                     patch.object(MODULE, "associated_pulls", return_value=[pull]):
                 return MODULE.admit(env)
