@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location('readme_metadata', ROOT/'shared/bijux-readme/metadata.py')
+SPEC = importlib.util.spec_from_file_location('readme_metadata', ROOT/'shared/bijux-readme/bijux_readme/metadata.py')
 MODULE = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(MODULE)
 
 class MetadataTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 # Repository presentation metadata
 
-`metadata.py` reads package presentation facts from native manifests without
+`bijux_readme.metadata` reads package presentation facts from native manifests without
 contacting a registry or modifying the consumer. Rust callers supply their
 existing Cargo package catalogue and workspace manifest; Python callers supply
 the manifests selected by their existing workspace or package catalogue. This
@@ -22,3 +22,16 @@ The returned availability is always `unverified`: a manifest describes a
 package, and does not prove that a registry version, image or public site exists.
 Rendering, availability observation and changing an authored README are separate
 responsibilities.
+
+`bijux_readme.discovery.discover` resolves native Cargo or Python workspace
+membership, including native exclusions and an explicitly selected existing
+Python catalogue. A README declaration never stores package names. Missing,
+recursive, escaping and aliased member selections refuse.
+
+`bijux_readme.presentation.plan` returns proposed README bytes and a digest-bound
+read-only plan. It owns only the `bijux-readme:generated` block and preserves all
+authored text outside it. A first generation follows the authored repository
+heading; existing generated ownership requires an explicit migration. Purpose
+and capabilities precede verification, distribution and documentation groups.
+Metadata alone labels destinations unverified. An optional independent observer
+may supply availability states; formatting does not certify those observations.
