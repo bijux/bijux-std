@@ -120,8 +120,9 @@ class CandidateVerificationTests(unittest.TestCase):
             candidate_attempt='2', image_digest=self.value['image_digest'],
             platform_manifests_json=json.dumps(self.value['platform_manifests']),
             candidate_evidence_sha256=hashlib.sha256(self.files['candidate.json']).hexdigest())
-        request = contracts.inputs(raw, 'bijux/bijux-std')
-        self.assertEqual(self.invoke(request=request)[0]['status'], 'verified-candidate')
+        for operation in ('bootstrap', 'promote'):
+            request = contracts.inputs({**raw, 'operation': operation}, 'bijux/bijux-std')
+            self.assertEqual(self.invoke(request=request)[0]['status'], 'verified-candidate')
         for field, value in [('candidate_attempt', '3'), ('image_digest', 'sha256:' + 'f' * 64),
                              ('candidate_evidence_sha256', 'f' * 64)]:
             with self.subTest(field=field), self.assertRaises(ValueError):

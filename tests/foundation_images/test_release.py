@@ -65,6 +65,7 @@ class ReleaseOrderingTests(unittest.TestCase):
         fixture = oci_fixture.LayoutTests();fixture.setUp();self.addCleanup(fixture.doCleanups)
         self.digest = fixture.layout(nested=False);self.layout = fixture.root
         graph = oci.inspect_layout(self.layout, **{**fixture.expect, 'expected_index': self.digest})
+        self.graph = graph
         self.platforms = {name: row['manifest_digest'] for name, row in graph['platforms'].items()}
         self.index_body = (self.layout / 'index.json').read_text()
         prior = promotion_fixture.PromotionTests();prior.setUp()
@@ -95,18 +96,25 @@ class ReleaseOrderingTests(unittest.TestCase):
     def invoke(self, name, *, admit=None, history=None):
         return release.promote_verified(self.request, self.candidate, self.layout, registry_client=self.registry,
             admit=self.admit if admit is None else admit, history=self.history if history is None else history,
-            claim_sha256='e' * 64, publisher=self.publisher, output=self.root / name)
+            claim_sha256='e' * 64, publisher=self.publisher, output=self.root / name,
+            public_digest=self.public_digest)
 
-    def test_exact_candidate_is_read_uploaded_by_digest_rechecked_and_promoted(self):
+    def public_digest(self):
+        self.registry.events.append('public')
+        return {'schema_version': 1, 'status': 'verified', 'authenticated': False, 'complete': True,
+                'image_digest': self.digest, 'layout': str(self.layout), 'graph': copy.deepcopy(self.graph),
+                'producer_approval': False, 'execution_performed': False}
+
+    def test_exact_public_candidate_is_rechecked_before_version_assignment(self):
         receipt = self.invoke('accepted')
         self.assertEqual(receipt['status'], 'promoted')
         self.assertEqual(receipt['result']['image_digest'], self.digest)
         self.assertEqual(receipt['publisher'], self.publisher)
         self.assertEqual(receipt['claim_sha256'], 'e' * 64)
         events = self.registry.events
-        self.assertLess(events.index('read:absent'), events.index('content'))
-        self.assertLess(events.index('content'), events.index('version'))
-        self.assertIn('read:absent', events[events.index('content') + 1:events.index('version')])
+        self.assertNotIn('content', events)
+        self.assertLess(events.index('read:absent'), events.index('public'))
+        self.assertLess(events.index('public'), events.index('version'))
         self.assertIn('read:present', events[events.index('version') + 1:])
         self.assertEqual({p.name for p in (self.root / 'accepted').iterdir()}, {'promotion.json'})
         promotion.verify_receipt(receipt, request=self.request, expected_publisher=self.publisher,
@@ -116,17 +124,23 @@ class ReleaseOrderingTests(unittest.TestCase):
         self.registry.state = 'unavailable';self.registry.after_content = 'unavailable'
         with self.assertRaises(ValueError):self.invoke('unknown-namespace')
         self.assertEqual(self.registry.events[0], 'read:unavailable')
-        self.assertIn('content', self.registry.events)
+        self.assertNotIn('content', self.registry.events)
         self.assertNotIn('version', self.registry.events)
         self.assertFalse((self.root / 'unknown-namespace/promotion.json').exists())
 
-    def test_missing_namespace_can_be_initialized_by_digest_then_read_before_version(self):
-        self.registry.state = 'unavailable';self.registry.after_content = 'absent'
-        result = self.invoke('initialized')
-        self.assertEqual(result['status'], 'promoted')
-        self.assertEqual(self.registry.events[0], 'read:unavailable')
-        self.assertLess(self.registry.events.index('content'), self.registry.events.index('read:absent'))
-        self.assertLess(self.registry.events.index('read:absent'), self.registry.events.index('version'))
+    def test_private_or_unreadable_digest_never_assigns_a_version(self):
+        for mode in ('private', 'authenticated', 'wrong-digest'):
+            original = self.public_digest
+            def observe():
+                value = original()
+                if mode == 'private':raise ValueError('public digest is unavailable')
+                value['authenticated'] = mode == 'authenticated'
+                if mode == 'wrong-digest':value['image_digest'] = 'sha256:' + 'f' * 64
+                return value
+            self.public_digest = observe
+            with self.subTest(mode=mode), self.assertRaises(ValueError):self.invoke('not-public-' + mode)
+            self.assertNotIn('version', self.registry.events)
+            self.public_digest = original
 
     def test_conflicting_or_existing_tag_never_causes_a_new_copy(self):
         for state in ('conflict', 'present'):
@@ -140,7 +154,7 @@ class ReleaseOrderingTests(unittest.TestCase):
         self.registry = RepresentedRegistry(self)
         with self.assertRaises(ValueError):self.invoke('refused', admit=lambda _: False)
         self.assertNotIn('content', self.registry.events);self.assertNotIn('version', self.registry.events)
-        for stage in ('content', 'version'):
+        for stage in ('version',):
             self.registry = RepresentedRegistry(self)
             setattr(self.registry, stage + '_failure', True)
             with self.subTest(stage=stage), self.assertRaises((TimeoutError, ValueError)):

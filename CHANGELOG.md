@@ -2,6 +2,13 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#447](https://github.com/bijux/bijux-std/pull/447) — digest-only public image bootstrap
+
+- Finish immutable namespace bootstrap before assigning a version, with a strict request/claim-bound receipt and no release mapping.
+- Require complete credential-free readability of the tested digest before a separate promotion assigns the tag; keep authenticated absence and live admission guards.
+- Preserve seven native jobs, scoped write permissions, uncertainty holds and the exact historical M3 recovery; controller bootstrap adoption and actual publication remain separate prerequisites.
+- Allow ten minutes for owning short jobs and bind the matching signer/collector limits after a real cold-setup timeout; preserve per-test assertions and shared consumer defaults.
+
 ### [#443](https://github.com/bijux/bijux-std/pull/443) — digest-addressable image publication
 
 - Project the exact tested OCI parent into a digest-addressable ORAS transport without rebuilding or changing payload bytes; resolve it with the approved tool before protected copy.

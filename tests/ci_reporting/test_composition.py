@@ -49,13 +49,13 @@ class NativeCompositionTests(unittest.TestCase):
         for name, row in shared['jobs'].items():
             with self.subTest(job=name):
                 self.assertEqual(own['jobs'][name].get('timeout-minutes'),
-                                 5 if name in changed else row.get('timeout-minutes'))
+                                 10 if name in changed else row.get('timeout-minutes'))
                 if name in changed:
                     owners = COMPOSE.physical_owners({'jobs': {name: own['jobs'][name]}})
                     self.assertTrue(owners)
-                    self.assertTrue(all(expected[owner]['timeout_seconds'] == 300 for owner in owners))
-        self.assertEqual(own['jobs']['navigation-browsers']['timeout-minutes'], 5)
-        self.assertEqual(own['jobs']['frontend-public-faults']['timeout-minutes'], 5)
+                    self.assertTrue(all(expected[owner]['timeout_seconds'] == 600 for owner in owners))
+        self.assertEqual(own['jobs']['navigation-browsers']['timeout-minutes'], 10)
+        self.assertEqual(own['jobs']['frontend-public-faults']['timeout-minutes'], 10)
         self.assertEqual(shared['jobs']['navigation-browsers']['timeout-minutes'], 3)
         self.assertEqual(set(COMPOSE.physical_owners(own)), set(native_owners(ROOT, include_github_policy=True)))
 
