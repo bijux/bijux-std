@@ -32,7 +32,10 @@ Review the exact source before executing its bootstrap or Make commands.
 The broad capability inventory comes from the pinned source's existing
 `bijux-std-checks.yml`: `common`, `rust`, `python`, `node` and `gitlab`. Documentation rendering belongs to [bijux-ui](https://github.com/bijux/bijux-ui).
 `common` is required and includes the existing CI, Make, checks and GitHub source
-libraries. Files are copied below `.bijux/shared/`; GitHub sources there create no
+libraries. Previously accepted Std revisions that still list the historical `docs`
+capability can be selected for their supported non-doc components; that catalogue
+entry does not install documentation or make `docs` selectable. Files are copied
+below `.bijux/shared/`; GitHub sources there create no
 provider-discovered workflows, publication entrypoints or permissions. Independent
 finer component selection and generated workflow adoption remain separate work.
 
