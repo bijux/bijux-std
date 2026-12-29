@@ -622,7 +622,7 @@
     "shared/bijux-ci/bijux_ci/runtime/toolchain.py": "53f68b3708c1b42f50a80da85b9be4b9cf7f1db9b6b64742dee5d6b19e73bf2b",
     "shared/bijux-gh/ci/README.md": "3b60c99d119dbf8ee57875943c07b7b7f81b98e6e5b6ac3537d64891155f9a6d",
     "shared/bijux-gh/ci/collect_units.py": "e34cb18fe5153abcaa8c6b5efd976e155b9971f4388b55fd5fbdcb597df466be",
-    "shared/bijux-gh/ci/compose.py": "fb2ac1261bdafc4dda0bf27288adc10fd75d3b1a39beae025965da8c66fc7ed5",
+    "shared/bijux-gh/ci/compose.py": "d98c33227f23ef36154aa201787a1f0ff36aec2bfb95b76730f4b0b29082e80c",
     "shared/bijux-gh/ci/native.py": "de0af92578f7954eecfea5d0b780ed6ddd8d757d9e1d9f3b2da8a0c8d999c5e5",
     "shared/bijux-gh/ci/pack_frontend.py": "36d356057b00239b7bbf46aa0ab13fe4eaa9c0779a87064ff6ee465ca8621f7a",
     "shared/bijux-gh/ci/producer-signing.yml": "b181f27102c5d032d96a4c14d9c8805f1c979092e383989565a3d09c6cf326e0",

@@ -311,7 +311,7 @@
     "bijux-std": {
       ".github/required-status-checks.md": "f6b5df97bcbe5d66d080c2ed4c11ec47a0df5e75dc47f21b6696731a9070a4f9",
       ".github/rulesets/main-branch-protection.json": "55ca5fd295efb8a8ae8a3c268e20224ec3137766b735fa7624f9ad3908cda53f",
-      ".github/workflows/bijux-std.yml": "445bcf46fddb2ce0d88b06a08b525578a1adeeb6c224db8146e3feceb06fc00b",
+      ".github/workflows/bijux-std.yml": "a23f804b962f6190b30e951e7a62915d24f932501eb8a4130c586e378709dfaa",
       ".github/workflows/github-policy.yml": null,
       ".github/workflows/pr-approval-policy.yml": null,
       ".github/workflows/review-decision.yml": "bb9abc35ff6008192a338c4452f9424d5dd319ecc143fb5ab30d1a0afe76ad9b"

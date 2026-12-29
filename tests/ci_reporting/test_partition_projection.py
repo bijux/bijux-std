@@ -156,6 +156,18 @@ class PartitionProjectionTests(unittest.TestCase):
                 self.assertIn('CONTRACT_UNIT_PARTITION_COUNT='+str(count),run)
                 if count==6:self.assertEqual((json.dumps(workflow,indent=2)+'\n').encode(),baseline)
 
+    def test_only_owning_policy_family_selects_compact_contract_transport(self):
+        for owning in (False,True):
+            with self.subTest(owning=owning):
+                workflow=COMPOSE.compose(include_github_policy=owning)
+                checks=next(step for step in workflow['jobs']['checks']['steps']
+                            if step.get('name')=='Run exact owned standards or complete contract partition')
+                discovery=next(step for step in workflow['jobs']['contract-discovery']['steps']
+                               if step.get('name')=='Discover complete candidate cases without running them')
+                self.assertEqual(checks['env'].get('CONTRACT_UNIT_COMPACT'), '1' if owning else None)
+                self.assertEqual("'discover','--compact','--output'" in discovery['run'],owning)
+                self.assertEqual(len(workflow['jobs']['checks']['strategy']['matrix']['include']),7)
+
     def test_packer_marks_controls_without_overwriting_a_claimed_verification(self):
         directory=ROOT/'artifacts/ci-reporting/control-classification';directory.mkdir(parents=True,exist_ok=True)
         for reserved in (False,True):

@@ -219,7 +219,8 @@
           "name": "Run exact owned standards or complete contract partition",
           "env": {
             "CONTRACT_PARTITION": "${{ matrix.partition }}",
-            "CONTRACT_OPERATION": "${{ matrix.check }}"
+            "CONTRACT_OPERATION": "${{ matrix.check }}",
+            "CONTRACT_UNIT_COMPACT": "1"
           },
           "run": "set -euo pipefail\nif [[ \"$CONTRACT_OPERATION\" == standard ]]; then\n  sha256sum --check .github/bijux-std-shared.sha256\n  python3 .github/scripts/check_pinned_actions.py --manifest-managed .github/standards/repo-config.manifest.json --profile source .github/workflows\n  make bijux-std-checks\n  python3 -B shared/bijux-gh/ci/compose.py --check\nelse\n  python3 - <<'PY_CONTRACT'\nimport os,subprocess\nindex=int(os.environ['CONTRACT_PARTITION'])\nenv={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}\nsubprocess.run(['make','contract-tests' if index==0 else 'contract-unit-tests','CONTRACT_UNIT_PARTITION='+str(index),\n    'CONTRACT_UNIT_PARTITION_COUNT=6','CONTRACT_ARTIFACT_ROOT=artifacts/ci/partition-'+str(index)],env=env,check=True)\nPY_CONTRACT\nfi\n"
         },
@@ -1623,7 +1624,7 @@
         },
         {
           "name": "Discover complete candidate cases without running them",
-          "run": "set -euo pipefail\npython3 - <<'PY_DISCOVERY'\nimport os,subprocess\nfrom pathlib import Path\nenv={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}\nenv['PYTHONPATH']=str(Path('shared/bijux-ci').resolve())\nsubprocess.run(['python3','-B','-m','bijux_ci.contracts.cli','discover','--output','artifacts/ci/discovery.json'],env=env,check=True)\nPY_DISCOVERY\n"
+          "run": "set -euo pipefail\npython3 - <<'PY_DISCOVERY'\nimport os,subprocess\nfrom pathlib import Path\nenv={key:value for key,value in os.environ.items() if key not in {'GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_ID_TOKEN_REQUEST_TOKEN','GITLAB_CI'} and not key.startswith(('CI_','GITHUB_'))}\nenv['PYTHONPATH']=str(Path('shared/bijux-ci').resolve())\nsubprocess.run(['python3','-B','-m','bijux_ci.contracts.cli','discover','--compact','--output','artifacts/ci/discovery.json'],env=env,check=True)\nPY_DISCOVERY\n"
         },
         {
           "name": "Retain exact current-attempt contract-discovery",
