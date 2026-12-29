@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#454](https://github.com/bijux/bijux-std/pull/454) — standards-only execution reports
+
+- Admit an exact standards-only native job population without claiming frontend coverage.
+- Preserve full frontend evidence and the existing immutable signer for the active workflow; workflow cutover remains separate.
+
 ### [#453](https://github.com/bijux/bijux-std/pull/453) — UI-owned standards refresh
 
 - Preserve UI ownership during default shared refresh without adding unrelated components.
