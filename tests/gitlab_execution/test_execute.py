@@ -53,7 +53,8 @@ def make_contract_partition(root, index, artifact_root):
     python = tools / 'python3'
     if not python.exists():
         python.symlink_to(sys.executable)
-    environment = {**os.environ, 'PATH': str(tools) + os.pathsep + os.environ.get('PATH', '')}
+    environment = {**os.environ, 'PATH': str(tools) + os.pathsep + os.environ.get('PATH', ''),
+                   'CONTRACT_UNIT_COMPACT': '0'}
     return subprocess.run(['make', '--no-print-directory', 'contract-unit-tests',
         'CONTRACT_UNIT_PARTITION=' + str(index), 'CONTRACT_UNIT_PARTITION_COUNT=6',
         'CONTRACT_ARTIFACT_ROOT=' + artifact_root], cwd=root, env=environment, text=True, capture_output=True)
@@ -430,7 +431,8 @@ class ExecutionHarnessTests(unittest.TestCase):
     def test_acceptance_records_only_admitted_actual_jobs_and_never_publication_success(self):
         from unittest.mock import patch
         execute = module()
-        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
+        with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory, \
+                patch.dict(os.environ, {'CONTRACT_UNIT_COMPACT': '1'}):
             root = Path(directory)
             identity, admission, contracts = acceptance_fixture(root, execute)
             env = {'CI_PIPELINE_SOURCE': 'push', 'CI_COMMIT_REF_NAME': 'main', 'CI_COMMIT_REF_PROTECTED': 'true'}
