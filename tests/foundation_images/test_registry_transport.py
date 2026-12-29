@@ -15,9 +15,9 @@ from tests.foundation_images import test_oci as oci_fixtures
 
 
 class RegistryTransportTests(unittest.TestCase):
-    def fixture(self, nested):
+    def fixture(self, nested, *, change_index=None):
         fixture = oci_fixtures.LayoutTests();fixture.setUp();self.addCleanup(fixture.doCleanups)
-        digest = fixture.layout(nested=nested)
+        digest = fixture.layout(nested=nested, change_index=change_index)
         graph = oci.inspect_layout(fixture.root, **{**fixture.expect, 'expected_index': digest})
         return fixture, digest, graph
 
@@ -113,6 +113,26 @@ class RegistryTransportTests(unittest.TestCase):
         before = (fixture.root / 'index.json').read_bytes()
         with self.assertRaises(ValueError):registry.complete_download(fixture.root, digest)
         self.assertEqual((fixture.root / 'index.json').read_bytes(), before)
+
+    def test_complete_authenticated_extension_fields_must_match_including_scalar_types(self):
+        for mutation in ('unchanged', 'changed', 'omitted', 'boolean'):
+            with self.subTest(mutation=mutation):
+                fixture,digest,graph = self.fixture(True, change_index=lambda index:
+                    index['manifests'][0].update({'example-extra': 1}))
+                index = evidence.decode((fixture.root / 'index.json').read_bytes())
+                index['manifests'].extend(evidence.decode(graph['index_json'].encode())['manifests'])
+                child = index['manifests'][1]
+                if mutation == 'changed':child['example-extra'] = 2
+                elif mutation == 'omitted':child.pop('example-extra')
+                elif mutation == 'boolean':child['example-extra'] = True
+                raw = evidence.canonical(index);(fixture.root / 'index.json').write_bytes(raw)
+                if mutation == 'unchanged':
+                    registry.complete_download(fixture.root, digest)
+                    self.assertEqual(oci.inspect_layout(fixture.root, **{**fixture.expect,
+                        'expected_index': digest})['platforms'], graph['platforms'])
+                else:
+                    with self.assertRaises(ValueError):registry.complete_download(fixture.root, digest)
+                    self.assertEqual((fixture.root / 'index.json').read_bytes(), raw)
 
 
 if __name__ == '__main__':
