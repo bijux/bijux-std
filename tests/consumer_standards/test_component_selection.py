@@ -13,7 +13,7 @@ class ComponentSelectionTests(ConsumerFixture):
     def setUp(self):
         super().setUp()
         self.directories = tuple('bijux-' + name for name in
-                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'docs', 'gitlab'))
+                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'docs', 'gitlab', 'readme'))
         for name in self.directories:
             path = self.source / 'shared' / name / 'contract.txt'
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,6 +50,16 @@ class ComponentSelectionTests(ConsumerFixture):
         before = self.actual(); self.assertEqual(self.plan()[0], record); self.assertEqual(self.actual(), before)
         self.update(); self.assertEqual(set(self.actual()), expected | {ownership.LEDGER})
         first = self.actual(); self.assertEqual(self.update()['status'], 'unchanged'); self.assertEqual(self.actual(), first)
+
+    def test_readme_is_independent_and_legacy_capability_output_is_unchanged(self):
+        self.select('readme')
+        record, _ = self.plan()
+        self.assertEqual([item['id'] for item in record['effective_components']], ['readme'])
+        self.assertEqual(set(record['owned_paths']), {'.bijux/shared/bijux-readme/contract.txt'})
+        self.update(); self.assertEqual(self.update()['status'], 'unchanged')
+        self.value = {'schema': 1, 'source': self.value['source'], 'capabilities': ['rust']}
+        self.write_declaration(); self.update()
+        self.assertNotIn('.bijux/shared/bijux-readme/contract.txt', self.actual())
 
     def test_add_and_explicit_remove_preserve_consumer_prose_and_git_work(self):
         subprocess.run(['git', 'init', '--quiet', str(self.root)], check=True)

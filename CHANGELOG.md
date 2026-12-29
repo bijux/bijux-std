@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#441](https://github.com/bijux/bijux-std/pull/441) — independent README presentation
+
+- Select a repository presentation component that derives package facts from native metadata and preserves authored README content.
+- Plan, check, apply and roll back generated badge blocks, including explicitly selected legacy blocks.
+- Qualify isolated Rust, Python and documentation consumers; older component readers require an upgrade before selecting the expanded inventory.
+
 ### [#440](https://github.com/bijux/bijux-std/pull/440) — native OCI image construction
 
 - Own an immutable OCI-capable Buildx builder without changing the host default; retain uncertain creation and exact cleanup outcomes.
