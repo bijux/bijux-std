@@ -211,30 +211,30 @@ class ExactSourceRefreshTests(unittest.TestCase):
 
     def test_dry_run_reports_diff_pruned_and_legacy_trees_without_mutation(self):
         self.legacy_tree()
-        docs = self.consumer/'.bijux/shared/bijux-docs'
+        docs = self.consumer/'.bijux/shared/bijux-makes-py'
         docs.mkdir()
-        (docs/'marker.txt').write_text('previous docs capability\n')
+        (docs/'marker.txt').write_text('previous python capability\n')
         before = self.managed_snapshot()
         result = self.refresh(BIJUX_STD_UPDATE_DRY_RUN='1')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.managed_snapshot(), before)
         self.assertIn('-previous bytes', result.stdout)
         self.assertIn('+accepted bytes', result.stdout)
-        self.assertIn('Remove unselected managed directory .bijux/shared/bijux-docs', result.stdout)
+        self.assertIn('Remove unselected managed directory .bijux/shared/bijux-makes-py', result.stdout)
         self.assertIn('Remove legacy managed directory shared/bijux-makes', result.stdout)
 
     def test_recovery_snapshot_retains_pruned_capabilities_and_removed_legacy(self):
         self.legacy_tree()
-        docs = self.consumer/'.bijux/shared/bijux-docs'
+        docs = self.consumer/'.bijux/shared/bijux-makes-py'
         docs.mkdir()
-        (docs/'marker.txt').write_text('previous docs capability\n')
+        (docs/'marker.txt').write_text('previous python capability\n')
         result = self.refresh()
         self.assertEqual(result.returncode, 0, result.stderr)
         receipt = json.loads((self.consumer/'artifacts/bijux-std/source-provenance.json').read_text())
         recovery = Path(receipt['recovery_directory'])
         self.assertFalse(docs.exists())
         self.assertFalse((self.consumer/'shared/bijux-makes').exists())
-        self.assertEqual((recovery/'.bijux/shared/bijux-docs/marker.txt').read_text(),'previous docs capability\n')
+        self.assertEqual((recovery/'.bijux/shared/bijux-makes-py/marker.txt').read_text(),'previous python capability\n')
         self.assertEqual((recovery/'shared/bijux-makes/marker.txt').read_text(),'legacy bytes\n')
         self.assertEqual((recovery/'shared-dir-sha256.txt').read_text(),'previous manifest\n')
 

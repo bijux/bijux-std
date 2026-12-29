@@ -49,6 +49,12 @@ class ContractBootstrapTests(unittest.TestCase):
             self.assertFalse(any('ui-test-install' in ' '.join(argv) for argv in calls))
             self.assertTrue(environment['PATH'].startswith(str(interpreter.parent)))
 
+    def test_contract_lock_contains_no_ui_runtime(self):
+        lock=(ROOT/'shared/bijux-ci/bijux_ci/contracts/requirements.lock').read_text()
+        self.assertIn('pyyaml==6.0.3',lock)
+        for package in ('mkdocs==','mkdocs-material==','pymdown-extensions=='):
+            self.assertNotIn(package,lock)
+
     def test_existing_environment_is_preserved(self):
         with tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as directory:
             root = Path(directory)

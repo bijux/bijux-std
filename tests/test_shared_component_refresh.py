@@ -49,8 +49,12 @@ class SharedComponentRefreshTests(unittest.TestCase):
         pins.mkdir(parents=True)
         for name in ("bijux-std.sha", "bijux-docs.sha"):
             (pins / name).write_text(self.old_sha + "\n")
+        (pins / "bijux-ui.sha").write_text("a" * 40 + "\n")
         self.commit_consumer()
-        self.env = dict(os.environ, BIJUX_STD_CONFIG=str(SHARED / "bijux-std-checks.yml"),
+        legacy_config = self.base / "legacy-bijux-std-checks.yml"
+        legacy_config.write_bytes(subprocess.check_output(["git", "-C", str(ROOT), "show",
+            "a4986be21e47bc4f9ae32f7b867c8b7fad77ab89:shared/bijux-checks/bijux-std-checks.yml"]))
+        self.env = dict(os.environ, BIJUX_STD_CONFIG=str(legacy_config),
                         BIJUX_STD_GIT_URL=str(self.source), BIJUX_STD_REF=self.new_sha,
                         BIJUX_STD_CAPABILITIES="common", BIJUX_STD_SELF_REPO_MODE="off",
                         BIJUX_STD_ALLOW_LOCAL_SOURCE="1", BIJUX_STD_UPDATE_PRESERVE_UNSELECTED="1")
@@ -119,21 +123,14 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.env.pop('BIJUX_STD_CAPABILITIES')
         self.env['BIJUX_STD_UPDATE_PRESERVE_UNSELECTED'] = '0'
 
-    def test_legacy_default_still_refreshes_docs(self):
-        self.select_default_inventory()
-        shutil.rmtree(self.consumer / '.bijux/shared/bijux-docs')
-        manifest = self.consumer / '.bijux/shared/shared-dir-sha256.txt'
-        manifest.write_text(''.join(row for row in manifest.read_text().splitlines(keepends=True)
-                                    if row.split()[-1:] != ['shared/bijux-docs']))
-        self.commit_consumer()
-        result = self.refresh()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual((self.consumer / '.bijux/shared/bijux-docs/contract.txt').read_text(), 'new component\n')
+    def test_legacy_consumer_without_ui_pin_requires_migration(self):
+        self.git(self.consumer, 'rm', '-q', '.github/standards/bijux-ui.sha')
+        self.git(self.consumer, 'commit', '-qm', 'test(std): retain legacy source selection')
+        result = self.assert_refusal_preserves_inputs()
+        self.assertIn('documentation moved to bijux-ui', result.stderr)
 
     def test_ui_pin_default_removes_docs_and_does_not_restore_it(self):
         self.select_default_inventory()
-        (self.consumer / '.github/standards/bijux-ui.sha').write_text('a' * 40 + '\n')
-        self.commit_consumer()
         before = self.snapshot()
         plan = self.refresh(BIJUX_STD_UPDATE_DRY_RUN='1')
         self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
@@ -154,15 +151,14 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), first)
         self.assertFalse((self.consumer / '.bijux/shared/bijux-docs').exists())
 
-    def test_ui_pin_preserves_explicit_legacy_docs_selection(self):
-        (self.consumer / '.github/standards/bijux-ui.sha').write_text('a' * 40 + '\n')
-        self.commit_consumer()
-        result = self.refresh(BIJUX_STD_CAPABILITIES='docs', BIJUX_STD_UPDATE_PRESERVE_UNSELECTED='0')
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual((self.consumer / '.bijux/shared/bijux-docs/contract.txt').read_text(), 'new component\n')
+    def test_ui_pin_refuses_removed_docs_capability(self):
+        result = self.assert_refusal_preserves_inputs(BIJUX_STD_CAPABILITIES='docs', BIJUX_STD_UPDATE_PRESERVE_UNSELECTED='0')
+        self.assertIn('documentation moved to bijux-ui', result.stderr)
 
     def test_malformed_or_untracked_ui_pin_refuses_refresh(self):
         pin = self.consumer / '.github/standards/bijux-ui.sha'
+        self.git(self.consumer, 'rm', '--cached', '-q', '.github/standards/bijux-ui.sha')
+        self.git(self.consumer, 'commit', '-qm', 'test(std): remove tracked ui pin')
         pin.write_text('not-a-commit\n')
         result = self.assert_refusal_preserves_inputs()
         self.assertIn('tracked pin', result.stderr)
@@ -391,102 +387,13 @@ class SharedComponentRefreshTests(unittest.TestCase):
         result = self.assert_refusal_preserves_inputs()
         self.assertIn("regular source paths", result.stderr)
 
-    def prepare_full_reader_contract(self):
-        tree = self.source / "shared/bijux-docs"
-        shutil.rmtree(tree)
-        shutil.copytree(ROOT / "shared/bijux-docs", tree,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        workflow = self.source / "shared/bijux-gh/workflows"
-        workflow.mkdir()
-        shutil.copy(ROOT / "shared/bijux-gh/workflows/release-pypi.yml", workflow)
-        self.write_manifest()
-        self.git(self.source, "add", "shared")
-        self.git(self.source, "commit", "-qm", "test(docs): define complete native reader contract")
-        self.old_sha = self.git(self.source, "rev-parse", "HEAD").stdout.strip()
-        shutil.rmtree(self.consumer / ".bijux/shared")
-        shutil.copytree(self.source / "shared", self.consumer / ".bijux/shared")
-        (tree / "reader-contract-fixture.txt").write_text("different reader source\n")
-        (self.source / "shared/bijux-makes/contract.txt").write_text("new workflow common contract\n")
-        self.write_manifest()
-        self.git(self.source, "add", "shared")
-        self.git(self.source, "commit", "-qm", "test(std): separate workflow and reader source bytes")
-        self.new_sha = self.git(self.source, "rev-parse", "HEAD").stdout.strip()
-        # Actual canonical shell/navigation/release checks remain active.
-        shutil.copytree(ROOT / ".github/scripts", self.consumer / ".github/scripts",
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        shutil.copy(ROOT / ".github/standards/repo-config.manifest.json",
-                    self.consumer / ".github/standards/repo-config.manifest.json")
-        for name in ("bijux-makes", "bijux-checks", "bijux-gh"):
-            shutil.rmtree(self.consumer / ".bijux/shared" / name)
-            shutil.copytree(self.source / "shared" / name, self.consumer / ".bijux/shared" / name)
-        self.env["BIJUX_STD_REF"] = self.new_sha
-        (self.consumer / ".github/standards/bijux-std.sha").write_text(self.new_sha + "\n")
-        (self.consumer / ".github/standards/bijux-docs.sha").write_text(self.old_sha + "\n")
-        manifest = self.consumer / ".bijux/shared/shared-dir-sha256.txt"
-        manifest.write_text("".join(f"{self.digest(self.consumer / '.bijux/shared' / name)} shared/{name}\n" for name in DIRECTORIES))
-        self.commit_consumer()
 
-    def check_components(self, **values):
-        env = dict(self.env, BIJUX_STD_CAPABILITIES="docs python rust", BIJUX_STD_STRICT_REMOTE="1",
-                   BIJUX_STD_REQUIRE_REMOTE_MATCH="1", PYTHONPYCACHEPREFIX=str(self.consumer / "artifacts/pycache"))
-        env.update(values)
-        return subprocess.run(["bash", str(SHARED / "check-bijux-std.sh")], cwd=self.consumer,
-                              env=env, text=True, capture_output=True)
 
-    def test_full_checker_admits_exact_new_common_and_retained_docs_sources(self):
-        self.prepare_full_reader_contract()
-        result = self.check_components()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Complete navigation source", result.stdout)
-        self.assertIn("bijux-std check passed", result.stdout)
 
-    def test_full_checker_refuses_wrong_documentation_pin_and_matching_local_hash(self):
-        self.prepare_full_reader_contract()
-        (self.consumer / ".github/standards/bijux-docs.sha").write_text(self.new_sha + "\n")
-        result = self.check_components()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("manifest drift", result.stderr)
 
-    def test_full_checker_refuses_changed_retained_docs_even_with_rehashed_manifest(self):
-        self.prepare_full_reader_contract()
-        tree = self.consumer / ".bijux/shared/bijux-docs"
-        (tree / "reader-contract-fixture.txt").write_text("unaccepted reader change\n")
-        manifest = self.consumer / ".bijux/shared/shared-dir-sha256.txt"
-        rows = manifest.read_text().splitlines()
-        rows = [f"{self.digest(tree)} shared/bijux-docs" if row.endswith(" shared/bijux-docs") else row for row in rows]
-        manifest.write_text("\n".join(rows) + "\n")
-        result = self.check_components()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("manifest drift", result.stderr)
 
-    def test_paired_checker_rejects_non_official_authority_without_local_opt_in(self):
-        self.prepare_full_reader_contract()
-        result = self.check_components(BIJUX_STD_ALLOW_LOCAL_SOURCE="0")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("GitHub source", result.stderr)
 
-    def test_provider_uses_own_shared_source_despite_historical_metadata_pins(self):
-        self.prepare_full_reader_contract()
-        provider = self.base / "owned-standard"
-        self.consumer.rename(provider)
-        self.consumer = provider
-        shutil.rmtree(provider / ".bijux")
-        shutil.copytree(self.source / "shared", provider / "shared")
-        result = self.check_components()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertNotIn("documentation-source", result.stdout)
 
-    def test_default_same_pin_non_strict_fallback_is_retained(self):
-        self.prepare_full_reader_contract()
-        fallback = self.base / "fallback-source"
-        self.git(self.base, "clone", "-q", str(self.source), str(fallback))
-        self.git(fallback, "checkout", "-q", "--detach", self.old_sha)
-        shutil.rmtree(self.consumer / ".bijux/shared")
-        shutil.copytree(fallback / "shared", self.consumer / ".bijux/shared")
-        result = self.check_components(BIJUX_STD_REF=self.old_sha, BIJUX_STD_GIT_URL=str(self.base / "unavailable-origin"),
-                                       BIJUX_STD_STRICT_REMOTE="0", BIJUX_STD_ROOT=str(fallback))
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("using local bijux-std manifest", result.stdout)
 
     def test_additive_provider_mode_is_refused_even_with_forced_external_mode(self):
         provider = self.base / "owned-standard"

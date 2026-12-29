@@ -19,18 +19,11 @@ class GitLabPipelineTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
-    def test_preserves_complete_physical_browser_and_frontend_inventory(self):
-        module = self.module()
-        jobs = module.job_contracts(ROOT)
-        browsers = [name for name, value in jobs.items() if value["operation"] == "browser"]
-        self.assertEqual(len(browsers), 54)
-        self.assertIn("std / navigation reader-history / webkit", browsers)
-        self.assertEqual(sum(v["frontend"] for v in jobs.values()), 74)
-        self.assertEqual(len(jobs), 84)
-        self.assertEqual(jobs["std / diagram dependency qualification"]["operation"], "diagram-dependency")
-        self.assertEqual(jobs["std / diagram dependency qualification"]["image"], module.PLAYWRIGHT_IMAGE)
-        self.assertEqual(jobs["std / navigation fixtures"]["image"], module.PLAYWRIGHT_IMAGE)
-        self.assertEqual(jobs["std / navigation reader-history / webkit"]["image"], module.PLAYWRIGHT_IMAGE)
+    def test_standards_inventory_excludes_ui_owners(self):
+        jobs=self.module().job_contracts(ROOT)
+        self.assertEqual(len(jobs),10)
+        self.assertTrue(all(not row['frontend'] for row in jobs.values()))
+        self.assertFalse(any(row['operation'] in {'browser','renderer','catalogue'} for row in jobs.values()))
 
     def test_six_fresh_contract_partitions_are_distinct_mandatory_physical_owners(self):
         module = self.module()
@@ -56,10 +49,7 @@ class GitLabPipelineTests(unittest.TestCase):
                           if pipeline[name].get('needs') == []},
                          {name for name, contract in contracts.items()
                           if contract['operation'] in {'standard', 'contracts', 'policy'}})
-        self.assertEqual(pipeline['std / navigation fixtures']['needs'], ['std / input plan'])
-        self.assertEqual(pipeline['std / navigation reader-history / webkit']['needs'],
-                         ['std / navigation fixtures'])
-        self.assertNotIn('needs', pipeline['std / navigation'])
+        self.assertNotIn('std / navigation fixtures',pipeline)
         self.assertNotIn('needs', pipeline['std / report'])
 
     def test_pipeline_uses_canonical_guard_and_has_no_mirror_writer(self):
@@ -86,7 +76,7 @@ class GitLabPipelineTests(unittest.TestCase):
         self.assertEqual(pipeline["std / contracts"]["image"], "ruby:3.3.12-bookworm")
         self.assertIn("python3-yaml", " ".join(pipeline["std / contracts"]["before_script"]))
         self.assertEqual(pipeline["std / report"]["artifacts"]["expire_in"], "1 year")
-        self.assertEqual(pipeline["std / navigation fixtures"]["artifacts"]["expire_in"], "14 days")
+        self.assertEqual(pipeline["std / input plan"]["artifacts"]["expire_in"], "14 days")
 
     def test_generated_include_reproduces_the_committed_configuration(self):
         module = self.module()
@@ -94,14 +84,6 @@ class GitLabPipelineTests(unittest.TestCase):
         self.assertTrue(target.is_file(), "Generated GitLab include is required")
         self.assertEqual(json.loads(target.read_text()), module.compose(ROOT))
 
-    def test_frontend_jobs_use_the_verified_prepared_runtime_without_system_installs(self):
-        module = self.module()
-        pipeline = module.compose(ROOT)
-        self.assertTrue(module.PLAYWRIGHT_IMAGE.startswith('registry.gitlab.com/bijux-oss/bijux-std/ci-runtime@sha256:'))
-        for name, contract in module.job_contracts(ROOT).items():
-            if contract['frontend']:
-                self.assertEqual(pipeline[name]['before_script'], [])
-                self.assertEqual(pipeline[name]['timeout'], '5 minutes' if contract['operation']=='renderer' else '3 minutes')
 
     def test_runtime_pin_rejects_changed_inputs_and_foreign_registry_or_builder(self):
         module = self.module()

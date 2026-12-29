@@ -195,6 +195,9 @@ class FoundationAuthorityTests(unittest.TestCase):
         images = baseline['foundation_images']
         action_updates = baseline['shared_action_updates']
         consumer_reviews = baseline['current_head_consumer_reviews']
+        ui_publication = baseline['ui_documentation_publication']
+        self.assertEqual(set(ui_publication), {name for name, entry in self.repositories.items() if 'deploy-docs' in entry['workflow_allowlist']})
+        self.assertTrue(all(set(paths) == {'.github/workflows/deploy-docs.yml'} for paths in ui_publication.values()))
         self.assertEqual(set(consumer_reviews), {'bijux-core', 'bijux-gnss'})
         self.assertTrue(all(set(paths) == {'.github/workflows/pr-approval-policy.yml'} for paths in consumer_reviews.values()))
         self.assertEqual(set(action_updates), {'bijux-atlas', 'bijux-canon', 'bijux-core', 'bijux-genomics', 'bijux-phylogenetics', 'bijux-pollenomics', 'bijux-proteomics', 'bijux-gnss'})
@@ -217,7 +220,7 @@ class FoundationAuthorityTests(unittest.TestCase):
                            for path, body in sorted(generated.items())}
                 self.assertEqual(set(admission[name]), {'.github/workflows/bijux-std.yml',
                                                         '.github/workflows/github-policy.yml'})
-                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name], **archives.get(name, {}), **native.get(name, {}), **images.get(name, {}), **action_updates.get(name, {}), **consumer_reviews.get(name, {})})
+                self.assertEqual(digests, {**baseline['repositories'][name], **admission[name], **archives.get(name, {}), **native.get(name, {}), **images.get(name, {}), **action_updates.get(name, {}), **consumer_reviews.get(name, {}), **ui_publication.get(name, {})})
 
     def test_preview_rejects_a_manifest_omission_shared_by_both_runs(self):
         incomplete = copy.deepcopy(self.manifest)

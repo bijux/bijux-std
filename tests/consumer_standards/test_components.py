@@ -36,9 +36,9 @@ class ComponentCatalogueTests(ConsumerFixture):
 
     def test_independent_inventory_rejects_empty_omitted_duplicate_and_foreign_ownership(self):
         mutations = [lambda v: v['components']['make'].update(directories=[]),
-                     lambda v: v['components'].pop('docs'),
-                     lambda v: v['components']['docs'].update(directories=['shared/bijux-makes']),
-                     lambda v: v['components']['docs'].update(directories=['shared/unknown'])]
+                     lambda v: v['components'].pop('readme'),
+                     lambda v: v['components']['readme'].update(directories=['shared/bijux-makes']),
+                     lambda v: v['components']['readme'].update(directories=['shared/unknown'])]
         for mutation in mutations:
             with self.subTest(mutation=mutation):
                 self.changed(mutation)
@@ -46,8 +46,8 @@ class ComponentCatalogueTests(ConsumerFixture):
                     components.resolve(self.source, self.revision, [{'id': 'make-rust', 'version': 1}])
 
     def test_missing_incompatible_and_cyclic_dependencies_refuse_even_unselected(self):
-        for dependency in ({'id': 'unknown', 'version': 1}, {'id': 'make', 'version': 2}, {'id': 'docs', 'version': 1}):
-            self.changed(lambda v: v['components']['docs'].update(dependencies=[dependency]))
+        for dependency in ({'id': 'unknown', 'version': 1}, {'id': 'make', 'version': 2}, {'id': 'readme', 'version': 1}):
+            self.changed(lambda v: v['components']['readme'].update(dependencies=[dependency]))
             with self.subTest(dependency=dependency), self.assertRaisesRegex(ConsumerError, 'dependency'):
                 components.resolve(self.source, self.revision, [{'id': 'make-rust', 'version': 1}])
 

@@ -14,7 +14,7 @@ FAMILY=importlib.import_module('bijux_ci.reporting.family')
 class NativePopulationTests(unittest.TestCase):
     def fixture(self):
         expected={'std / contracts':dict(timeout_seconds=1800,frontend=False),
-                  'std / navigation':dict(timeout_seconds=180,frontend=True),
+                  'std / policy':dict(timeout_seconds=180,frontend=False),
                   'std / report':dict(timeout_seconds=1200,frontend=False)}
         run=dict(id=12,run_attempt=2,workflow_id=55,check_suite_id=66,head_sha='b'*40,repository=dict(id=77))
         jobs=[];checks=[]
@@ -30,27 +30,6 @@ class NativePopulationTests(unittest.TestCase):
                     jobs=dict(total_count=3,jobs=jobs),checks=dict(total_count=3,check_runs=checks))
         return expected,native
 
-    def test_owning_frontend_budget_is_explicit_and_other_profiles_stay_unchanged(self):
-        target = 'std / navigation search-modality / chromium'
-        old = FAMILY.native_owners(ROOT)
-        current = FAMILY.native_owners(ROOT, include_github_policy=True)
-        self.assertEqual(current[target]['timeout_seconds'], 600)
-        self.assertEqual(old[target]['timeout_seconds'], 180)
-        for name, row in old.items():
-            expected = dict(row)
-            if row['timeout_seconds'] == 180 or row['operation'] == 'plan':
-                expected['timeout_seconds'] = 600
-            with self.subTest(owner=name):
-                self.assertEqual(current[name], expected)
-        expected, native = self.fixture()
-        expected['std / navigation']['timeout_seconds'] = current[target]['timeout_seconds']
-        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:05:03Z'
-        self.assertEqual(len(FAMILY.population(expected, native)), 3)
-        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:10:00Z'
-        self.assertEqual(len(FAMILY.population(expected, native)), 3)
-        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:10:01Z'
-        with self.assertRaises(ValueError):
-            FAMILY.population(expected, native)
 
     def test_complete_success_and_explicit_pending_report_are_separate(self):
         expected,native=self.fixture();self.assertEqual(len(FAMILY.population(expected,native)),3)
@@ -96,7 +75,7 @@ class NativePopulationTests(unittest.TestCase):
             expected,native=self.fixture();native['jobs']['jobs'][0]['conclusion']=result
             native['checks']['check_runs'][0]['conclusion']=result
             with self.subTest(result=result),self.assertRaises(ValueError):FAMILY.population(expected,native)
-        expected,native=self.fixture();native['jobs']['jobs'][1]['completed_at']='2026-12-27T10:03:01Z'
+        expected,native=self.fixture();native['jobs']['jobs'][1]['completed_at']='2026-12-27T10:03:02Z'
         with self.assertRaises(ValueError):FAMILY.population(expected,native)
 
 
@@ -116,7 +95,7 @@ class NativePopulationTests(unittest.TestCase):
                 layout_sha256=discovery['layout_sha256'],universe_ids=universe,universe_sha256=discovery['universe_sha256'],
                 expected_ids=ids,executed_ids=ids,case_results=[dict(id=name,status='passed',duration_ns=1) for name in ids],
                 **{key:[] for key in ('failures','errors','skips','expected_failures','unexpected_successes','discovery_errors')}))
-        frontend=dict(status='passed',source_identity=dict(head='a'*40),executed_cases=1,expected_case_ids=[['navigation','case']],executed_case_ids=[['navigation','case']])
+        frontend=None
         native['jobs']['jobs'][2].update(status='in_progress',conclusion=None,completed_at=None)
         native['checks']['check_runs'][2].update(status='in_progress',conclusion=None)
         value=FAMILY.report(expected,native,source='a'*40,discovery=discovery,repeated_discovery=discovery,partitions=partitions,frontend=frontend)
