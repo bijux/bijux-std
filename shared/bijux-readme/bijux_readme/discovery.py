@@ -55,3 +55,21 @@ def discover(root, kind, *, workspace_key=None):
                 result.append(filename)
     require(result and len(result) == len(set(result)), 'Native package membership is missing or duplicated')
     return sorted(result)
+
+
+def python_public(root, manifests, workspace_key):
+    """Use the existing catalogue's badge selection; do not infer publication."""
+    if workspace_key is None:
+        return []
+    source = document(root, 'pyproject.toml')
+    catalogue = source.get('tool', {}).get(workspace_key)
+    require(isinstance(catalogue, dict), 'Existing Python package catalogue is unavailable')
+    packages = catalogue.get('packages'); public = catalogue.get('badge_packages', [])
+    directories = catalogue.get('package_dirs', {})
+    require(isinstance(packages, list) and isinstance(public, list) and isinstance(directories, dict)
+            and all(isinstance(name, str) and name for name in public)
+            and len(public) == len(set(public)) and set(public) <= set(packages),
+            'Python public badge selection must use distinct native catalogue packages')
+    selected = members(root, [directories.get(name, 'packages/' + name) for name in public], [], 'pyproject.toml') if public else []
+    require(set(selected) <= set(manifests), 'Python public selection differs from discovered packages')
+    return selected

@@ -30,7 +30,8 @@ class Availability:
         metadata.link(url)
         if url in self.results: return self.results[url]['state']
         remaining = 30 - (time.monotonic() - self.started)
-        metadata.require(len(self.results) < 12 and remaining > 0, 'Public destination observation budget exhausted')
+        metadata.require(len(self.results) < 2 * metadata.MAX_PACKAGES + 9 and remaining > 0,
+                         'Public destination observation budget exhausted')
         status = None
         try:
             with self.opener.open(Request(url, method='HEAD', headers={'User-Agent':'bijux-readme/1'}), timeout=min(4, remaining)) as response:
@@ -54,7 +55,8 @@ def prepare(root, declaration, observer=None):
     metadata.require(isinstance(config, dict) and config.get('kind') in {'rust','python','docs'}, 'Declare a supported README stack')
     manifests = discovery.discover(root, config['kind'], workspace_key=config.get('workspace_key'))
     if config['kind'] == 'rust': packages = metadata.rust(root, manifests)
-    elif config['kind'] == 'python': packages = metadata.python(root, manifests)
+    elif config['kind'] == 'python':
+        packages = metadata.python(root, manifests, public_manifests=discovery.python_public(root, manifests, config.get('workspace_key')))
     else: packages = []
     return presentation.plan(root, config, packages, observe=observer)
 
@@ -63,7 +65,7 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path.cwd())
     parser.add_argument('--declaration', default='bijux-readme.json')
-    parser.add_argument('--observe', action='store_true', help='explicitly observe up to12 public URLs, with a30s total bound')
+    parser.add_argument('--observe', action='store_true', help='explicitly observe public URLs within a 30 second total bound')
     parser.add_argument('operation', choices=('plan','check','update','rollback'))
     parser.add_argument('--plan-sha256'); parser.add_argument('--receipt', type=Path)
     args = parser.parse_args(arguments)

@@ -5,8 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[2]
 CLI=ROOT/'shared/bijux-readme/readme.py'
+with patch.object(sys, 'path', [str(ROOT/'shared/bijux-readme'), *sys.path]):
+    from bijux_readme.cli import Availability
 
 class CLIControls(unittest.TestCase):
     def setUp(self):
@@ -48,3 +51,26 @@ class CLIControls(unittest.TestCase):
         (self.root/'bijux-readme.json').write_text('{"schema":1,"schema":1,"kind":"docs"}')
         self.call('plan',expected=2)
         self.configure('unknown');self.call('plan',expected=2)
+
+    def test_explicit_legacy_migration_rolls_back_original_bytes(self):
+        self.configure('docs')
+        declaration = self.root/'bijux-readme.json'; value = json.loads(declaration.read_text())
+        value['legacy_marker'] = 'reader-badges'; declaration.write_text(json.dumps(value))
+        original = b'# Reader\n\n<!-- reader-badges:generated:start -->\nOld badge\n<!-- reader-badges:generated:end -->\n\nAuthored prose.\n'
+        self.readme.write_bytes(original)
+        plan = self.call('plan'); applied = self.call('update','--plan-sha256',plan['plan_sha256'])
+        self.assertIn('Authored prose.',self.readme.read_text()); self.call('check')
+        self.call('rollback','--receipt',applied['receipt']); self.assertEqual(self.readme.read_bytes(),original)
+
+    def test_observer_accepts_representative_package_counts_without_repeated_requests(self):
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+        class Opener:
+            calls = 0
+            def open(self, *_args, **_kwargs): self.calls += 1; return Response()
+        observer = Availability(); observer.opener = Opener()
+        for index in range(13): self.assertEqual(observer(f'https://example.com/package/{index}'), 'verified')
+        self.assertEqual(observer('https://example.com/package/0'), 'verified')
+        self.assertEqual(observer.opener.calls, 13)

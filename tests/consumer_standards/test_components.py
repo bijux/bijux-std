@@ -50,3 +50,22 @@ class ComponentCatalogueTests(ConsumerFixture):
             self.changed(lambda v: v['components']['docs'].update(dependencies=[dependency]))
             with self.subTest(dependency=dependency), self.assertRaisesRegex(ConsumerError, 'dependency'):
                 components.resolve(self.source, self.revision, [{'id': 'make-rust', 'version': 1}])
+
+    def test_package_inventory_refuses_duplicates_and_missing_broad_directories(self):
+        path = self.source / 'shared/bijux-checks/bijux-std-checks.yml'
+        original = path.read_text()
+        for text in (original.replace('  - shared/bijux-ci\n', '  - shared/bijux-ci\n  - shared/bijux-ci\n', 1),
+                     original.replace('  - shared/bijux-ci\n', '', 1)):
+            path.write_text(text); self.commit_source()
+            with self.assertRaisesRegex(ConsumerError, 'inventory'):
+                components.resolve(self.source, self.revision, [{'id': 'make-rust', 'version': 1}])
+        path.write_text(original)
+
+    def test_current_component_reader_accepts_previous_nine_directory_inventory(self):
+        checks = self.source / 'shared/bijux-checks/bijux-std-checks.yml'
+        checks.write_text(checks.read_text().replace('  - shared/bijux-readme\n', '', 1))
+        catalogue = json.loads(self.catalogue.read_text())
+        del catalogue['components']['readme']
+        self.catalogue.write_text(json.dumps(catalogue)); self.commit_source()
+        rows = components.resolve(self.source, self.revision, [{'id': 'make-rust', 'version': 1}])
+        self.assertEqual([row['id'] for row in rows], ['make', 'make-rust'])

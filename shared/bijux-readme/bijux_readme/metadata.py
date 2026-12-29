@@ -94,9 +94,15 @@ def rust(root, manifests, *, workspace='Cargo.toml'):
     return rows(root, manifests, 'rust', inherited)
 
 
-def python(root, manifests):
+def python(root, manifests, *, public_manifests=()):
     """Existing Python catalogues supply manifests; no second package registry exists."""
-    return rows(root, manifests, 'python')
+    require(isinstance(public_manifests, (list, tuple)) and len(set(public_manifests)) == len(public_manifests)
+            and set(public_manifests) <= set(manifests), 'Public Python selection must be a subset of native package manifests')
+    result = rows(root, manifests, 'python')
+    for package in result:
+        if package['manifest'] not in public_manifests:
+            package['distribution'] = None
+    return result
 
 
 def documentation(repository, site):

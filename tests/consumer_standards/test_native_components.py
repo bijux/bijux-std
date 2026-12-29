@@ -12,10 +12,10 @@ class NativeComponentTests(ConsumerFixture):
     def setUp(self):
         super().setUp()
         self.directories = tuple('bijux-' + name for name in
-                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'docs', 'gitlab'))
+                                 ('ci', 'checks', 'makes', 'makes-rs', 'makes-py', 'makes-node', 'gh', 'docs', 'gitlab', 'readme'))
         for name in self.directories:
             path = self.source / 'shared' / name
-            if name in ('bijux-makes', 'bijux-makes-rs', 'bijux-ci', 'bijux-gh'):
+            if name in ('bijux-makes', 'bijux-makes-rs', 'bijux-ci', 'bijux-gh', 'bijux-readme'):
                 shutil.rmtree(path, ignore_errors=True)
                 shutil.copytree(ROOT / 'shared' / name, path,
                                 ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -114,3 +114,18 @@ class NativeComponentTests(ConsumerFixture):
         print(json.dumps({'qualification': 'inert-github-library', 'fixture_source': self.revision,
                           'owned_files': len(actual), 'workflow_entrypoints_created': False,
                           'rust_make_installed': False, 'docs_installed': False}, sort_keys=True))
+
+    def test_selected_readme_component_runs_its_installed_entrypoint(self):
+        discover = self.install('readme')
+        self.assertEqual([row['id'] for row in discover['effective_components']], ['readme'])
+        self.assertFalse((self.root / '.bijux/shared/bijux-makes').exists())
+        (self.root / 'README.md').write_text('# Reader\n\nAuthored prose.\n')
+        (self.root / 'bijux-readme.json').write_text(json.dumps({
+            'schema': 1, 'kind': 'docs', 'repository': 'https://github.com/example/reader',
+            'purpose': 'Read the documentation.', 'capabilities': ['Find the guides.'],
+        }))
+        command = [sys.executable, '-I', '-B', str(self.root / '.bijux/shared/bijux-readme/readme.py'),
+                   '--root', str(self.root), 'plan']
+        result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)['status'], 'drift')

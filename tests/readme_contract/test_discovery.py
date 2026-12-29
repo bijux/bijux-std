@@ -25,10 +25,12 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(discovery.discover(self.root,'rust'),['crates/one/Cargo.toml','crates/two/Cargo.toml'])
 
     def test_python_native_workspace_and_existing_catalogue(self):
-        self.write('pyproject.toml','[tool.uv.workspace]\nmembers=["packages/*"]\n[tool.reader]\npackages=["one"]\n')
+        self.write('pyproject.toml','[tool.uv.workspace]\nmembers=["packages/*"]\n[tool.reader]\npackages=["one"]\nbadge_packages=["one"]\n')
         self.write('packages/one/pyproject.toml','[project]\nname="one"\n')
         self.assertEqual(discovery.discover(self.root,'python'),['packages/one/pyproject.toml'])
         self.assertEqual(discovery.discover(self.root,'python',workspace_key='reader'),['packages/one/pyproject.toml'])
+        self.assertEqual(discovery.python_public(self.root,['packages/one/pyproject.toml'],'reader'),['packages/one/pyproject.toml'])
+        self.assertEqual(discovery.python_public(self.root,['packages/one/pyproject.toml'],None),[])
         self.assertEqual(discovery.discover(self.root,'docs'),[])
 
     def test_missing_escaping_recursive_and_aliased_members_refuse(self):

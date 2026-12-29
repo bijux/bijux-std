@@ -30,6 +30,8 @@ class MetadataTests(unittest.TestCase):
         value = MODULE.python(self.root, ['pyproject.toml'])[0]
         self.assertEqual(value['documentation'], 'https://example.com/reader/')
         self.assertIsNone(value['repository']); self.assertIsNone(value['container'])
+        self.assertIsNone(value['distribution'])
+        self.assertEqual(MODULE.python(self.root, ['pyproject.toml'], public_manifests=['pyproject.toml'])[0]['distribution'], 'pypi')
 
     def test_duplicate_unknown_and_aliased_manifests_refuse(self):
         self.write('one.toml', '[project]\nname="reader"\n'); self.write('two.toml', '[project]\nname="reader"\n')
@@ -50,6 +52,7 @@ class MetadataTests(unittest.TestCase):
         self.assertIsNone(MODULE.rust(self.root, ['package.toml'])[0]['distribution'])
         self.write('pyproject.toml', '[project]\nname="internal"\nclassifiers=["Private :: Do Not Upload"]\n')
         self.assertIsNone(MODULE.python(self.root, ['pyproject.toml'])[0]['distribution'])
+        self.assertIsNone(MODULE.python(self.root, ['pyproject.toml'], public_manifests=['pyproject.toml'])[0]['distribution'])
         self.write('other.toml', '[project]\nname="internal"\nclassifiers="invalid"\n')
         with self.assertRaises(ValueError): MODULE.python(self.root, ['other.toml'])
 

@@ -52,6 +52,30 @@ class PresentationTests(unittest.TestCase):
         value,_=MODULE.block({**self.config,'purpose':'<script>not markup</script>'},[])
         self.assertIn('&lt;script&gt;',value);self.assertNotIn('<script>',value)
 
+    def test_url_punctuation_cannot_escape_markdown_destination(self):
+        value, _ = MODULE.block({**self.config, 'documentation': 'https://example.com/docs/)injected'}, [])
+        self.assertIn('https://example.com/docs/%29injected', value)
+        self.assertNotIn('docs/)injected', value)
+
+    def test_shared_package_docs_are_grouped_without_inventing_destinations(self):
+        packages = [{'name': name, 'repository': self.config['repository'], 'distribution': None,
+                     'documentation': 'https://example.com/docs/'} for name in ('one', 'two')]
+        value, _ = MODULE.block(self.config, packages)
+        self.assertEqual(value.count('](https://example.com/docs/)'), 1)
+        self.assertIn('Repository and package docs', value)
+
+    def test_explicit_legacy_marker_migration_preserves_surroundings_and_repeats(self):
+        original = '# Reader\n\n<!-- reader-badges:generated:start -->\nOld badges\n<!-- reader-badges:generated:end -->\n\nAuthored prose.\n'
+        self.path.write_text(original)
+        with self.assertRaises(ValueError): MODULE.plan(self.root, self.config, [])
+        config = {**self.config, 'legacy_marker': 'reader-badges'}
+        _, _, after = MODULE.plan(self.root, config, [])
+        self.assertIn('Authored prose.', after.decode()); self.assertNotIn('Old badges', after.decode())
+        self.path.write_bytes(after)
+        self.assertEqual(MODULE.plan(self.root, config, [])[2], after)
+        self.path.write_text(original + '\n<!-- reader-badges:generated:start -->')
+        with self.assertRaises(ValueError): MODULE.plan(self.root, config, [])
+
     def test_ownership_conflicts_and_readme_alias_refuse(self):
         for body in ('# Reader\n<!-- prior:generated:start -->', '# Reader\n'+MODULE.START,
                      '# Reader\n'+MODULE.END+'\n'+MODULE.START):
