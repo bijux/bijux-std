@@ -107,6 +107,7 @@ class DocumentationComponentTests(unittest.TestCase):
             '    source) printf "\\nchanged during local controls\\n" >> "$COMPONENT_DOCS_SOURCE/shared/bijux-docs/README.md";;\n'
             '  esac\n'
             'fi\n'
+            f'if [ "$fetch" = 1 ] && [ -n "${{COMPONENT_UI_SOURCE:-}}" ]; then exec {shlex.quote(real_git)} -c {redirect} -c "url.${{COMPONENT_UI_SOURCE}}.insteadOf=https://github.com/bijux/bijux-ui.git" "$@"; fi\n'
             f'if [ "$fetch" = 1 ]; then exec {shlex.quote(real_git)} -c {redirect} "$@"; fi\n'
             f'exec {shlex.quote(real_git)} "$@"\n'
         )
@@ -167,6 +168,57 @@ class DocumentationComponentTests(unittest.TestCase):
         env = dict(self.env, BIJUX_STD_ROOT=str(self.docs_source), BIJUX_STD_REF=self.docs_sha)
         env.update(values)
         return subprocess.run(['bash', str(script)], cwd=self.consumer, env=env, capture_output=True, text=True)
+
+    def test_declared_ui_requires_the_exact_checkout_and_reference(self):
+        pin = self.consumer / '.github/standards/bijux-ui.sha'
+        pin.write_text('a' * 40 + '\n')
+        self.git(self.consumer, 'add', str(pin.relative_to(self.consumer)))
+        result = self.run_guard(BIJUX_UI_ROOT=str(self.base / 'absent'), BIJUX_UI_REF='b' * 40)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('exact declared checkout and reference', result.stderr)
+
+    def test_ui_projection_can_verify_without_vendoring_std_docs(self):
+        ui = self.base / (self._testMethodName + '-ui')
+        (ui / 'v1/tooling').mkdir(parents=True)
+        (ui / 'v1/shared/bijux-docs/tooling/quality').mkdir(parents=True)
+        (ui / 'v1/tooling/sync_docs.sh').write_text('#!/bin/bash\n[[ "$1" == --check ]]\n')
+        (ui / 'v1/shared/bijux-docs/tooling/quality/validate_source_layout.py').write_text('pass\n')
+        (ui / 'v1/shared/bijux-docs/tooling/scripts').mkdir(parents=True)
+        (ui / 'v1/shared/bijux-docs/tooling/scripts/verify_bijux_docs_site.sh').write_text(
+            '#!/bin/bash\n[[ "$DOCS_SITE_DIR" == artifacts/docs/site ]] && touch artifacts/site-checked\n')
+        self.git(ui, 'init', '-q', '-b', 'main')
+        self.git(ui, 'config', 'user.email', 'bijux@example.invalid')
+        self.git(ui, 'config', 'user.name', 'Bijux tests')
+        self.git(ui, 'remote', 'add', 'origin', 'https://github.com/bijux/bijux-ui.git')
+        self.git(ui, 'add', 'v1')
+        self.git(ui, 'commit', '-qm', 'test(ui): define source check contract')
+        sha = self.git(ui, 'rev-parse', 'HEAD').stdout.strip()
+        (self.consumer / '.github/standards/bijux-ui.sha').write_text(sha + '\n')
+        shutil.rmtree(self.consumer / '.bijux/shared/bijux-docs')
+        self.manifest(self.consumer / '.bijux/shared')
+        self.git(self.consumer, 'add', '.github/standards/bijux-ui.sha', '.bijux/shared')
+        result = self.run_guard(BIJUX_UI_ROOT=str(ui), BIJUX_UI_REF=sha,
+                                BIJUX_STD_ROOT=str(self.docs_source), BIJUX_STD_REF=self.docs_sha,
+                                DOCS_SITE_DIR='artifacts/docs/site', COMPONENT_UI_SOURCE=str(ui))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.consumer / '.bijux/shared/bijux-docs').exists())
+        self.assertTrue((self.consumer / 'artifacts/site-checked').is_file())
+        self.assertIn('projection and standard components passed', result.stdout)
+
+        self.git(ui, 'checkout', '-qb', 'unpublished')
+        script = ui / 'v1/tooling/sync_docs.sh'
+        script.write_text(script.read_text() + 'touch artifacts/unpublished-ran\n')
+        self.git(ui, 'add', 'v1/tooling/sync_docs.sh')
+        self.git(ui, 'commit', '-qm', 'test(ui): define unaccepted source')
+        unaccepted = self.git(ui, 'rev-parse', 'HEAD').stdout.strip()
+        (self.consumer / '.github/standards/bijux-ui.sha').write_text(unaccepted + '\n')
+        self.git(self.consumer, 'add', '.github/standards/bijux-ui.sha')
+        refused = self.run_guard(BIJUX_UI_ROOT=str(ui), BIJUX_UI_REF=unaccepted,
+                                 BIJUX_STD_ROOT=str(self.docs_source), BIJUX_STD_REF=self.docs_sha,
+                                 COMPONENT_UI_SOURCE=str(ui))
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('UI source must be in accepted main history', refused.stderr)
+        self.assertFalse((self.consumer / 'artifacts/unpublished-ran').exists())
 
     def test_transport_preserves_git_arguments_and_failure_status(self):
         repo = self.base / 'repository with spaces'
