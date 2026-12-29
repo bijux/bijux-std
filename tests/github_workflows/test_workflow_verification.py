@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,21 @@ from .policy_fixtures import MODULE, ROOT, source_fixture, projection_fixture, b
 
 
 class CanonicalWorkflowVerificationTests(unittest.TestCase):
+    def setUp(self):
+        # Each owning fixture imports its own source-bound CI package.
+        modules = {name: module for name, module in sys.modules.items()
+                   if name == 'bijux_ci' or name.startswith('bijux_ci.')}
+        original_path = sys.path[:]
+        def restore():
+            for name in list(sys.modules):
+                if name == 'bijux_ci' or name.startswith('bijux_ci.'):
+                    del sys.modules[name]
+            sys.modules.update(modules)
+            sys.path[:] = original_path
+        self.addCleanup(restore)
+        for name in modules:
+            del sys.modules[name]
+
     def test_hub_routed_foundation_admits_canonical_manual_workflow_only(self):
         with tempfile.TemporaryDirectory() as workspace:
             source, owned = source_fixture(workspace)
