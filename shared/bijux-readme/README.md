@@ -35,3 +35,13 @@ heading; existing generated ownership requires an explicit migration. Purpose
 and capabilities precede verification, distribution and documentation groups.
 Metadata alone labels destinations unverified. An optional independent observer
 may supply availability states; formatting does not certify those observations.
+
+`bijux_readme.ownership.apply` requires the exact current plan digest, a fresh
+source reobserver and an exclusive local writer lock. It retains fsynced original
+bytes before replacement, preserves the ordinary README mode and records its
+acknowledgment separately. Interrupted intent remains available for inspection.
+`rollback` checks the same physical root and current README before restoring;
+later authored changes refuse rather than being overwritten. Recovery records
+are local data, not provenance, approvals or provider outcomes. The supported
+writer hosts are Linux and macOS. Uncooperative concurrent filesystem writers
+remain outside the cooperative local lock; use an isolated clean working tree.
