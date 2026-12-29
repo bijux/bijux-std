@@ -50,6 +50,35 @@ class ReleaseCommandTests(unittest.TestCase):
         for key,value in [('GITHUB_SHA','b'*40),('GITHUB_REPOSITORY_ID','1223469411'),('GITHUB_REF','refs/heads/other')]:
             with self.subTest(key=key),self.assertRaises(ValueError):controller.request({**env,key:value})
 
+    def test_repair_request_binds_current_signer_without_changing_image_source(self):
+        from tests.foundation_images.test_mapping_recovery import inputs
+        from foundation_image import mapping_recovery
+        env={'GITHUB_REPOSITORY':'bijux/bijux-std','GITHUB_REPOSITORY_ID':'1212849789',
+            'GITHUB_REPOSITORY_OWNER_ID':'222414480','GITHUB_EVENT_NAME':'workflow_dispatch',
+            'GITHUB_REF':'refs/heads/main','GITHUB_SHA':'c'*40,'FOUNDATION_INPUTS_JSON':json.dumps(inputs())}
+        request=controller.request(env)
+        self.assertEqual(request['source_revision'],mapping_recovery.IMAGE_SOURCE)
+        self.assertEqual(request['signer_revision'],'c'*40)
+        self.assertEqual(controller.claim_purpose({'request':request,'stage':'release-mapping'}),'mapping-repair')
+        with self.assertRaisesRegex(ValueError,'copy authority'):
+            controller.claim_purpose({'request':request,'stage':'promotion'})
+        with patch.object(release.registry,'Registry') as registry:
+            with self.assertRaisesRegex(ValueError,'cannot execute an image copy'):
+                release.promote(ROOT,ROOT/'shared',{},guarded={'request':request},session=None)
+            registry.assert_not_called()
+
+    def test_repair_never_runs_copy_job_and_retains_signed_bytes_after_publication_failure(self):
+        value=workflow.render();job=value['jobs']['release_origin']
+        self.assertIn("inputs.operation == 'repair-mapping'",job['if'])
+        self.assertIn('!cancelled()',job['if'])
+        self.assertNotIn('repair-mapping',value['jobs']['promote']['if'])
+        read=[s for s in job['steps'] if s['name'].startswith('Read foundation-image-promotion-')][0]
+        self.assertEqual(read['if'],"${{ inputs.operation == 'promote' }}")
+        retained=job['steps'][-1]
+        self.assertEqual(retained['if'],"${{ always() && steps.attest.outcome == 'success' }}")
+        self.assertEqual(set(retained['with']['path'].splitlines()),{workflow.BASE+'/release/'+name for name in
+            ('mapping.json','mapping.sigstore.json','source-inputs.json')})
+
     def test_claim_semantic_digest_is_distinct_from_physical_signed_file(self):
         claim={'request_sha256':'a'*64,'retained':'claim'}
         request={'owned':'request'}
@@ -87,6 +116,21 @@ class ReleaseCommandTests(unittest.TestCase):
                        {'candidate_run':False},{'extra':''},{'accepted_commit':''},{'release_tag':''}):
             with self.subTest(change=change),self.assertRaises(ValueError):
                 controller.request({**env,'FOUNDATION_INPUTS_JSON':json.dumps({**observed,**change})})
+
+    def test_original_image_export_uses_its_committed_source_after_repair_code_changes(self):
+        import tempfile
+        from consumer import source
+        from foundation_image import mapping_recovery
+        owner=ROOT/'artifacts/foundation-images/source-comparison-controls';owner.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=owner) as directory:
+            exported=release.comparison_source(ROOT,mapping_recovery.IMAGE_SOURCE,Path(directory))
+            source.verify_identity(exported,mapping_recovery.IMAGE_SOURCE)
+            request=mapping_recovery.recorded(contracts.inputs(
+                __import__('tests.foundation_images.test_mapping_recovery',fromlist=['inputs']).inputs(),
+                'bijux/bijux-std',signer_revision='c'*40))['original_request']
+            release.build.admit_source(exported,request)
+            version,observe=release.source_observer(exported,exported/'shared',request,Path(directory),embedded_source=exported)
+            self.assertEqual(version['version'],'0.1.0');self.assertTrue(callable(observe))
 
     def test_source_comparison_exports_real_canonical_git_without_mutating_checkout(self):
         import tempfile

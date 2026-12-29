@@ -64,6 +64,18 @@ class ClaimSessionTests(unittest.TestCase):
         self.assertEqual(session.process.poll(),0)
         with self.assertRaises(ValueError):session.observe(fresh=True)
 
+    def test_mapping_repair_worker_uses_dedicated_readonly_purpose(self):
+        from tests.foundation_images.test_mapping_recovery import inputs
+        self.request=contracts.inputs(inputs(),'bijux/bijux-std',signer_revision='a'*40)
+        self.receipt.update(request=self.request,stage='release-mapping')
+        self.report.update(request_sha256=contracts.request_sha256(self.request),purpose='mapping-repair')
+        session=self.session()
+        try:
+            self.assertEqual(session.observe(fresh=True)['purpose'],'mapping-repair')
+            command=self.calls[0][0]
+            self.assertEqual(command[command.index('--purpose')+1],'mapping-repair')
+        finally:session.close()
+
     def test_wrong_native_invocation_refuses_initial_response_and_owns_cleanup(self):
         self.report['publisher_attempt']=3
         with self.assertRaisesRegex(ValueError,'another request'):self.session()

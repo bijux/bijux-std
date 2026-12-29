@@ -25,7 +25,9 @@ class RepresentedProvider:
         if path.startswith('/git/matching-refs/tags/'):
             return [{'ref': 'refs/tags/' + self.owner.tag, 'object': {'type': 'commit', 'sha': self.tag_sha}}]
         if path.startswith('/releases?'):
-            return [{'id': 42, 'tag_name': self.owner.tag, 'draft': False, 'prerelease': False}]
+            return [{'id': 42, 'tag_name': self.owner.tag, 'draft': False, 'prerelease': False, 'target_commitish': self.tag_sha}]
+        if path == '/releases/42':
+            return {'id': 42, 'tag_name': self.owner.tag, 'draft': False, 'prerelease': False, 'target_commitish': self.tag_sha}
         if path.startswith('/releases/42/assets?'):
             return list(self.assets)
         raise AssertionError('unexpected represented provider route: ' + path)
@@ -61,6 +63,7 @@ class ReleaseMappingTests(unittest.TestCase):
             patch.object(release.provider, 'reader', return_value=self.api),
             patch.object(release.provider, 'current_source', return_value=True),
             patch.object(release, 'github_write', side_effect=self.write),
+            patch.object(release.release_assets, '_observe', side_effect=self.observe),
         ]:
             context.start();self.addCleanup(context.stop)
 
@@ -71,6 +74,12 @@ class ReleaseMappingTests(unittest.TestCase):
         self.assertNotIn('--clobber', arguments)
         if self.acknowledge:self.api.asset(path.name, path.read_bytes())
         return None
+
+    def observe(self, callback, **_kwargs):
+        for _ in range(5):
+            value = callback()
+            if value is not None:return value
+        raise ValueError("acknowledged provider write remains unconfirmed; no automatic retry")
 
     def invoke(self):
         return release.publish_mapping(self.root, self.shared, {'GH_TOKEN': 'represented-job-token'})
@@ -92,7 +101,7 @@ class ReleaseMappingTests(unittest.TestCase):
 
     def test_conflicting_existing_tag_or_mapping_refuses_without_write(self):
         self.api.tag_sha = 'f' * 40
-        with self.assertRaisesRegex(ValueError, 'mapping tag already belongs'):
+        with self.assertRaisesRegex(ValueError, 'mapping tag belongs'):
             self.invoke()
         self.assertEqual(self.writes, [])
         self.api.tag_sha = self.request['source_revision']
@@ -101,9 +110,22 @@ class ReleaseMappingTests(unittest.TestCase):
             self.invoke()
         self.assertEqual(self.writes, [])
 
+    def test_repair_uses_fixed_existing_release_and_current_code_claim(self):
+        image=dict(self.request)
+        self.request={**image,'operation':'repair-mapping','signer_revision':'b'*40}
+        self.guarded['request']=self.request
+        known={'original_request':image,'mapping_sha256':hashlib.sha256(self.subject).hexdigest(),'release_id':42}
+        with patch.object(release.mapping_recovery,'recorded',return_value=known),\
+             patch.object(release.mapping_recovery,'verify_report') as verify:
+            result=self.invoke()
+        self.assertEqual(result['release_id'],42)
+        self.assertEqual(len(self.writes),2)
+        self.assertTrue(all(arguments[:2]==['release','upload'] for arguments in self.writes))
+        self.assertGreaterEqual(verify.call_count,4)
+
     def test_missing_upload_acknowledgment_refuses_without_retry(self):
         self.api.asset(self.names['mapping'], self.subject);self.acknowledge = False
-        with self.assertRaisesRegex(ValueError, 'upload readback is unknown'):
+        with self.assertRaisesRegex(ValueError, 'write remains unconfirmed'):
             self.invoke()
         self.assertEqual(len(self.writes), 1)
         self.assertEqual(Path(self.writes[0][3]).name, self.names['bundle'])
