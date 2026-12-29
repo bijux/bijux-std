@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#459](https://github.com/bijux/bijux-std/pull/459) — historical capability catalogue compatibility
+
+- Accept the historical documentation catalogue entry when resolving supported non-doc components from an earlier exact Std source.
+- Preserve refusal of documentation selection and unknown or rebound capabilities; retain exact-source rollback without restoring the UI implementation.
+
 ### [#458](https://github.com/bijux/bijux-std/pull/458) — documentation ownership in bijux-ui
 
 - Delegate documentation rendering, assets, Python Make targets and publication to the accepted bijux-ui source; keep standards and publication admission in Std.
