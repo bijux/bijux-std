@@ -34,7 +34,7 @@ class FoundationImageProjectionTests(unittest.TestCase):
         jobs = {name: {'permissions': {'contents': 'read'}, 'steps': [copy.deepcopy(checkout)]}
                 for name in ('prepare', 'build_amd64', 'build_arm64', 'assemble', 'candidate_origin', 'promote', 'release_origin')}
         jobs['candidate_origin']['permissions'].update({'attestations': 'write', 'id-token': 'write'})
-        jobs['promote'].update({'if': "${{ inputs.operation == 'promote' && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' }}",
+        jobs['promote'].update({'if': "${{ (inputs.operation == 'bootstrap' || inputs.operation == 'promote') && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' }}",
                                 'needs': ['prepare'], 'permissions': {'contents': 'read', 'packages': 'write'},
                                 'steps': [copy.deepcopy(checkout), guard('promotion')]})
         jobs['release_origin'].update({'if': "${{ inputs.operation == 'promote' && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' && needs.promote.result == 'success' }}",
@@ -106,6 +106,8 @@ class FoundationImageProjectionTests(unittest.TestCase):
             lambda w: w['concurrency'].update({'group': 'per-version-${{ inputs.release_tag }}'}),
             lambda w: w['jobs']['build_amd64']['permissions'].update({'packages': 'write'}),
             lambda w: w['jobs']['promote'].update({'if': '${{ true }}'}),
+            lambda w: w['jobs']['promote'].update({'if': "${{ inputs.operation == 'bootstrap' || inputs.operation == 'promote' && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' }}"}),
+            lambda w: w['jobs']['release_origin'].update({'if': "${{ (inputs.operation == 'bootstrap' || inputs.operation == 'promote') && vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED == 'true' && needs.promote.result == 'success' }}"}),
             lambda w: w['jobs']['release_origin'].update({'needs': ['prepare']}),
             lambda w: w['jobs']['promote']['steps'][1]['env'].update({'PUBLICATION_COMMIT': '${{ github.sha }}'}),
             lambda w: w['jobs']['release_origin']['steps'][1].update({'if': '${{ false }}'}),

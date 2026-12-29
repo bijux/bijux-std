@@ -27,7 +27,11 @@ class PublicationDiagnosticsTests(unittest.TestCase):
                         if item.get('name', '').startswith('Retain foundation-image-promotion-')))
         success = next(item for item in steps
                        if item.get('name', '').startswith('Retain foundation-image-promotion-'))
-        self.assertNotIn('if', success)
+        self.assertEqual(success['if'], "${{ inputs.operation == 'promote' }}")
+        bootstrap = next(item for item in steps
+                         if item.get('name', '').startswith('Retain foundation-image-bootstrap-'))
+        self.assertEqual(bootstrap['if'], "${{ inputs.operation == 'bootstrap' }}")
+        self.assertEqual(bootstrap['with']['path'], 'artifacts/foundation-images/work/bootstrap/bootstrap.json')
 
 
 if __name__ == '__main__':

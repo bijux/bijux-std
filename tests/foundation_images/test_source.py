@@ -30,6 +30,8 @@ class ImageSourceTests(unittest.TestCase):
             first=SOURCE.load_api(ROOT/'shared',expected_source_files=expected(ROOT/'shared'));second=SOURCE.load_api(ROOT/'shared',expected_source_files=expected(ROOT/'shared'))
             self.assertEqual(first.contracts.profile('bijux/bijux-std')['repository_id'],1212849789)
             self.assertEqual(second.contracts.profile('bijux/bijux-iac')['repository_id'],1223469411)
+            self.assertTrue(callable(first.bootstrap.verify_receipt))
+            self.assertTrue(callable(first.bootstrap.verify_public_digest))
             self.assertIs(sys.modules['consumer'],sentinel)
         self.assertEqual(sys.path,before);self.assertEqual(first.source_files,second.source_files)
         self.assertEqual(first.source_sha256,second.source_sha256)

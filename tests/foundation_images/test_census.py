@@ -35,6 +35,13 @@ class SourceCensusTests(unittest.TestCase):
             with self.subTest(path=path),self.assertRaises(ValueError):
                 census.paths('bijux/bijux-std',[item for item in names if item!=path])
 
+    def test_bootstrap_module_is_captured_without_changing_historical_rosters(self):
+        bootstrap='shared/bijux-gh/scripts/foundation_image/bootstrap.py'
+        historical=[name for name in self.tree() if name!=bootstrap]
+        old=set(census.paths('bijux/bijux-std',historical))
+        current=set(census.paths('bijux/bijux-std',[*historical,bootstrap]))
+        self.assertEqual(current-old,{bootstrap})
+
     def test_physical_bytes_are_bound_to_each_independent_git_blob(self):
         owner=ROOT/'artifacts/foundation-images/census-controls';owner.mkdir(parents=True,exist_ok=True)
         selected=census.paths('bijux/bijux-std',self.tree())

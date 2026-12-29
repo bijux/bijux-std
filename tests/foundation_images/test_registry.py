@@ -101,6 +101,14 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual([c['argv'][1] for c in self.calls], ['login', 'repo'])
         promotion.registry_fact(fact, self.request)
 
+    def test_bootstrap_transport_cannot_assign_a_version_even_with_a_callback(self):
+        self.request = {**self.request, 'operation': 'bootstrap'}
+        registry = self.registry()
+        with self.assertRaisesRegex(ValueError, 'digest-only bootstrap'):
+            registry.copy_version(self.local, self.digest, registry.target,
+                                  expected_before={}, authorize=lambda _: True)
+        self.assertFalse(any(call['argv'][1] == 'cp' for call in self.calls))
+
     def test_403_404_and_other_nonzero_tag_reads_remain_unavailable(self):
         registry = self.registry()
         for status in (1, 3, 125):
