@@ -145,6 +145,7 @@ class SharedComponentRefreshTests(unittest.TestCase):
         self.assertFalse((self.consumer / '.bijux/shared/bijux-gitlab').exists())
         self.assertFalse((self.consumer / '.bijux/shared/bijux-readme').exists())
         self.assertTrue((self.consumer / '.bijux/shared/bijux-makes-rs').is_dir())
+        self.assertTrue((self.consumer / '.bijux/shared/bijux-makes-node').is_dir())
         self.assertNotIn('shared/bijux-docs', (self.consumer / '.bijux/shared/shared-dir-sha256.txt').read_text())
         self.commit_consumer()
         first = self.snapshot()
