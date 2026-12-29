@@ -64,7 +64,7 @@ class FoundationImageContractTests(unittest.TestCase):
 
     def test_dispatch_roster_and_native_artifact_names_have_one_owner(self):
         self.assertEqual(set(contracts.dispatch_inputs()),set(contracts.FIELDS))
-        self.assertEqual(contracts.dispatch_inputs()['operation']['options'],['candidate','bootstrap','promote'])
+        self.assertEqual(contracts.dispatch_inputs()['operation']['options'],['candidate','bootstrap','promote','repair-mapping'])
         self.assertEqual(contracts.artifact_names(741,2),{'evidence':'foundation-image-evidence-741-2','layout':'foundation-image-layout-741-2'})
         for run,attempt in [(True,1),(1,0),('1',1)]:
             with self.assertRaises(ValueError):contracts.artifact_names(run,attempt)

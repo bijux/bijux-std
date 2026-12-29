@@ -3,11 +3,12 @@ import copy
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'shared/bijux-checks'))
 sys.path.insert(0,str(ROOT/'shared/bijux-gh/scripts'))
-from foundation_image import contracts,evidence,mapping
+from foundation_image import contracts,evidence,mapping,mapping_recovery
 from tests.foundation_images.test_contracts import candidate
 from tests.foundation_images import test_oci as graph_fixture
 
@@ -99,3 +100,39 @@ class ReleaseMappingTests(unittest.TestCase):
         first=mapping.asset_names('0.1.0',run=72,attempt=1);retry=mapping.asset_names('0.1.0',run=73,attempt=2)
         self.assertEqual(first['mapping'],retry['mapping']);self.assertNotEqual(first['bundle'],retry['bundle'])
         self.assertEqual(mapping.release_tag('0.1.0'),'foundation-image-v0.1.0')
+
+    def test_explicit_repair_signer_has_separate_source_and_cannot_change_the_image(self):
+        original = {**self.publisher, 'run_id': 52502302334, 'attempt': 1}
+        signer = {**self.publisher, 'source_revision': 'd' * 40, 'revision': 'd' * 40,
+                  'run_id': 99, 'attempt': 1}
+        def repaired(*arguments):
+            value = self.origin(*arguments)
+            value['context_source']['revision'] = 'd' * 40
+            value['root_source']['revision'] = 'd' * 40
+            value['signer']['revision'] = 'd' * 40
+            value['execution'].update(run_id=99, attempt=1)
+            return value
+        with patch.object(mapping_recovery, 'IMAGE_SOURCE', 'a' * 40), \
+                patch.object(mapping_recovery, 'MAPPING_SHA256', evidence.sha256(self.path.read_bytes())):
+            result = mapping.verify(self.path, self.bundle, expected_reference=self.reference,
+                expected_version='0.1.0', expected_publisher=original,
+                expected_repair_signer=signer, verify_origin=repaired)
+            self.assertEqual(result['status'], 'verified')
+            self.assertEqual(self.calls[-1]['source_revision'], 'd' * 40)
+            self.assertEqual(result['catalogue']['releases'][0]['reference']['source_revision'], 'a' * 40)
+            with self.assertRaises(ValueError):
+                mapping.verify(self.path, self.bundle, expected_reference=self.reference,
+                    expected_version='0.1.0', expected_publisher=original, verify_origin=repaired)
+            with self.assertRaises(ValueError):
+                mapping.verify(self.path, self.bundle, expected_reference=self.reference,
+                    expected_version='0.1.0', expected_publisher=original,
+                    expected_repair_signer={**signer, 'source_revision': 'a' * 40, 'revision': 'a' * 40},
+                    verify_origin=repaired)
+
+    def test_repair_signer_cannot_authorize_another_mapping_or_original_promoter(self):
+        signer = {**self.publisher, 'source_revision': 'd' * 40, 'revision': 'd' * 40}
+        with self.assertRaisesRegex(ValueError, 'exact recorded'):
+            mapping.verify(self.path, self.bundle, expected_reference=self.reference,
+                expected_version='0.1.0', expected_publisher=self.publisher,
+                expected_repair_signer=signer, verify_origin=self.origin)
+        self.assertEqual(self.calls, [])
