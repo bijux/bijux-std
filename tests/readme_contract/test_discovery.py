@@ -51,8 +51,7 @@ class DiscoveryTests(unittest.TestCase):
         self.write('helper/Cargo.toml','[package]\nname="helper"\nversion="0.1.0"\n')
         self.assertEqual(discovery.discover(self.root,'rust'),['Cargo.toml'])
 
-    @unittest.skipUnless(shutil.which('cargo'), 'Cargo is unavailable for the native membership comparison')
-    def test_transitive_workspace_members_match_offline_cargo(self):
+    def test_transitive_workspace_members_and_native_parity_when_available(self):
         self.write('Cargo.toml','[workspace]\nmembers=["app"]\n[workspace.dependencies]\nhelper={path="helper"}\n')
         self.write('app/Cargo.toml','[package]\nname="app"\nversion="0.1.0"\n[dependencies]\nhelper.workspace=true\n')
         self.write('helper/Cargo.toml','[package]\nname="helper"\nversion="0.1.0"\n[dependencies]\nleaf={path="../leaf"}\n')
@@ -60,12 +59,19 @@ class DiscoveryTests(unittest.TestCase):
         for name in ('app','helper','leaf'): self.write(name+'/src/lib.rs','pub fn answer() {}\n')
         before = {path.relative_to(self.root).as_posix():path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
         observed = discovery.discover(self.root,'rust')
+        self.assertEqual(observed,['app/Cargo.toml','helper/Cargo.toml','leaf/Cargo.toml'])
         self.assertEqual(before,{path.relative_to(self.root).as_posix():path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
+        if not shutil.which('cargo'):
+            return
         run = subprocess.run(['cargo','metadata','--offline','--no-deps','--format-version','1'],cwd=self.root,capture_output=True,text=True,timeout=30)
         self.assertEqual(run.returncode,0,run.stderr)
         data = json.loads(run.stdout); members = set(data['workspace_members'])
         native = sorted(Path(row['manifest_path']).relative_to(self.root).as_posix() for row in data['packages'] if row['id'] in members)
         self.assertEqual(observed,native)
+
+    def test_workspace_membership_control_without_cargo(self):
+        with patch.object(shutil, 'which', return_value=None):
+            self.test_transitive_workspace_members_and_native_parity_when_available()
 
     def test_python_native_workspace_and_existing_catalogue(self):
         self.write('pyproject.toml','[tool.uv.workspace]\nmembers=["packages/*"]\n[tool.reader]\npackages=["one"]\nbadge_packages=["one"]\n')
