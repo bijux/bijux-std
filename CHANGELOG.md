@@ -7,6 +7,7 @@ Repository changes are recorded by pull request or merge request, newest first.
 - Finish immutable namespace bootstrap before assigning a version, with a strict request/claim-bound receipt and no release mapping.
 - Require complete credential-free readability of the tested digest before a separate promotion assigns the tag; keep authenticated absence and live admission guards.
 - Preserve seven native jobs, scoped write permissions, uncertainty holds and the exact historical M3 recovery; controller bootstrap adoption and actual publication remain separate prerequisites.
+- Allow ten minutes for owning short jobs and bind the matching signer/collector limits after a real cold-setup timeout; preserve per-test assertions and shared consumer defaults.
 
 ### [#443](https://github.com/bijux/bijux-std/pull/443) — digest-addressable image publication
 

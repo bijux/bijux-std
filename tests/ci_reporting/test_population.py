@@ -34,19 +34,21 @@ class NativePopulationTests(unittest.TestCase):
         target = 'std / navigation search-modality / chromium'
         old = FAMILY.native_owners(ROOT)
         current = FAMILY.native_owners(ROOT, include_github_policy=True)
-        self.assertEqual(current[target]['timeout_seconds'], 300)
+        self.assertEqual(current[target]['timeout_seconds'], 600)
         self.assertEqual(old[target]['timeout_seconds'], 180)
         for name, row in old.items():
             expected = dict(row)
             if row['timeout_seconds'] == 180 or row['operation'] == 'plan':
-                expected['timeout_seconds'] = 300
+                expected['timeout_seconds'] = 600
             with self.subTest(owner=name):
                 self.assertEqual(current[name], expected)
         expected, native = self.fixture()
         expected['std / navigation']['timeout_seconds'] = current[target]['timeout_seconds']
-        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:05:00Z'
+        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:05:03Z'
         self.assertEqual(len(FAMILY.population(expected, native)), 3)
-        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:05:01Z'
+        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:10:00Z'
+        self.assertEqual(len(FAMILY.population(expected, native)), 3)
+        native['jobs']['jobs'][1]['completed_at'] = '2026-12-27T10:10:01Z'
         with self.assertRaises(ValueError):
             FAMILY.population(expected, native)
 
