@@ -99,9 +99,10 @@ def report(expected,native,*,source,discovery,repeated_discovery,partitions,fron
     require('std / report' in expected and 'std / contract discovery' in expected,
             'Report and independent discovery owners are mandatory')
     observed=population(expected,native,active_report='std / report')
-    validate_discovery(discovery,source);validate_discovery(repeated_discovery,source)
-    require(discovery==repeated_discovery,'Report discovery differs from the independently retained owner')
     units=verify_coverage(partitions,source,discovery=discovery)
+    validate_discovery(repeated_discovery,source,
+                       compact=all(row['schema_version']==2 for row in partitions))
+    require(discovery==repeated_discovery,'Report discovery differs from the independently retained owner')
     require(isinstance(frontend,dict) and frontend.get('status')=='passed'
             and frontend.get('source_identity',{}).get('head')==source
             and type(frontend.get('executed_cases')) is int and frontend['executed_cases']>0

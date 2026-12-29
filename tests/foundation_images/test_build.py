@@ -30,6 +30,7 @@ class BuildTests(unittest.TestCase):
         self.request = self.request_for('bijux/bijux-std')
         self.output = self.root / 'artifacts/platform-build'
         self.digest = 'sha256:' + 'b' * 64;self.leaf = 'sha256:' + 'c' * 64
+        self.configuration = 'sha256:' + 'e' * 64
         self.calls = [];self.environments = [];self.metadata_digest = self.digest
         self.which = patch.object(MODULE.shutil, 'which', return_value='/qualified/docker');self.which.start();self.addCleanup(self.which.stop)
         self.extract_original = MODULE.layout.extract
@@ -41,6 +42,8 @@ class BuildTests(unittest.TestCase):
         self.qualifier_patch.start();self.addCleanup(self.qualifier_patch.stop)
         self.payload_patch = patch.object(MODULE.payload, 'observe', return_value={'status': 'observed', 'sbom': {'bomFormat': 'CycloneDX', 'components': []}})
         self.payload_patch.start();self.addCleanup(self.payload_patch.stop)
+        self.load_patch = patch.object(MODULE.local_image, 'load', side_effect=self.load)
+        self.load_patch.start();self.addCleanup(self.load_patch.stop)
 
     def git(self, *arguments):
         env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
@@ -79,6 +82,11 @@ class BuildTests(unittest.TestCase):
         if argv[0] == '/qualified/docker':
             if argv[1:] == ['--version']:return b'Docker version qualified-fixture', b'', 0
             if argv[1:] == ['buildx', 'version']:return b'Buildx qualified-fixture', b'', 0
+            if argv[1:3] == ['buildx', 'create']:
+                return (argv[argv.index('--name') + 1] + '\n').encode(), b'', 0
+            if argv[1:3] == ['buildx', 'inspect']:
+                return ('Name: '+argv[3]+'\nDriver: docker-container\nNodes:\n').encode(), b'', 0
+            if argv[1:3] == ['buildx', 'rm']:return b'', b'', 0
             if argv[1:3] == ['buildx', 'build']:
                 Path(argv[argv.index('--metadata-file') + 1]).write_bytes(evidence.canonical({'containerimage.digest': self.metadata_digest}))
                 output = argv[argv.index('--output') + 1].split('dest=', 1)[1];Path(output).write_bytes(b'represented OCI transport')
@@ -103,11 +111,18 @@ class BuildTests(unittest.TestCase):
         if kwargs['expected_index'] != self.digest:raise ValueError('independent Buildx digest differs from physical graph')
         self.assertEqual(kwargs['expected_platforms'], ['linux/arm64'])
         self.assertFalse(any(argv[1:2] == ['load'] for argv in self.calls if argv[0] == '/qualified/docker'))
-        return {'status': 'verified', 'image_digest': self.digest, 'platforms': {'linux/arm64': {'manifest_digest': self.leaf}}}
+        return {'status': 'verified', 'image_digest': self.digest, 'platforms': {
+            'linux/arm64': {'manifest_digest': self.leaf, 'configuration_digest': self.configuration}}}
+
+    def load(self, root, graph, platforms, output, *, engine, run):
+        self.assertEqual(graph['image_digest'], self.digest);self.assertEqual(platforms, ['linux/arm64'])
+        run('load-image', [engine, 'load', '--input', str(output)])
+        return {'linux/arm64': self.configuration}
 
     def qualify(self, root, **kwargs):
         self.assertEqual(kwargs['expected_index'], self.digest)
         self.assertTrue(any(argv[1:2] == ['load'] for argv in self.calls if argv[0] == '/qualified/docker'))
+        self.assertEqual(kwargs['execution_images'], {'linux/arm64': self.configuration})
         output = Path(kwargs['output']);output.mkdir();inputs = output / 'input';inputs.mkdir()
         if self.request['profile'] == 'standards':
             for command in ('plan', 'check'):
@@ -141,6 +156,18 @@ class BuildTests(unittest.TestCase):
         self.assertFalse(result['registry_publication'])
         with self.assertRaises(ValueError):self.build()
         self.assertEqual(len(builds), 1)
+
+    def test_oci_export_uses_an_owned_builder_when_the_default_driver_is_classic(self):
+        original = self.runner
+        def classic_driver(argv, **kwargs):
+            if argv[1:3] == ['buildx', 'build'] and '--builder' not in argv:
+                return b'', b'OCI exporter is not supported for the docker driver', 1
+            return original(argv, **kwargs)
+        result = self.build(run_command=classic_driver)
+        self.assertEqual(result['status'], 'qualified')
+        creates = [row for row in self.calls if row[1:3] == ['buildx', 'create']]
+        self.assertEqual(len(creates), 1)
+        self.assertIn('docker-container', creates[0]);self.assertNotIn('--use', creates[0])
 
     def test_wrong_builder_digest_refuses_before_load_or_runtime(self):
         self.metadata_digest = 'sha256:' + 'f' * 64

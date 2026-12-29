@@ -30,6 +30,14 @@ def download(name,path):
     return {'name':'Read '+name,'uses':DOWNLOAD,'with':{'name':name,'path':path}}
 
 
+def build_diagnostics(arch,path,suffix):
+    return {'name':'Retain failed '+arch.upper()+' build diagnostics','if':'${{ failure() }}','uses':UPLOAD,
+            'with':{'name':'foundation-image-failure-'+arch+'-'+suffix,
+                    'path':'\n'.join(path+'/'+name for name in (
+                        'failure.json','commands.json','builder.json','build-intent.json','*.stdout','*.stderr')),
+                    'if-no-files-found':'warn','retention-days':30}}
+
+
 def publication_environment(stage):
     return {'GH_TOKEN':'${{ github.token }}','FOUNDATION_INPUTS_JSON':'${{ toJSON(inputs) }}',
          'FOUNDATION_PUBLICATION_ENABLED':"${{ vars.BIJUX_FOUNDATION_IMAGE_PUBLICATION_ENABLED || '' }}",
@@ -60,6 +68,7 @@ def render():
             'if':"${{ inputs.operation == 'candidate' }}",'needs':['prepare'],
             'permissions':{'contents':'read'},'steps':[checkout(),download(request,BASE),
                 command('Build once and test exact platform payload','build --platform linux/'+arch+' --request '+BASE+'/request.json --output '+path),
+                build_diagnostics(arch,path,suffix),
                 upload('foundation-image-platform-'+arch+'-'+suffix,'\n'.join(path+'/'+name for name in (
                     'result.json','context.tar','image.tar','graph.json','qualification/qualification.json','source_version.json','payload.json','sbom.json')))]}
     jobs['assemble']={'name':'image / assemble','runs-on':'ubuntu-24.04','timeout-minutes':10,

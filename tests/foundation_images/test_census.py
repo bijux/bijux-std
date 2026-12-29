@@ -16,7 +16,8 @@ from foundation_image.source import captured
 class SourceCensusTests(unittest.TestCase):
     def tree(self):
         names=subprocess.check_output(['git','-C',str(ROOT),'ls-tree','-r','--name-only','HEAD'],text=True).splitlines()
-        return [*names,'.github/workflows/release-foundation-image.yml']
+        return [*names,'.github/workflows/release-foundation-image.yml',
+                *('shared/bijux-gh/scripts/foundation_image/'+name for name in census.BUILD_INPUTS)]
 
     def test_missing_declared_inputs_refuse_and_new_owned_members_are_never_filtered(self):
         names=self.tree();selected=census.paths('bijux/bijux-std',names)
@@ -25,6 +26,14 @@ class SourceCensusTests(unittest.TestCase):
         additional='shared/bijux-gh/scripts/foundation_image/owned_reader.py'
         self.assertIn(additional,census.paths('bijux/bijux-std',[*names,additional]))
         with self.assertRaises(ValueError):census.paths('bijux/bijux-atlas',names)
+
+    def test_builder_code_lock_and_import_adapter_are_mandatory_source_inputs(self):
+        names=self.tree();selected=census.paths('bijux/bijux-std',names)
+        for name in census.BUILD_INPUTS:
+            path='shared/bijux-gh/scripts/foundation_image/'+name
+            self.assertIn(path,selected)
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                census.paths('bijux/bijux-std',[item for item in names if item!=path])
 
     def test_physical_bytes_are_bound_to_each_independent_git_blob(self):
         owner=ROOT/'artifacts/foundation-images/census-controls';owner.mkdir(parents=True,exist_ok=True)

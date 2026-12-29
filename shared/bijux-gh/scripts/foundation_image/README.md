@@ -195,3 +195,21 @@ inputs, and returns a no-writer result bound to one physical executable hash. On
 then does the guard qualify the parser and start the maintained claim reader.
 Missing accepted installer capability remains unavailable; no ambient fallback or
 duplicate verifier lock is introduced.
+
+Each candidate build owns a private `docker-container` Buildx builder from the
+immutable BuildKit image in `builder.lock.json`. It never selects or replaces the
+host's default builder. Builder metadata stays under the owning output, and only
+an acknowledged generated builder name may be removed. Uncertain creation or
+cleanup remains recorded rather than authorizing another build.
+
+The original OCI graph remains the tested and published subject. Local loading
+preserves that graph on a containerd image store; a classic Docker store receives
+a deterministic, tag-free import of the same config and layer bytes. The engine's
+manifest or config identity and executable configuration are checked before use.
+Qualification and payload records distinguish the physical execution identity
+from the OCI subject, without assigning a version tag or accepting a foreign ID.
+
+Failed platform jobs retain only named command/status, builder and build-intent
+diagnostics from their owned output. Runtime caches, credential homes and partial
+images are excluded. This uses the existing seven jobs and does not make a failed
+candidate eligible for publication.

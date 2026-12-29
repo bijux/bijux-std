@@ -141,6 +141,17 @@
           "run": "python3 -B \"${FOUNDATION_SHARED_ROOT}/bijux-gh/scripts/foundation_image/cli.py\" build --platform linux/amd64 --request artifacts/foundation-images/work/request.json --output artifacts/foundation-images/work/linux-amd64"
         },
         {
+          "name": "Retain failed AMD64 build diagnostics",
+          "if": "${{ failure() }}",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+          "with": {
+            "name": "foundation-image-failure-amd64-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "artifacts/foundation-images/work/linux-amd64/failure.json\nartifacts/foundation-images/work/linux-amd64/commands.json\nartifacts/foundation-images/work/linux-amd64/builder.json\nartifacts/foundation-images/work/linux-amd64/build-intent.json\nartifacts/foundation-images/work/linux-amd64/*.stdout\nartifacts/foundation-images/work/linux-amd64/*.stderr",
+            "if-no-files-found": "warn",
+            "retention-days": 30
+          }
+        },
+        {
           "name": "Retain foundation-image-platform-amd64-${{ github.run_id }}-${{ github.run_attempt }}",
           "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
           "with": {
@@ -185,6 +196,17 @@
           "name": "Build once and test exact platform payload",
           "shell": "bash",
           "run": "python3 -B \"${FOUNDATION_SHARED_ROOT}/bijux-gh/scripts/foundation_image/cli.py\" build --platform linux/arm64 --request artifacts/foundation-images/work/request.json --output artifacts/foundation-images/work/linux-arm64"
+        },
+        {
+          "name": "Retain failed ARM64 build diagnostics",
+          "if": "${{ failure() }}",
+          "uses": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+          "with": {
+            "name": "foundation-image-failure-arm64-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "artifacts/foundation-images/work/linux-arm64/failure.json\nartifacts/foundation-images/work/linux-arm64/commands.json\nartifacts/foundation-images/work/linux-arm64/builder.json\nartifacts/foundation-images/work/linux-arm64/build-intent.json\nartifacts/foundation-images/work/linux-arm64/*.stdout\nartifacts/foundation-images/work/linux-arm64/*.stderr",
+            "if-no-files-found": "warn",
+            "retention-days": 30
+          }
         },
         {
           "name": "Retain foundation-image-platform-arm64-${{ github.run_id }}-${{ github.run_attempt }}",
