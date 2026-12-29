@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#451](https://github.com/bijux/bijux-std/pull/451) — UI-owned documentation sources
+
+- Admit a separately pinned UI source for documentation projection and verification while retaining legacy Std consumers.
+- Qualify source verification on Core; native production rendering and final renderer retirement remain outstanding.
+
 ### [#450](https://github.com/bijux/bijux-std/pull/450) — shared Ruby setup action
 
 - Advance the shared Ruby setup action to v1.353.0 and retain the selected Ruby 3.3.12 runtime.
