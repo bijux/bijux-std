@@ -1,4 +1,5 @@
-# Consumer workflow projection is owned by bijux-std; documentation publication is owned by bijux-ui.
+# SSOT NOTICE: Synced consumer copies are generated from bijux-std/shared/bijux-gh/workflows/deploy-docs.yml.
+# Documentation publication is owned by bijux-ui.
 name: deploy-docs
 
 on:
