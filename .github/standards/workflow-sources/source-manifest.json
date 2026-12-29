@@ -643,7 +643,7 @@
     "shared/bijux-gh/scripts/publication_admission.py": "b7ef801687b9960529801f4e04a15625512c24118db60c0001bc3811561844af",
     "shared/bijux-gh/workflows/codecov.yml": "0a70c2b53298218538de363fb6c2bfd05358a4a35aad0ed29eeaed8cc5eaf2c7",
     "shared/bijux-gh/workflows/dependency-notice.yml": "ebfc36060434fe4d7851212f4f33ede61e8587205605a3c00477781174a22ee9",
-    "shared/bijux-gh/workflows/deploy-docs.yml": "2e4129a0eb1f684f73ad6ff79f5dbec160e5e2f5e656a4e21dc3c3fe29d928ad",
+    "shared/bijux-gh/workflows/deploy-docs.yml": "4bb0fd7b01d0f73e96dc059e19e96f69a451198cd5b763f0b78e3de9b5906b5a",
     "shared/bijux-gh/workflows/github-policy.yml": "b60ab57324721bc49a03273b37e2a0bfc6eaf8733b1630063f02cc6a98a043a7",
     "shared/bijux-gh/workflows/labeler.yml": "ac100ff08c80696e280adf06a99d5f4029d4b5223f1e6fec9565c909c119434f",
     "shared/bijux-gh/workflows/pr-approval-policy.yml": "2b078d61f8d12a89d594bbc801683c68304b670e29bda656d8af5a20ab1db5fd",
