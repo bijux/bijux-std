@@ -110,6 +110,46 @@ silently refreshed or replaced. Missing/corrupt caches fail; investigate and
 explicitly restore corrupt caches from the reviewed source. `--offline` requires
 an existing cache. The consumer decides whether to ignore `artifacts/` in Git.
 
+### Consumer-owned workflow projection
+
+The exact source also contains the versioned data contract at
+`shared/bijux-checks/consumer/workflow-contract.json`. It records workflow
+identities and paths, component definitions and publication-selection rules;
+it contains no repository roster. A consumer can inspect a minimal projection
+of its own explicit selection without looking up an upstream identity:
+
+```json
+{
+  "schema": 1,
+  "repository": "example-project",
+  "workflow_allowlist": ["github-policy", "release-ghcr"],
+  "publication_entrypoints": {"release-ghcr": {"mode": "manual-only"}}
+}
+```
+
+Save that example as `workflows.json`, select the workflows the repository
+actually needs, and run:
+
+```sh
+python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" workflow-contract --input workflows.json
+```
+
+The command reads the supplied file and prints deterministic JSON. It does not
+write workflows, contact a provider, grant permissions or authorize a release.
+The projection includes `contract_sha256`, calculated over the contract object
+encoded as UTF-8 JSON with sorted keys, ASCII escapes and compact separators.
+Record it together with the independently verified source commit; the digest
+does not establish source trust on its own.
+Selecting a workflow is not evidence that its existing template supports an
+unmanaged publication route. Consumers must separately configure and review
+their GitHub entrypoints and any required credentials; managed publication
+still requires the controller's independent admission. Checks-only consumers
+can use an empty `publication_entrypoints` object. The existing managed
+projection and historical source pins remain supported during migration.
+Std maintainers regenerate the data contract with
+`python3 -B .github/scripts/build_consumer_workflow_contract.py` when either
+source inventory changes, and commit the resulting shared checksum update.
+
 ```sh
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . discover
 python3 -B "$STD_SOURCE/shared/bijux-checks/bijux-std.py" --root . check
