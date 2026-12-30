@@ -120,6 +120,7 @@ fi
         (fixture / "mkdocs.yml").write_text("site_name: Fixture\n", encoding="utf-8")
         result = self.run_make(fixture, "docs-require", check=False)
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing accepted Material runtime compiler", result.stderr)
         self.assertIn("bijux-ui", result.stderr)
         self.assertIn("BIJUX_UI_ROOT", result.stderr)
         self.assertIn("BIJUX_UI_REF", result.stderr)

@@ -52,7 +52,7 @@ ifeq ($(DOCS_RENDERER_PROFILE),bijux-material)
 ifneq ($(strip $(DOCS_RUN)),$(strip $(DOCS_PYTHON_RUN) -m mkdocs))
 	@echo "$(BIJUX_MAKES_DIR)/docs.mk: bijux-material DOCS_RUN must equal DOCS_PYTHON_RUN followed by -m mkdocs; configure the same Python launcher for admission and rendering" >&2; exit 1
 endif
-	@test -f "$(DOCS_MATERIAL_COMPILER)" || { echo "Material rendering moved to bijux-ui/v1; set BIJUX_UI_ROOT and BIJUX_UI_REF to a verified UI checkout, or explicitly select the compiler from a supported historical Std pin" >&2; exit 1; }
+	@test -f "$(DOCS_MATERIAL_COMPILER)" || { echo "missing accepted Material runtime compiler: $(DOCS_MATERIAL_COMPILER). Material rendering moved to bijux-ui/v1; set BIJUX_UI_ROOT and BIJUX_UI_REF to a verified UI checkout, or explicitly select the compiler from a supported historical Std pin" >&2; exit 1; }
 	@if [ -n "$(BIJUX_UI_ROOT)" ] && [ "$(DOCS_MATERIAL_COMPILER)" = "$(DOCS_UI_COMPILER)" ]; then \
 		printf '%s' "$(BIJUX_UI_REF)" | grep -Eq '^[0-9a-f]{40}$$' || { echo 'BIJUX_UI_REF must be a full reviewed UI commit' >&2; exit 1; }; \
 		verifier="$(BIJUX_UI_ROOT)/v1/tooling/verify_source.py"; \
