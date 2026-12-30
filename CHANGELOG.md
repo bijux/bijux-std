@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#463](https://github.com/bijux/bijux-std/pull/463) — npm publication validation and recovery
+
+- Reject ambiguous release versions, duplicate settings and malformed package publication metadata.
+- Preserve atomic receipt states and earlier attempts for safe registry-checked retries; candidate-attempt and dependency-range qualification remain open.
+
 ### [#462](https://github.com/bijux/bijux-std/pull/462) — independent Rust workflow proposal
 
 - Propose a read-only GitHub formatting check using an existing exact Std declaration and a selected stable Rust toolchain.
