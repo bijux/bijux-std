@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#460](https://github.com/bijux/bijux-std/pull/460) — verified UI source for documentation Make
+
+- Resolve the managed Material compiler from a verified, pinned UI v1 checkout while preserving native ownership guards and explicit historical compiler overrides.
+- Provide an actionable migration error when neither UI nor a historical compiler is available; local builds do not establish hosted publication.
+
 ### [#459](https://github.com/bijux/bijux-std/pull/459) — historical capability catalogue compatibility
 
 - Accept the historical documentation catalogue entry when resolving supported non-doc components from an earlier exact Std source.
