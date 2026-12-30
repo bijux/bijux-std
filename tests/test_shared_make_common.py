@@ -110,6 +110,95 @@ fi
         self.assertTrue((fixture / "artifacts/docs/check-site/index.html").is_file())
         self.assertFalse((fixture / "site").exists())
 
+    def test_material_without_source_explains_ui_migration(self) -> None:
+        fixture = self.write_fixture(
+            "material-migration",
+            "BIJUX_MAKE_COMPONENTS := docs\n"
+            "DOCS_RENDERER_PROFILE := bijux-material\n"
+            f"include {SHARED_ROOT}/bijux-makes/bijux.mk\n",
+        )
+        (fixture / "mkdocs.yml").write_text("site_name: Fixture\n", encoding="utf-8")
+        result = self.run_make(fixture, "docs-require", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("bijux-ui", result.stderr)
+        self.assertIn("BIJUX_UI_ROOT", result.stderr)
+        self.assertIn("BIJUX_UI_REF", result.stderr)
+
+    def test_material_uses_verified_ui_source_and_rejects_changed_verifier(self) -> None:
+        fixture = self.write_fixture("material-ui", "")
+        ui = fixture / "ui source"
+        compiler = ui / "v1/shared/bijux-docs/tooling/material/build_runtime.py"
+        verifier = ui / "v1/tooling/verify_source.py"
+        compiler.parent.mkdir(parents=True)
+        verifier.parent.mkdir(parents=True)
+        compiler.write_text("import sys\nassert sys.argv[1:] == ['--check']\nprint('compiler admitted')\n")
+        verifier.write_text("import sys\nassert all(x in sys.argv for x in ('--source', '--commit', '--retained-checkout'))\nprint('source verified')\n")
+        subprocess.run(["git", "init", "-q", str(ui)], check=True)
+        subprocess.run(["git", "-C", str(ui), "config", "user.email", "bijux@example.invalid"], check=True)
+        subprocess.run(["git", "-C", str(ui), "config", "user.name", "Bijux Tests"], check=True)
+        subprocess.run(["git", "-C", str(ui), "add", "v1"], check=True)
+        subprocess.run(["git", "-C", str(ui), "commit", "-qm", "test: define UI source"], check=True)
+        sha = subprocess.check_output(["git", "-C", str(ui), "rev-parse", "HEAD"], text=True).strip()
+        (fixture / "Makefile").write_text(
+            "BIJUX_MAKE_COMPONENTS := docs\n"
+            "DOCS_RENDERER_PROFILE := bijux-material\n"
+            f"BIJUX_UI_ROOT := {ui}\nBIJUX_UI_REF := {sha}\n"
+            f"include {SHARED_ROOT}/bijux-makes/bijux.mk\n"
+        )
+        (fixture / "mkdocs.yml").write_text("site_name: Fixture\n", encoding="utf-8")
+        result = self.run_make(fixture, "docs-require")
+        self.assertIn("source verified", result.stdout)
+        self.assertIn("compiler admitted", result.stdout)
+        wrong_pin = self.run_make(fixture, "BIJUX_UI_REF=" + "0" * 40, "docs-require", check=False)
+        self.assertNotEqual(wrong_pin.returncode, 0)
+        self.assertIn("UI source verifier", wrong_pin.stderr)
+        self.assertNotIn("compiler admitted", wrong_pin.stdout)
+        verifier.write_text("raise SystemExit('untrusted verifier ran')\n")
+        rejected = self.run_make(fixture, "docs-require", check=False)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("UI source verifier", rejected.stderr)
+        self.assertNotIn("untrusted verifier ran", rejected.stderr)
+
+    def test_material_explicit_historical_compiler_remains_usable(self) -> None:
+        fixture = self.write_fixture("material-historical", "")
+        compiler = fixture / "compiler.py"
+        compiler.write_text("import sys\nassert sys.argv[1:] == ['--check']\nprint('historical compiler admitted')\n")
+        (fixture / "mkdocs.yml").write_text("site_name: Fixture\n", encoding="utf-8")
+        (fixture / "Makefile").write_text(
+            "BIJUX_MAKE_COMPONENTS := docs\n"
+            "DOCS_RENDERER_PROFILE := bijux-material\n"
+            f"DOCS_MATERIAL_COMPILER := {compiler}\n"
+            f"include {SHARED_ROOT}/bijux-makes/bijux.mk\n"
+        )
+        self.assertIn("historical compiler admitted", self.run_make(fixture, "docs-require").stdout)
+
+    def test_native_renderer_cannot_bypass_managed_docs_record(self) -> None:
+        fixture = self.write_fixture(
+            "managed-native-guard",
+            "BIJUX_MAKE_COMPONENTS := docs\n"
+            "DOCS_RENDERER_PROFILE := native\n"
+            f"include {SHARED_ROOT}/bijux-makes/bijux.mk\n",
+        )
+        record = fixture / ".bijux/docs-projection.json"
+        record.parent.mkdir()
+        record.write_text("{}\n")
+        result = self.run_make(fixture, "docs-require", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot bypass managed Bijux shell ownership", result.stderr)
+
+    def test_material_renderer_cannot_replace_the_admitted_launcher(self) -> None:
+        fixture = self.write_fixture(
+            "managed-launcher-guard",
+            "BIJUX_MAKE_COMPONENTS := docs\n"
+            "DOCS_RENDERER_PROFILE := bijux-material\n"
+            "DOCS_RUN := python3 -c pass\n"
+            f"include {SHARED_ROOT}/bijux-makes/bijux.mk\n",
+        )
+        (fixture / "mkdocs.yml").write_text("site_name: Fixture\n", encoding="utf-8")
+        result = self.run_make(fixture, "docs-require", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DOCS_RUN must equal", result.stderr)
+
     def test_pinned_gate_runs_from_the_requested_commit(self) -> None:
         fixture = self.write_fixture(
             "pinned",
