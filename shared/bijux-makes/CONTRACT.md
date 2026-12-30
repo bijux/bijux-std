@@ -101,7 +101,8 @@ interpreter is rejected before preparation or output cleanup. Set `BIJUX_UI_ROOT
 to a previously verified physical UI checkout and `BIJUX_UI_REF` to its full
 commit SHA to use its v1 compiler. The UI-owned verifier checks the retained
 source and main-history identity without fetching; its own bytes must first match
-the selected commit. Without a UI checkout, an explicitly configured compiler or
+the selected commit. Follow the [UI v1 source instructions](https://github.com/bijux/bijux-ui/tree/main/v1#source-projection-into-an-existing-consumer)
+to select and prepare that checkout. Without a UI checkout, an explicitly configured compiler or
 a compiler retained in a supported historical Std source remains usable. A
 missing compiler, modified UI source, generated runtime drift, or installed
 Material outside exact admission fails closed. Configured source guards and strict
