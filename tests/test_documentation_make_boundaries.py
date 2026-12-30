@@ -33,8 +33,9 @@ class DocumentationMakeBoundaryTests(unittest.TestCase):
         self.launcher = self.repo / "python-runner"
         self.launcher.write_text(
             f"#!{sys.executable}\n"
-            "import json, subprocess, sys\nfrom pathlib import Path\n"
+            "import json, os, subprocess, sys\nfrom pathlib import Path\n"
             "with Path('calls.jsonl').open('a') as out: out.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "with Path('call-env.jsonl').open('a') as out: out.write(json.dumps({k: os.environ.get(k) for k in ('DOCS_PROVIDER', 'XDG_CACHE_HOME', 'PYTHONDONTWRITEBYTECODE')}) + '\\n')\n"
             "if sys.argv[1:3] == ['-m', 'mkdocs']: sys.exit(0)\n"
             f"sys.exit(subprocess.call([{sys.executable!r}, *sys.argv[1:]]))\n"
         )
@@ -48,13 +49,14 @@ class DocumentationMakeBoundaryTests(unittest.TestCase):
         (self.repo / "Makefile").write_text(
             f"BIJUX_MAKE_COMPONENTS := {components}\n"
             f"BIJUX_MAKES_SHARED_ROOT := {SHARED}\n"
-            f"DOCS_PYTHON_RUN := {self.launcher}\n"
+            f"DOCS_PYTHON_RUN := env DOCS_PROVIDER=fixture-provider {self.launcher}\n"
             f"DOCS_MATERIAL_COMPILER := {self.compiler}\n"
             f"{fields}\ninclude {SHARED}/bijux-makes/bijux.mk\n{rules}\n"
         )
 
     def run_make(self, target="docs", *args):
         self.calls.unlink(missing_ok=True)
+        (self.repo / "call-env.jsonl").unlink(missing_ok=True)
         result = subprocess.run(["make", "--no-print-directory", "-j4", target, *args],
                                 cwd=self.repo, text=True, capture_output=True, timeout=30)
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []
@@ -75,6 +77,10 @@ class DocumentationMakeBoundaryTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertEqual(calls[:2], [[str(self.compiler), "--check"]] * 2)
                     self.assertEqual(calls[2][:2], ["-m", "mkdocs"])
+                    environments = [json.loads(row) for row in (self.repo / "call-env.jsonl").read_text().splitlines()]
+                    self.assertEqual([row["DOCS_PROVIDER"] for row in environments], ["fixture-provider"] * 3)
+                    self.assertEqual(environments[0]["XDG_CACHE_HOME"], environments[2]["XDG_CACHE_HOME"])
+                    self.assertEqual([row["PYTHONDONTWRITEBYTECODE"] for row in environments[:2]], ["1", "1"])
 
     def test_missing_compiler_prevents_preparation_and_cleanup(self):
         self.compiler.unlink()
