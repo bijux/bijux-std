@@ -79,6 +79,142 @@ class NpmArchiveTests(unittest.TestCase):
                 MODULE.prepare(self.root,REPOSITORY,COMMIT,'v0.1.0',12)
         api.assert_not_called();command.assert_not_called()
 
+    def test_release_versions_use_ascii_semver_identifiers(self):
+        for version in ('1.0.0-a..b', '1.0.0-01', '1.0.0-', '1.0.0-.', '1.0.0-rc.٠', '١.0.0'):
+            with self.subTest(version=version):
+                self.assertIsNone(MODULE.VERSION.fullmatch(version))
+        for version in ('0.1.0', '1.0.0-rc.1', '2.4.3-alpha.01x', '2.4.3-0'):
+            with self.subTest(version=version):
+                self.assertIsNotNone(MODULE.VERSION.fullmatch(version))
+
+    def test_duplicate_release_configuration_is_rejected_before_candidate_lookup(self):
+        path=self.root/'.github/standards';path.mkdir(parents=True)
+        manifest=path/'repo-config.manifest.json'
+        valid=[{'key':'BIJUX_NPM_ENABLED','value':True},
+               {'key':'BIJUX_NPM_RELEASE_VERSION','value':'1.0.0-rc.1'},
+               {'key':'BIJUX_NPM_PACKAGES_JSON','value':[PACKAGE]}]
+        for extra in ({'key':'BIJUX_NPM_ENABLED','value':False},
+                      {'key':'BIJUX_NPM_ENABLED','value':True},
+                      {'key':'BIJUX_NPM_RELEASE_VERSION','value':'2.0.0'}):
+            for rows in (valid+[extra], [extra]+valid):
+                manifest.write_text(json.dumps({'repositories':[{'name':'bijux-ro-crate-node',
+                    'workflow_allowlist':['release-npm'],'release_env':rows}]}))
+                with self.subTest(extra=extra, rows=rows),patch.object(MODULE,'api') as api, \
+                     patch.object(MODULE,'run') as command,self.assertRaisesRegex(ValueError,extra['key']):
+                    MODULE.prepare(self.root,REPOSITORY,COMMIT,'v1.0.0-rc.1',12)
+                api.assert_not_called();command.assert_not_called()
+        manifest.write_text(json.dumps({'repositories':[{'name':'bijux-ro-crate-node',
+            'workflow_allowlist':['release-npm'],'release_env':valid}]}))
+        self.assertEqual(MODULE.configuration(self.root,REPOSITORY)[1],[PACKAGE])
+
+    def test_publication_metadata_rejects_wrong_types(self):
+        for field,values in {'private':['false',0,None], 'publishConfig':['public',None,[],0],
+                             'provenance':['true',1,None], 'registry':[1,None,[]]}.items():
+            for value in values:
+                def mutate(package):
+                    if field in ('provenance','registry'):
+                        package['publishConfig'][field]=value
+                    else:
+                        package[field]=value
+                with self.subTest(field=field,value=value),self.assertRaises(ValueError):
+                    MODULE.validate_archive(self.archive(mutate),PACKAGE,REPOSITORY)
+        for private in (False,):
+            self.assertEqual(MODULE.validate_archive(self.archive(lambda p:p.update(private=private)),PACKAGE,REPOSITORY)['name'],PACKAGE['name'])
+        self.assertEqual(MODULE.validate_archive(self.archive(lambda p:p['publishConfig'].update(provenance=True)),PACKAGE,REPOSITORY)['name'],PACKAGE['name'])
+
+    def test_receipt_replacement_preserves_previous_complete_json_on_interruption(self):
+        folder=self.root/'artifacts/publication';folder.mkdir(parents=True)
+        target=folder/'npm-receipt.json'
+        old={'packages':[{'state':'publication-attempted'}],'complete':False}
+        new={'packages':[{'state':'published'}],'complete':True}
+        target.write_text(json.dumps(old))
+        with patch.object(MODULE.os,'replace',side_effect=OSError('interrupted')),self.assertRaisesRegex(OSError,'interrupted'):
+            MODULE.write_receipt(target,new)
+        self.assertEqual(json.loads(target.read_text()),old)
+        MODULE.write_receipt(target,new)
+        self.assertEqual(json.loads(target.read_text()),new)
+
+    def test_retry_observes_registry_after_publish_response_is_lost(self):
+        archive=self.archive();record=MODULE.validate_archive(archive,PACKAGE,REPOSITORY)
+        folder=self.root/'artifacts/publication';folder.mkdir(parents=True)
+        plan={'repository':REPOSITORY,'commit':COMMIT,'tag':'v0.1.0','registry':MODULE.REGISTRY,'packages':[record]}
+        (folder/'npm-plan.json').write_text(json.dumps(plan))
+        writes=[]
+        def command(args):
+            if args[:2]==['npm','publish']:
+                writes.append(args)
+                raise subprocess.TimeoutExpired(args,120)
+            return COMMIT
+        with patch.object(MODULE,'configuration',return_value=({'BIJUX_NPM_RELEASE_VERSION':'0.1.0'},[PACKAGE])), \
+             patch.object(MODULE,'inspect_archives',return_value=[record]), \
+             patch.object(MODULE,'run',side_effect=command), \
+             patch.object(MODULE.runpy,'run_path',return_value={'admit':Mock()}), \
+             patch.object(MODULE,'registry_integrity',side_effect=[None,record['integrity'],record['integrity']]):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                MODULE.publish(self.root,REPOSITORY,COMMIT,'v0.1.0')
+            interrupted=json.loads((folder/'npm-receipt.json').read_text())
+            self.assertIsNone(interrupted['remote_writes'])
+            self.assertEqual(interrupted['packages'][0]['state'],'publication-attempted')
+            recovered=MODULE.publish(self.root,REPOSITORY,COMMIT,'v0.1.0')
+        self.assertTrue(recovered['complete'])
+        self.assertEqual(recovered['packages'][0]['state'],'already-present-identical')
+        self.assertEqual(recovered['previous_attempts'][-1]['packages'][0]['state'],'publication-attempted')
+        self.assertIsNone(recovered['previous_attempts'][-1]['remote_writes'])
+        self.assertEqual(len(writes),1)
+
+    def test_retry_refuses_to_overwrite_another_requests_receipt(self):
+        archive=self.archive();record=MODULE.validate_archive(archive,PACKAGE,REPOSITORY)
+        folder=self.root/'artifacts/publication';folder.mkdir(parents=True)
+        plan={'repository':REPOSITORY,'commit':COMMIT,'tag':'v0.1.0','registry':MODULE.REGISTRY,'packages':[record]}
+        (folder/'npm-plan.json').write_text(json.dumps(plan))
+        target=folder/'npm-receipt.json'
+        prior={**plan,'commit':'b'*40,'complete':False}
+        target.write_text(json.dumps(prior))
+        with patch.object(MODULE,'configuration',return_value=({'BIJUX_NPM_RELEASE_VERSION':'0.1.0'},[PACKAGE])), \
+             patch.object(MODULE,'inspect_archives',return_value=[record]), \
+             patch.object(MODULE,'run',return_value=COMMIT), \
+             patch.object(MODULE.runpy,'run_path',return_value={'admit':Mock()}), \
+             patch.object(MODULE,'registry_integrity') as registry, \
+             self.assertRaisesRegex(ValueError,'another request'):
+            MODULE.publish(self.root,REPOSITORY,COMMIT,'v0.1.0')
+        registry.assert_not_called()
+        self.assertEqual(json.loads(target.read_text()),prior)
+
+    def test_each_interrupted_receipt_transition_rechecks_before_retry(self):
+        archive=self.archive();record=MODULE.validate_archive(archive,PACKAGE,REPOSITORY)
+        original_replace=MODULE.os.replace
+        for interrupted_at in range(1,7):
+            root=self.root/str(interrupted_at)
+            folder=root/'artifacts/publication';folder.mkdir(parents=True)
+            plan={'repository':REPOSITORY,'commit':COMMIT,'tag':'v0.1.0','registry':MODULE.REGISTRY,'packages':[record]}
+            (folder/'npm-plan.json').write_text(json.dumps(plan))
+            attempts=[];stored=[];replacements=[]
+            def command(args):
+                if args[:2]==['npm','publish']:
+                    attempts.append(args);stored.append(record['integrity'])
+                return COMMIT
+            def replace(source,target):
+                replacements.append(1)
+                if len(replacements)==interrupted_at:
+                    raise OSError('interrupted receipt transition')
+                return original_replace(source,target)
+            def registry(*args):
+                return stored[0] if stored else None
+            with self.subTest(interrupted_at=interrupted_at), \
+                 patch.object(MODULE,'configuration',return_value=({'BIJUX_NPM_RELEASE_VERSION':'0.1.0'},[PACKAGE])), \
+                 patch.object(MODULE,'inspect_archives',return_value=[record]), \
+                 patch.object(MODULE,'run',side_effect=command), \
+                 patch.object(MODULE.runpy,'run_path',return_value={'admit':Mock()}), \
+                 patch.object(MODULE,'registry_integrity',side_effect=registry), \
+                 patch.object(MODULE.os,'replace',side_effect=replace):
+                with self.assertRaisesRegex(OSError,'interrupted receipt transition'):
+                    MODULE.publish(root,REPOSITORY,COMMIT,'v0.1.0')
+                target=folder/'npm-receipt.json'
+                if target.exists():
+                    self.assertIsInstance(json.loads(target.read_text()),dict)
+                self.assertTrue(MODULE.publish(root,REPOSITORY,COMMIT,'v0.1.0')['complete'])
+                self.assertEqual(len(attempts),1)
+
     def test_only_structured_404_is_a_missing_registry_version(self):
         for code in ['ENEEDAUTH','E401','ECONNRESET']:
             result=subprocess.CompletedProcess([],1,json.dumps({'error':{'code':code}}),'')
