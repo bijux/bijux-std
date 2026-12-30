@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#462](https://github.com/bijux/bijux-std/pull/462) — independent Rust workflow proposal
+
+- Propose a read-only GitHub formatting check using an existing exact Std declaration and a selected stable Rust toolchain.
+- Keep workflow installation, release entrypoints and provider-hosted qualification separate and consumer-owned.
+
 ### [#461](https://github.com/bijux/bijux-std/pull/461) — independent consumer workflow contract
 
 - Export a versioned, consumer-neutral workflow and component contract and a read-only projection of explicit consumer selections.
