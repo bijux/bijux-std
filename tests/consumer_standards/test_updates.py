@@ -118,6 +118,45 @@ class UpdateTests(ConsumerFixture):
         self.write_declaration(old); self.update()
         self.assertEqual(self.snapshot(), original)
 
+    def test_historical_docs_catalogue_allows_rollback_without_installing_docs(self):
+        self.update()
+        original = self.value.copy()
+        candidate = self.base / 'historical-source'
+        shutil.copytree(self.source, candidate)
+        self.source = candidate
+        config = self.source / 'shared/bijux-checks/bijux-std-checks.yml'
+        body = config.read_text().replace('  - shared/bijux-ci\n',
+            '  - shared/bijux-ci\n  - shared/bijux-docs\n', 1)
+        body = body.replace('  python:\n', '  docs:\n    - shared/bijux-docs\n  python:\n', 1)
+        config.write_text(body)
+        docs = self.source / 'shared/bijux-docs/contract.txt'
+        docs.parent.mkdir(parents=True)
+        docs.write_text('historical UI owner\n')
+        self.directories += ('bijux-docs',)
+        self.commit_source()
+        destination = source.cache_path(self.root, self.revision)
+        self.source.rename(destination)
+        self.source = destination
+        self.assertEqual(self.update()['status'], 'updated')
+        self.assertFalse((self.root / '.bijux/shared/bijux-docs').exists())
+        self.assertEqual(self.plan()[0]['status'], 'matched')
+        self.write_declaration(original)
+        self.assertEqual(self.update()['status'], 'updated')
+        self.assertEqual(self.plan()[0]['status'], 'matched')
+        self.assertEqual(self.update()['status'], 'unchanged')
+        self.assertFalse((self.root / '.bijux/shared/bijux-docs').exists())
+
+    def test_historical_catalogue_refuses_unknown_or_rebound_capabilities(self):
+        config = self.source / 'shared/bijux-checks/bijux-std-checks.yml'
+        original = config.read_text()
+        for entry in ('  docs:\n    - shared/bijux-makes\n',
+                      '  unknown:\n    - shared/bijux-makes\n'):
+            with self.subTest(entry=entry):
+                config.write_text(original.replace('  python:\n', entry + '  python:\n', 1))
+                self.commit_source()
+                with self.assertRaisesRegex(ConsumerError, 'incomplete or incompatible'):
+                    source.inventory(self.source, self.revision)
+
     def test_caught_application_failure_restores_exact_content_and_permissions(self):
         self.update()
         path = self.root / '.bijux/shared/bijux-makes-rs/contract.txt'; path.chmod(0o640)
