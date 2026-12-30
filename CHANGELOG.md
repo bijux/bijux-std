@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#464](https://github.com/bijux/bijux-std/pull/464) — documentation Make admission coverage
+
+- Exercise neutral and Rust Make admission, managed ownership, preparation and source-check boundaries while preserving prior output on failure.
+- Keep renderer behavior under UI ownership; complete UI-side qualification remains tracked separately.
+
 ### [#463](https://github.com/bijux/bijux-std/pull/463) — npm publication validation and recovery
 
 - Reject ambiguous release versions, duplicate settings and malformed package publication metadata.
