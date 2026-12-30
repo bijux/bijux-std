@@ -142,8 +142,9 @@ fi
         (fixture / "Makefile").write_text(
             "BIJUX_MAKE_COMPONENTS := docs\n"
             "DOCS_RENDERER_PROFILE := bijux-material\n"
-            f"BIJUX_UI_ROOT := {ui}\nBIJUX_UI_REF := {sha}\n"
+            f"BIJUX_UI_REF := {sha}\n"
             f"include {SHARED_ROOT}/bijux-makes/bijux.mk\n"
+            f"BIJUX_UI_ROOT := {ui}\n"
         )
         (fixture / "mkdocs.yml").write_text("site_name: Fixture\n", encoding="utf-8")
         result = self.run_make(fixture, "docs-require")

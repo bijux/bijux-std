@@ -5,7 +5,7 @@ override DOCS_PROJECTION_RECORD := $(PROJECT_ROOT)/.bijux/docs-projection.json
 override DOCS_CONFIG_PROJECTION_RECORD := $(abspath $(dir $(DOCS_CONFIG)))/.bijux/docs-projection.json
 DOCS_RENDERER_PROFILE ?= $(if $(wildcard $(DOCS_PROJECTION_RECORD) $(DOCS_CONFIG_PROJECTION_RECORD)),bijux-material,unconfigured)
 DOCS_PYTHON_RUN ?= python3
-override DOCS_UI_COMPILER := $(BIJUX_UI_ROOT)/v1/shared/bijux-docs/tooling/material/build_runtime.py
+override DOCS_UI_COMPILER = $(BIJUX_UI_ROOT)/v1/shared/bijux-docs/tooling/material/build_runtime.py
 DOCS_MATERIAL_COMPILER ?= $(if $(strip $(BIJUX_UI_ROOT)),$(DOCS_UI_COMPILER),$(BIJUX_MAKES_SHARED_ROOT)/bijux-docs/tooling/material/build_runtime.py)
 ifeq ($(DOCS_RENDERER_PROFILE),bijux-material)
 DOCS_RUN ?= $(DOCS_PYTHON_RUN) -m mkdocs
