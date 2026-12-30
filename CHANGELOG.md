@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#461](https://github.com/bijux/bijux-std/pull/461) — independent consumer workflow contract
+
+- Export a versioned, consumer-neutral workflow and component contract and a read-only projection of explicit consumer selections.
+- Preserve existing managed readers; IaC migration and retirement of the legacy roster remain outstanding.
+
 ### [#460](https://github.com/bijux/bijux-std/pull/460) — verified UI source for documentation Make
 
 - Resolve the managed Material compiler from a verified, pinned UI v1 checkout while preserving native ownership guards and explicit historical compiler overrides.
