@@ -1,11 +1,12 @@
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 
 from .fixtures import ROOT, ConsumerFixture
-from consumer import components, declaration, source
+from consumer import components, declaration, rust_workflow, source
 
 
 class NativeComponentTests(ConsumerFixture):
@@ -98,6 +99,27 @@ class NativeComponentTests(ConsumerFixture):
                           'drift_fmt_status': drift.returncode, 'missing_cargo_status': unavailable.returncode,
                           'native_format_qualified': True, 'network_mode': 'cargo-offline',
                           'authored_source_preserved': True}, sort_keys=True))
+
+    def test_proposed_rust_workflow_executes_the_installed_component_without_publication(self):
+        self.install('make-rust')
+        (self.root / 'Cargo.toml').write_text('[package]\nname="independent-rust-check"\nversion="0.1.0"\nedition="2024"\n')
+        code = self.root / 'src/lib.rs'
+        code.parent.mkdir()
+        code.write_text('pub fn answer() -> u32 {\n    42\n}\n')
+        value = declaration.load(self.root)
+        proposed = rust_workflow.plan(self.root, value, '1.85.0')
+        workflow = json.loads(proposed['content'])
+        command = workflow['jobs']['rust']['steps'][-1]['run']
+        environment = dict(os.environ, CARGO_NET_OFFLINE='true', RUSTUP_AUTO_INSTALL='0')
+        environment.pop('RUSTUP_TOOLCHAIN', None)
+        clean = subprocess.run(shlex.split(command), cwd=self.root, env=environment, capture_output=True, text=True, timeout=30)
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        code.write_text('pub fn answer()->u32{42}\n')
+        changed = code.read_bytes()
+        drift = subprocess.run(shlex.split(command), cwd=self.root, env=environment, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(drift.returncode, 0)
+        self.assertEqual(code.read_bytes(), changed)
+        self.assertFalse((self.root / '.github').exists())
 
     def test_github_library_has_exact_independent_membership_without_make_docs_or_activation(self):
         discover = self.install('github')
