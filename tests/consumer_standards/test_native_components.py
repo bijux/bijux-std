@@ -113,6 +113,13 @@ class NativeComponentTests(ConsumerFixture):
         environment = dict(os.environ, CARGO_NET_OFFLINE='true', RUSTUP_AUTO_INSTALL='0')
         environment.pop('RUSTUP_TOOLCHAIN', None)
         clean = subprocess.run(shlex.split(command), cwd=self.root, env=environment, capture_output=True, text=True, timeout=30)
+        if not (shutil.which('cargo') and shutil.which('rustfmt')):
+            self.assertNotEqual(clean.returncode, 0)
+            if not shutil.which('cargo'):
+                self.assertIn('required tool is unavailable: cargo', clean.stderr)
+            self.assertEqual(code.read_text(), 'pub fn answer() -> u32 {\n    42\n}\n')
+            self.assertFalse((self.root / '.github').exists())
+            return
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         code.write_text('pub fn answer()->u32{42}\n')
         changed = code.read_bytes()
