@@ -16,6 +16,7 @@ contract:
 
 ```make
 BIJUX_MAKE_COMPONENTS := docs rust
+BIJUX_UI_ROOT := $(abspath artifacts/accepted-ui/$(BIJUX_UI_REF))
 include .bijux/shared/bijux-makes/bijux.mk
 ```
 
@@ -23,6 +24,10 @@ Supported components are `docs`, `rust`, and `node`. The Node component exposes
 `node-install`, `node-build`, `node-test`, and `node-check` through the shared
 entry point and help inventory. The Python Make library remains an
 independent contract under `bijux-makes-py`.
+
+When selecting `docs`, materialize the accepted bijux-ui checkout and set
+`BIJUX_UI_ROOT` before including the shared contract. Documentation targets are
+owned by UI; consumers that do not select `docs` do not need a UI checkout.
 
 ## Public Behavior
 
