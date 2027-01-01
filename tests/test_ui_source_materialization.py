@@ -56,6 +56,20 @@ class UISourceMaterializationTests(unittest.TestCase):
         self.assertEqual(self.git(self.target, "rev-parse", "HEAD").stdout.strip(), self.sha)
         self.assertEqual(self.run_script().returncode, 0)
 
+    def test_reuse_preserves_exact_fetch_evidence_when_main_advances(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        self.git(self.target, "fetch", "--quiet", str(self.upstream), self.sha)
+        fetch_head = (self.target / ".git/FETCH_HEAD").read_bytes()
+        (self.upstream / "later.txt").write_text("new accepted UI revision\n")
+        self.git(self.upstream, "add", "later.txt")
+        self.git(self.upstream, "commit", "-qm", "later accepted source")
+        later = self.git(self.upstream, "rev-parse", "HEAD").stdout.strip()
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git(self.target, "rev-parse", "refs/remotes/origin/main").stdout.strip(), later)
+        self.assertEqual((self.target / ".git/FETCH_HEAD").read_bytes(), fetch_head)
+        self.assertEqual(self.git(self.target, "rev-parse", "FETCH_HEAD^{commit}").stdout.strip(), self.sha)
+
     def test_rejects_pin_mismatch_before_writes(self):
         self.env["BIJUX_UI_REF"] = "0" * 40
         self.assertNotEqual(self.run_script().returncode, 0)
