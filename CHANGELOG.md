@@ -2,6 +2,10 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#468](https://github.com/bijux/bijux-std/pull/468) — Retire obsolete renderer observation
+
+- Remove the disabled workflow whose Std-owned renderer and observer were retired.
+
 ### [#467](https://github.com/bijux/bijux-std/pull/467) — Delegate Python quality documentation checks
 
 - Run optional documentation validation through the consumer's Make target.
