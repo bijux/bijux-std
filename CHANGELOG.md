@@ -2,6 +2,12 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#466](https://github.com/bijux/bijux-std/pull/466) — Delegate common documentation targets
+
+- Delegate optional common documentation Make targets to an accepted UI checkout.
+- Keep non-documentation standards independent of UI and verify the shared Make digest.
+
+
 ### [#465](https://github.com/bijux/bijux-std/pull/465) — UI source fetch evidence
 
 - Preserve the exact fetched UI object when refreshing accepted main ancestry for an existing pinned checkout.
