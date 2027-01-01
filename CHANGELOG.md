@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#465](https://github.com/bijux/bijux-std/pull/465) — UI source fetch evidence
+
+- Preserve the exact fetched UI object when refreshing accepted main ancestry for an existing pinned checkout.
+- Exercise a main-branch advance without weakening source ancestry or clean-checkout checks.
+
 ### [#464](https://github.com/bijux/bijux-std/pull/464) — documentation Make admission coverage
 
 - Exercise neutral and Rust Make admission, managed ownership, preparation and source-check boundaries while preserving prior output on failure.
