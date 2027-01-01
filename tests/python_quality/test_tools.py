@@ -105,11 +105,24 @@ class ToolEvidenceTests(QualityFixture):
         self.assertIn('module.py (0%)', (self.output / 'interrogate.offenders.txt').read_text())
 
     def test_requested_documentation_build_failure_does_not_publish_success(self):
-        failed_python = self.root / 'failed-python'
-        failed_python.write_text('#!/bin/sh\necho current documentation build failure >&2\nexit 17\n')
-        failed_python.chmod(0o755)
+        with self.makefile.open('a') as makefile:
+            makefile.write('\n.PHONY: docs-check\ndocs-check:\n\t@echo current documentation build failure >&2; exit 17\n')
         self.assertEqual(self.command().returncode, 0)
-        result = self.command('QUALITY_RUN_MKDOCS=1', 'QUALITY_MKDOCS_PYTHON=' + str(failed_python))
+        result = self.command('QUALITY_RUN_MKDOCS=1')
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.marker.exists())
         self.assertIn('current documentation build failure', result.stderr)
+
+    def test_requested_documentation_runs_the_consumer_target(self):
+        with self.makefile.open('a') as makefile:
+            makefile.write('\n.PHONY: docs-check\ndocs-check:\n\t@echo checked > "$(PROJECT_ARTIFACTS_DIR)/docs-check"\n')
+        result = self.command('QUALITY_RUN_MKDOCS=1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'artifacts/docs-check').read_text().strip(), 'checked')
+        self.assertTrue(self.marker.exists())
+
+    def test_legacy_renderer_settings_are_not_silently_ignored(self):
+        result = self.command('QUALITY_RUN_MKDOCS=1', 'QUALITY_MKDOCS_CONFIG=custom.yml')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Documentation settings now belong', result.stderr)
+        self.assertFalse(self.marker.exists())

@@ -9,13 +9,9 @@ QUALITY_VULTURE_MIN_CONFIDENCE ?= 80
 QUALITY_PRE_TARGETS            ?=
 QUALITY_POST_TARGETS           ?=
 QUALITY_RUN_MKDOCS             ?= 0
-QUALITY_MKDOCS_CONFIG          ?= $(MKDOCS_CFG)
+QUALITY_DOCUMENTATION_TARGET   ?= docs-check
+QUALITY_LEGACY_DOCS_SETTINGS   := $(foreach setting,QUALITY_MKDOCS_CONFIG QUALITY_MKDOCS_SITE_DIR QUALITY_MKDOCS_CACHE_DIR QUALITY_MKDOCS_PYCACHE_DIR QUALITY_MKDOCS_PYTHON QUALITY_MKDOCS_BUILD_FLAGS,$(if $(filter undefined,$(origin $(setting))),,$(setting)))
 QUALITY_MYPY_CACHE_DIR         ?= $(QUALITY_ARTIFACTS_DIR)/.mypy_cache
-QUALITY_MKDOCS_SITE_DIR        ?= $(QUALITY_ARTIFACTS_DIR)/docs/site
-QUALITY_MKDOCS_CACHE_DIR       ?= $(QUALITY_ARTIFACTS_DIR)/docs/.cache
-QUALITY_MKDOCS_PYCACHE_DIR     ?= $(QUALITY_ARTIFACTS_DIR)/docs/pycache
-QUALITY_MKDOCS_PYTHON          ?= $(VENV_PYTHON)
-QUALITY_MKDOCS_BUILD_FLAGS     ?= --strict --config-file "$(QUALITY_MKDOCS_CONFIG)" --site-dir "$(QUALITY_MKDOCS_SITE_DIR)"
 QUALITY_DEPTRY_TARGET          ?= $(PROJECT_DIR)
 QUALITY_DEPTRY_COMMAND         ?= $(DEPTRY) --config "$(DEPTRY_CONFIG)" "$(QUALITY_DEPTRY_TARGET)"
 QUALITY_DEPTRY_VERSION_COMMAND ?= $(DEPTRY) --version
@@ -91,9 +87,11 @@ quality:
 	@$(call run_interrogate_report)
 	$(call run_make_targets,$(QUALITY_POST_TARGETS),$(QUALITY_SELF_MAKE))
 	@if [ "$(QUALITY_RUN_MKDOCS)" = "1" ]; then \
-	  echo "   - MkDocs build"; \
-	  mkdir -p "$(QUALITY_MKDOCS_SITE_DIR)" "$(QUALITY_MKDOCS_CACHE_DIR)"; \
-	  XDG_CACHE_HOME="$(QUALITY_MKDOCS_CACHE_DIR)" PYTHONPYCACHEPREFIX="$(QUALITY_MKDOCS_PYCACHE_DIR)" "$(QUALITY_MKDOCS_PYTHON)" -m mkdocs build $(QUALITY_MKDOCS_BUILD_FLAGS); \
+	  if [ -n "$(strip $(QUALITY_LEGACY_DOCS_SETTINGS))" ]; then \
+	    echo "Documentation settings now belong to the selected documentation target: $(QUALITY_LEGACY_DOCS_SETTINGS)" >&2; exit 1; \
+	  fi; \
+	  echo "   - Documentation validation"; \
+	  $(QUALITY_SELF_MAKE) "$(QUALITY_DOCUMENTATION_TARGET)"; \
 	fi
 	@$(PYTHON) "$(QUALITY_MARKER_HELPER)" complete "$(QUALITY_OK_MARKER)"
 	@echo "✔ Quality checks passed"

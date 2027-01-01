@@ -2,6 +2,11 @@
 
 Repository changes are recorded by pull request or merge request, newest first.
 
+### [#467](https://github.com/bijux/bijux-std/pull/467) — Delegate Python quality documentation checks
+
+- Run optional documentation validation through the consumer's Make target.
+- Reject legacy renderer settings that must move to the documentation owner.
+
 ### [#466](https://github.com/bijux/bijux-std/pull/466) — Delegate common documentation targets
 
 - Delegate optional common documentation Make targets to an accepted UI checkout.

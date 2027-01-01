@@ -14,6 +14,13 @@ Use separate artifact directories when running independent quality attempts
 concurrently. The marker is a local completed-attempt observation, not a signed
 release or publication authorization.
 
+When `QUALITY_RUN_MKDOCS=1`, quality invokes the consumer's `docs-check` Make
+target through `QUALITY_SELF_MAKE`; `QUALITY_DOCUMENTATION_TARGET` can select a
+different target. The documentation owner configures the renderer, paths and
+flags in that target. Legacy `QUALITY_MKDOCS_*` renderer settings are rejected
+when this check is selected so a refresh cannot silently ignore them. A failed
+or missing target prevents publication of the quality success marker.
+
 Vulture, Interrogate and the configured Radon threshold retain separate raw
 stdout, stderr and schema-1 result JSON. A nonzero tool status cannot become a
 successful empty result. Vulture findings fail quality; its valid empty result
